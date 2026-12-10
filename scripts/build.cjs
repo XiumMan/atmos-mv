@@ -224,7 +224,7 @@ async function grids() {
 }
 
 /* ---------- islands of the Maldives by atoll (OpenStreetMap via Overpass; refreshed weekly) ---------- */
-const ISL_V = 3, OVERPASS = ['https://overpass-api.de/api/interpreter', 'https://overpass.kumi.systems/api/interpreter', 'https://overpass.private.coffee/api/interpreter'];
+const ISL_V = 4, OVERPASS = ['https://overpass-api.de/api/interpreter', 'https://overpass.kumi.systems/api/interpreter', 'https://overpass.private.coffee/api/interpreter'];
 const PLACE = '["place"~"^(city|town|village|hamlet|island|islet)$"]["name"]';
 async function overpass(q) {
   let err;
