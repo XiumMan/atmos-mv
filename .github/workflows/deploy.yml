@@ -36,6 +36,7 @@ jobs:
         run: node scripts/build.cjs
         env:
           SITE_URL: ${{ steps.pages.outputs.base_url }}
+          ATMOS_DEBUG: '1'
       - uses: actions/upload-pages-artifact@v3
         with:
           path: _site

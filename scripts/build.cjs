@@ -15,7 +15,8 @@ const IMD = require('../js/imd-parse.js');
 const ROOT = path.join(__dirname, '..'), OUT = path.join(ROOT, '_site'), DATA = path.join(OUT, 'data');
 const SITE_URL = (process.env.SITE_URL || '').replace(/\/?$/, '/');           // e.g. https://user.github.io/atmos-mv/
 const NO_DATA = process.argv.includes('--no-data');
-const STORM_SINCE = Date.UTC(2026, 11, 5);    // archive entries older than this belong to earlier storms
+const STORM_SINCE = Date.UTC(2026, 11, 5);
+const PARSER_VERSION = 2;                    // bump when js/imd-parse.js changes: every bulletin is read again    // archive entries older than this belong to earlier storms
 const UA = 'ATMOS-MV/7 (public, non-commercial cyclone dashboard; GitHub Actions)';
 const STATIC = ['index.html', 'css', 'js', 'manifest.webmanifest', 'icon.svg', 'icon-192.png', 'icon-512.png', 'og.png', 'sw.js', 'robots.txt', 'sitemap.xml'];
 const log = (...a) => console.log('[build]', ...a);
@@ -68,7 +69,7 @@ async function pdfText(buf) {
   return t;
 }
 async function bulletins() {
-  const prev = (await previous('bulletins.json')) || {}, have = new Map((prev.bulletins || []).map(b => [b.id, b])), fail = prev.fail || {};
+  const prev0 = (await previous('bulletins.json')) || {}, prev = prev0.pv === PARSER_VERSION ? prev0 : { nat: prev0.nat, adv: prev0.adv }, have = new Map((prev.bulletins || []).map(b => [b.id, b])), fail = prev.fail || {};
   const arch = async id => IMD.parseArchive(await get(`https://mausam.imd.gov.in/responsive/cyclone_bulletin_archive.php?id=${id}`, { type: 'text' }), id === 2 ? 'nat' : 'adv', STORM_SINCE);
   let nat = prev.nat || [], adv = prev.adv || [];
   try { nat = await arch(2); } catch (e) { log('IMD national archive failed:', e.message); }
@@ -76,12 +77,14 @@ async function bulletins() {
   const todo = nat.filter(x => x.n != null && !x.end && !have.has('imd' + x.n) && (fail[x.url] || 0) < 4).sort((a, b) => b.n - a.n).slice(0, 30);
   for (const x of todo) {
     try {
-      const b = IMD.parseBulletinText(await pdfText(await get(x.url, { type: 'buf' })), 'nat', x);
+      const text = await pdfText(await get(x.url, { type: 'buf' })), b = IMD.parseBulletinText(text, 'nat', x);
+      const flat = text.replace(/\s+/g, ' '), i = Math.max(0, flat.search(/Date\s*\/?\s*Time|gusting/i) - 200);
+      if (process.env.ATMOS_DEBUG && (!b || !b.fc)) log(`TEXT No. ${x.n} head:`, flat.slice(0, 900), '\n[build] TEXT table:', flat.slice(i, i + 1200));
       if (!b) throw new Error('layout not recognised');
       have.set(b.id, b); log('parsed', b.label, b.obs.lat + 'N', b.obs.lon + 'E', b.obs.cat, (b.fc || []).length + ' fc');
     } catch (e) { fail[x.url] = (fail[x.url] || 0) + 1; log('bulletin', x.n, 'failed:', e.message); }
   }
-  save('bulletins.json', { at: Date.now(), since: STORM_SINCE, nat, adv, bulletins: [...have.values()].sort((a, b) => a.obs.t - b.obs.t), fail });
+  save('bulletins.json', { at: Date.now(), pv: PARSER_VERSION, since: STORM_SINCE, nat, adv, bulletins: [...have.values()].sort((a, b) => a.obs.t - b.obs.t), fail });
 }
 
 /* ---------- GDACS ---------- */
