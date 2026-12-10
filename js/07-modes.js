@@ -194,12 +194,96 @@ function rdSampler(key, marine) {
     return v;
   };
 }
+/* ---------- radar site: Malé by default; any atoll, any island, or a point picked on the map ---------- */
+const RD_MALE = { lat: MALE.lat, lon: MALE.lon, name: 'Malé', short: 'Malé', atoll: null };
+const RDC = { ...RD_MALE };
+let ISL = null;   // { atolls: [{ n, lat, lon, i: [[name, lat, lon, kind]] }] }, kind c/v inhabited, i other islands
+async function loadIslands() {
+  if (ISL) return ISL;
+  const j = await getData('islands.json');
+  let A = j && j.atolls ? j.atolls.map(a => ({ n: a.n, i: a.i })) : null;
+  if (!A) {   // no atoll areas: group islands (or, with none, just the atoll capitals) by the nearest atoll
+    A = ATOLLS.map(a => ({ n: a.name.split(' · ')[0], cap: a, i: [] }));
+    (j && j.islands || []).forEach(r => { let b = A[0], d = 1e9; A.forEach(a => { const q = hav(r[1], r[2], a.cap.lat, a.cap.lon); if (q < d) { d = q; b = a; } }); if (d < 120) b.i.push(r); });
+    A.forEach(a => { if (!a.i.length) a.i.push([a.cap.name.split(' · ')[1] || a.cap.name, a.cap.lat, a.cap.lon, 'c']); });
+  }
+  A.forEach(a => { const inh = a.i.filter(r => r[3] !== 'i'), P = inh.length ? inh : a.i; a.lat = P.reduce((s, r) => s + r[1], 0) / P.length; a.lon = P.reduce((s, r) => s + r[2], 0) / P.length; a.n = a.n.replace(/\s+Atoll$/i, ' Atoll'); });
+  ISL = { atolls: A.sort((a, b) => b.lat - a.lat), src: j ? j.src : '' };
+  return ISL;
+}
+function rdCam(z) {
+  if (!mapOK) return;
+  map.easeTo({ center: [RDC.lon + (isMobile() ? 0 : 1.2 * Math.pow(2, 5.6 - z)), RDC.lat - (isMobile() ? 1.2 * Math.pow(2, 5.1 - (z - .5)) : 0)], zoom: isMobile() ? z - .5 : z, pitch: 0, bearing: 0, duration: 1100 });
+}
+function rdSiteSet(p, { quiet = false, cam = true } = {}) {
+  Object.assign(RDC, { atoll: null, island: null, pick: false, short: '' }, p); RDC.short = RDC.short || RDC.name;
+  $('rdTitle').textContent = `RADAR · ${RDC.short.toUpperCase()}`;
+  if (mapOK && map.getSource('rd-lines')) { const g = rdScopeGeo(); map.getSource('rd-lines').setData(g.lines); map.getSource('rd-lbl').setData(g.lbl); }
+  $('rdRead').textContent = `Tap the map for range, bearing and values from ${RDC.short}.`;
+  rdMarker(); radarUpdate(); rdSiteUI();
+  if (cam) rdCam(RDC.atoll && !RDC.island ? 6.2 : 5.6);
+  if (!quiet) toast(`Radar moved to ${RDC.name}`);
+}
+function rdMarker() {   // the radar site itself, so it is clear where the rings start
+  if (!mapOK) return;
+  if (!rdMarker.m) { const el = document.createElement('div'); el.className = 'rdsite-mk'; el.title = 'Radar site'; rdMarker.m = new maplibregl.Marker({ element: el }); }
+  if (st.radar) rdMarker.m.setLngLat([RDC.lon, RDC.lat]).addTo(map); else rdMarker.m.remove();
+}
+async function rdSiteUI() {
+  const A = (await loadIslands()).atolls, sa = $('rdAtoll'), si = $('rdIsl');
+  if (!sa.options.length || sa.dataset.n !== String(A.length)) {
+    sa.innerHTML = '<option value="">Malé (default)</option>' + A.map((a, k) => `<option value="${k}">${esc(a.n)}</option>`).join('') + '<option value="pt" disabled>Point on the map</option>';
+    sa.dataset.n = A.length;
+  }
+  const k = RDC.atoll == null ? (RDC.pick ? 'pt' : '') : String(RDC.atoll);
+  sa.value = k; const a = A[RDC.atoll];
+  si.disabled = !a;
+  si.innerHTML = a ? `<option value="">Whole atoll</option>` + a.i.map((r, n) => `<option value="${n}">${esc(r[0])}${r[3] === 'i' ? ' · uninhabited / resort' : ''}</option>`).join('') : `<option>${RDC.pick ? 'Picked point' : 'Choose an atoll first'}</option>`;
+  if (a) si.value = RDC.island == null ? '' : String(RDC.island);
+  $('rdMale').classList.toggle('on', !RDC.atoll && RDC.atoll !== 0 && !RDC.pick);
+}
+function rdPicking(on) {
+  rdPicking.on = !!on; $('rdPick').classList.toggle('on', rdPicking.on); document.body.classList.toggle('rd-picking', rdPicking.on);
+  if (rdPicking.on) toast('Tap anywhere on the map to put the radar there · Esc to cancel');
+}
+function rdPickAt(lon, lat) {
+  rdPicking(false);
+  let near = null, d = 1e9; (ISL ? ISL.atolls : []).forEach(a => a.i.forEach(r => { const q = hav(lat, lon, r[1], r[2]); if (q < d) { d = q; near = r; } }));
+  const nm = near && d < 15 ? `near ${near[0]}` : `${Math.abs(lat).toFixed(2)}°${lat < 0 ? 'S' : 'N'} ${lon.toFixed(2)}°E`;
+  rdSiteSet({ lat, lon, name: `${nm} (picked point)`, short: near && d < 15 ? near[0] : 'picked point', pick: true }, { cam: false });
+}
+function wireRadarSite() {
+  $('rdAtoll').onchange = async e => {
+    const v = e.target.value; if (v === '') return rdSiteSet(RD_MALE);
+    const a = (await loadIslands()).atolls[+v];
+    rdSiteSet({ lat: a.lat, lon: a.lon, name: a.n, short: a.n.replace(/ Atoll$/i, ''), atoll: +v, island: null });
+  };
+  $('rdIsl').onchange = e => {
+    const a = ISL && ISL.atolls[RDC.atoll]; if (!a) return; const v = e.target.value;
+    if (v === '') return rdSiteSet({ lat: a.lat, lon: a.lon, name: a.n, short: a.n.replace(/ Atoll$/i, ''), atoll: RDC.atoll, island: null });
+    const r = a.i[+v]; rdSiteSet({ lat: r[1], lon: r[2], name: `${r[0]}, ${a.n}`, short: r[0], atoll: RDC.atoll, island: +v });
+  };
+  $('rdPick').onclick = () => rdPicking(!rdPicking.on);
+  $('rdMale').onclick = () => { rdPicking(false); rdSiteSet(RD_MALE); };
+  addEventListener('keydown', e => { if (e.key === 'Escape' && rdPicking.on) rdPicking(false); });
+}
+// While picking, a tap anywhere on the map counts, even on a marker (the storm, a camera); a drag still pans.
+function rdPickHooks() {
+  const box = map.getContainer(); let down = null;
+  box.addEventListener('pointerdown', e => { down = [e.clientX, e.clientY]; }, true);
+  box.addEventListener('click', e => {
+    if (!rdPicking.on || !st.radar || e.target.closest('.maplibregl-ctrl,.maplibregl-popup')) return;
+    if (down && Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 6) return;
+    const r = box.getBoundingClientRect(), ll = map.unproject([e.clientX - r.left, e.clientY - r.top]);
+    e.stopPropagation(); e.preventDefault(); rdPickAt(ll.lng, ll.lat);
+  }, true);
+}
 function rdScopeGeo() {
-  const ring = km => { const c = []; for (let a = 0; a <= 360; a += 3) { const p = dest(MALE.lat, MALE.lon, a, km); c.push([p.lon, p.lat]); } return c; };
+  const ring = km => { const c = []; for (let a = 0; a <= 360; a += 3) { const p = dest(RDC.lat, RDC.lon, a, km); c.push([p.lon, p.lat]); } return c; };
   const lines = RD_RINGS.map(km => ({ type: 'Feature', properties: { km, major: km % 100 === 0 }, geometry: { type: 'LineString', coordinates: ring(km) } }));
   const spokes = [], lbl = [];
-  for (let b = 0; b < 360; b += 30) { const e = dest(MALE.lat, MALE.lon, b, 500), i = dest(MALE.lat, MALE.lon, b, 25); spokes.push({ type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: [[i.lon, i.lat], [e.lon, e.lat]] } }); const l = dest(MALE.lat, MALE.lon, b, 530); lbl.push({ type: 'Feature', properties: { t: String(b).padStart(3, '0') + '°' }, geometry: { type: 'Point', coordinates: [l.lon, l.lat] } }); }
-  RD_RINGS.forEach(km => { const p = dest(MALE.lat, MALE.lon, 45, km); lbl.push({ type: 'Feature', properties: { t: km + ' km' }, geometry: { type: 'Point', coordinates: [p.lon, p.lat] } }); });
+  for (let b = 0; b < 360; b += 30) { const e = dest(RDC.lat, RDC.lon, b, 500), i = dest(RDC.lat, RDC.lon, b, 25); spokes.push({ type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: [[i.lon, i.lat], [e.lon, e.lat]] } }); const l = dest(RDC.lat, RDC.lon, b, 530); lbl.push({ type: 'Feature', properties: { t: String(b).padStart(3, '0') + '°' }, geometry: { type: 'Point', coordinates: [l.lon, l.lat] } }); }
+  RD_RINGS.forEach(km => { const p = dest(RDC.lat, RDC.lon, 45, km); lbl.push({ type: 'Feature', properties: { t: km + ' km' }, geometry: { type: 'Point', coordinates: [p.lon, p.lat] } }); });
   const atl = ATOLLS.map(a => ({ type: 'Feature', properties: { t: a.name.split(' · ')[0] }, geometry: { type: 'Point', coordinates: [a.lon, a.lat] } }));
   return { lines: FC(lines.concat(spokes)), lbl: FC(lbl), atl: FC(atl) };
 }
@@ -239,14 +323,14 @@ function rdPeaks() {
     else if (RD.v === 'rain') t = `${p.v.toFixed(1)} mm/h`;
     else if (RD.v === 'wind') t = `${Math.round(p.v)} kt${gust ? ` · g ${Math.round(gust(p.lon, p.lat))}` : ''}`;
     else t = `g ${Math.round(p.v)} kt`;
-    const r = Math.round(hav(MALE.lat, MALE.lon, p.lat, p.lon)), br = Math.round(brg(MALE.lat, MALE.lon, p.lat, p.lon));
+    const r = Math.round(hav(RDC.lat, RDC.lon, p.lat, p.lon)), br = Math.round(brg(RDC.lat, RDC.lon, p.lat, p.lon));
     return { type: 'Feature', properties: { t: `${t}\n${r} km · ${String(br).padStart(3, '0')}°` }, geometry: { type: 'Point', coordinates: [p.lon, p.lat] } };
   }));
 }
 function rdStormLabels() {
-  const F = [], d = Math.round(hav(MALE.lat, MALE.lon, eye.lat, eye.lon)), br = Math.round(brg(MALE.lat, MALE.lon, eye.lat, eye.lon));
+  const F = [], d = Math.round(hav(RDC.lat, RDC.lon, eye.lat, eye.lon)), br = Math.round(brg(RDC.lat, RDC.lon, eye.lat, eye.lon));
   const pr = $('eyeP') ? $('eyeP').textContent : '';
-  F.push({ type: 'Feature', properties: { s: 12.5, c: '#fecdd3', t: `${catOf(eye.cat).c} KAANI\n${eye.wind || ''}${pr && pr !== '--' ? '\nmodel ' + pr : ''}\n${d} km · ${String(br).padStart(3, '0')}° from Malé` }, geometry: { type: 'Point', coordinates: [eye.lon, eye.lat] } });
+  F.push({ type: 'Feature', properties: { s: 12.5, c: '#fecdd3', t: `${catOf(eye.cat).c} KAANI\n${eye.wind || ''}${pr && pr !== '--' ? '\nmodel ' + pr : ''}\n${d} km · ${String(br).padStart(3, '0')}° from ${RDC.short}` }, geometry: { type: 'Point', coordinates: [eye.lon, eye.lat] } });
   const now = Date.now();
   TRACK.filter(p => p.t > now + 3 * 3600e3).forEach((p, i) => { if (i % 1 === 0) F.push({ type: 'Feature', properties: { s: 10, c: '#fde68a', t: `${fmtMVT(p.t)}\n${p.code}` }, geometry: { type: 'Point', coordinates: [p.lon, p.lat] } }); });
   CYC.filter(c => !/kaani/i.test(c.name)).forEach(c => F.push({ type: 'Feature', properties: { s: 11, c: '#fdba74', t: `${c.name.toUpperCase()}\n${c.wtxt || ''}` }, geometry: { type: 'Point', coordinates: [c.lon, c.lat] } }));
@@ -263,17 +347,18 @@ function radarUpdate() {
   $('rdHud').classList.toggle('nodata', !(FG || FW));
 }
 function radarRead(lon, lat) {
-  const r = Math.round(hav(MALE.lat, MALE.lon, lat, lon)), br = Math.round(brg(MALE.lat, MALE.lon, lat, lon));
+  const r = Math.round(hav(RDC.lat, RDC.lon, lat, lon)), br = Math.round(brg(RDC.lat, RDC.lon, lat, lon));
   const rain = rdSampler('precipitation'), wind = rdSampler('wind_speed_10m'), gust = rdSampler('wind_gusts_10m'), pres = rdSampler('pressure_msl');
   const f = (fn, d = 0) => { if (!fn) return '--'; const v = fn(lon, lat); return isNaN(v) ? '--' : v.toFixed(d); };
   const mm = rain ? rain(lon, lat) : NaN, z = dbzOf(mm);
-  return `<b>${r} km · ${String(br).padStart(3, '0')}°</b> from Malé · ${Math.abs(lat).toFixed(2)}°${lat < 0 ? 'S' : 'N'} ${lon.toFixed(2)}°E<br>${isNaN(z) ? 'no echo' : Math.round(z) + ' dBZ'} · rain ${isNaN(mm) ? '--' : mm.toFixed(1)} mm/h · wind ${f(wind)} kt g ${f(gust)} · ${f(pres)} hPa`;
+  return `<b>${r} km · ${String(br).padStart(3, '0')}°</b> from ${RDC.short} · ${Math.abs(lat).toFixed(2)}°${lat < 0 ? 'S' : 'N'} ${lon.toFixed(2)}°E<br>${isNaN(z) ? 'no echo' : Math.round(z) + ' dBZ'} · rain ${isNaN(mm) ? '--' : mm.toFixed(1)} mm/h · wind ${f(wind)} kt g ${f(gust)} · ${f(pres)} hPa`;
 }
 function setRadar(on) {
   st.radar = !!on; $('btnRadar').classList.toggle('on', st.radar); $('rdHud').classList.toggle('hide', !st.radar);
   document.body.classList.toggle('radar', st.radar);
   if (st.radar) {
     if (st.storm) setStorm(false); if (st.three) set3D(false, true);
+    rdSiteSet(RD_MALE, { quiet: true, cam: false });   // every radar session starts on Malé
     if (LOOP.src !== 'fcst') setLoopSrc('fcst');
     RDS = { bm: st.basemap, wx: OV.layer, part: P.on, op: OV.op };
     P.on = false; $('lyPart').checked = false; P.parts.length = 0;
@@ -281,13 +366,13 @@ function setRadar(on) {
     if (mapOK) {
       setBasemap('sat');
       safe(() => { map.setPaintProperty('s2', 'raster-saturation', -1); map.setPaintProperty('s2', 'raster-brightness-max', .62); map.setPaintProperty('s2', 'raster-contrast', .25); }, 'radar base');
-      rdEnsureLayers(); rdVis(true); drawCams();
-      map.easeTo({ center: [MALE.lon + (isMobile() ? 0 : 1.2), MALE.lat - (isMobile() ? 1.2 : 0)], zoom: isMobile() ? 5.1 : 5.6, pitch: 0, bearing: 0, duration: 1100 });
+      rdEnsureLayers(); rdVis(true); drawCams(); rdMarker();
+      rdCam(5.6);
     }
     if (isMobile()) { setSheet('peek'); document.body.classList.add('m-leg'); }
-    radarUpdate(); toast('Radar scope · Malé');
+    radarUpdate(); rdSiteUI(); toast('Radar scope · Malé · move it with Atoll, Island or Pick on map');
   } else {
-    rdVis(false); drawCams();
+    rdVis(false); drawCams(); rdPicking(false); rdMarker();
     if (mapOK) safe(() => { map.setPaintProperty('s2', 'raster-saturation', 0); map.setPaintProperty('s2', 'raster-contrast', 0); }, 'radar base');
     if (RDS) { P.on = RDS.part; $('lyPart').checked = RDS.part; OV.op = RDS.op; setBasemap(RDS.bm); setWx(RDS.wx); RDS = null; }
     document.body.classList.remove('m-leg');
@@ -299,6 +384,7 @@ function wireRadar() {
   $('rdSweep').onclick = () => { RD.sweep = !RD.sweep; store.set('atmos_rd', RD); radarUpdate(); };
   $('rdLabels').onclick = () => { RD.labels = !RD.labels; store.set('atmos_rd', RD); rdVis(true); radarUpdate(); };
   $('rdExit').onclick = () => setRadar(false);
+  wireRadarSite();
 }
 function rdMapHooks() {
   let tm = 0;
@@ -307,7 +393,7 @@ function rdMapHooks() {
 }
 function rdSweepDraw(ctx, now) {
   if (!st.radar || !RD.sweep || !mapOK) return;
-  const c = map.project([MALE.lon, MALE.lat]), e = dest(MALE.lat, MALE.lon, 90, 500), pe = map.project([e.lon, e.lat]), R = Math.hypot(pe.x - c.x, pe.y - c.y);
+  const c = map.project([RDC.lon, RDC.lat]), e = dest(RDC.lat, RDC.lon, 90, 500), pe = map.project([e.lon, e.lat]), R = Math.hypot(pe.x - c.x, pe.y - c.y);
   if (!(R > 20)) return;
   const a = (now / 4000 % 1) * Math.PI * 2 - Math.PI / 2, trail = 1.1;
   ctx.save(); ctx.globalCompositeOperation = 'source-over';

@@ -384,3 +384,11 @@ body.replay .player,body.replay #rail,body.replay .legend,body.replay #fab,body.
   #rail.collapsed #railToggle .chev{transform:rotate(180deg)}
   body.ui-noplayer #rail{left:10px}
 }
+
+/* radar site picker */
+#rdHud .rdsite select{flex:1;min-width:0;min-height:30px;padding:0 8px;border-radius:9px;border:1px solid var(--line);background:rgba(2,6,23,.6);color:#e2e8f0;font:600 11px var(--ui,inherit)}
+#rdHud .rdsite select:disabled{opacity:.5}
+body.rd-picking .maplibregl-canvas-container canvas{cursor:crosshair!important}
+.rdsite-mk{width:16px;height:16px;border-radius:50%;background:#4ade80;border:2px solid #052e16;box-shadow:0 0 0 4px rgba(74,222,128,.25),0 0 14px #4ade80;pointer-events:none}
+#rdHud #rdPick,#rdHud #rdMale{background:rgba(74,222,128,.08);color:#d1fae5;border-color:rgba(74,222,128,.3)}
+#rdHud #rdPick.on{background:rgba(74,222,128,.3);color:#fff;border-color:#4ade80;box-shadow:0 0 0 2px rgba(74,222,128,.25)}

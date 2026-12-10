@@ -77,7 +77,7 @@ function initMap() {
     if (st.three) { apply3DVis(); cam3d('full'); }
     map.on('pitchend', () => $('btnTilt').classList.toggle('on', map.getPitch() > 15));
     setTimeout(checkBasemap, 9000);
-    safe(rdMapHooks, 'radar hooks'); if (st.radar) { st.radar = false; setRadar(true); }
+    safe(rdMapHooks, 'radar hooks'); safe(rdPickHooks, 'radar pick'); if (st.radar) { st.radar = false; setRadar(true); }
   };
   map.once('style.load', start);
   if (map.style && map.style._loaded) start();

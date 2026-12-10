@@ -223,12 +223,75 @@ async function grids() {
   if (Object.keys(out.grids).length) save('grid.json', out);
 }
 
+/* ---------- islands of the Maldives by atoll (OpenStreetMap via Overpass; refreshed weekly) ---------- */
+const ISL_V = 1, OVERPASS = ['https://overpass-api.de/api/interpreter', 'https://overpass.kumi.systems/api/interpreter', 'https://overpass.private.coffee/api/interpreter'];
+const PLACE = '["place"~"^(city|town|village|hamlet|island|islet)$"]["name"]';
+async function overpass(q) {
+  let err;
+  for (const u of OVERPASS) {
+    try {
+      const c = new AbortController(), t = setTimeout(() => c.abort(), 180000);
+      const r = await fetch(u, { method: 'POST', signal: c.signal, headers: { 'user-agent': UA, 'content-type': 'application/x-www-form-urlencoded' }, body: 'data=' + encodeURIComponent(q) });
+      clearTimeout(t); if (!r.ok) throw new Error('HTTP ' + r.status);
+      return await r.json();
+    } catch (e) { err = e; log('overpass', u.split('/')[2], 'failed:', e.message); }
+  }
+  throw err;
+}
+function islandRow(e) {
+  const T = e.tags || {}, lat = e.lat ?? (e.center || {}).lat, lon = e.lon ?? (e.center || {}).lon;
+  if (lat == null || lon == null || lat < -1.5 || lat > 7.5 || lon < 72 || lon > 74.2) return null;
+  const k = /city|town/.test(T.place) ? 'c' : /village|hamlet/.test(T.place) ? 'v' : 'i';   // c / v: inhabited, i: other islands
+  return [String(T['name:en'] || T.name).trim(), +lat.toFixed(4), +lon.toFixed(4), k];
+}
+function tidy(list) {   // one entry per island: an inhabited place wins over its island outline
+  const out = [];
+  list.filter(Boolean).sort((a, b) => 'cvi'.indexOf(a[3]) - 'cvi'.indexOf(b[3])).forEach(r => {
+    if (!out.some(o => o[0].toLowerCase() === r[0].toLowerCase() && Math.abs(o[1] - r[1]) < .03 && Math.abs(o[2] - r[2]) < .03)) out.push(r);
+  });
+  const inh = r => r[3] !== 'i';   // inhabited islands first, then the rest, each alphabetical
+  return out.sort((a, b) => (inh(b) - inh(a)) || a[0].localeCompare(b[0]));
+}
+const mlat = a => a.i.reduce((s, r) => s + r[1], 0) / a.i.length;   // north to south
+async function islands() {
+  const prev = await previous('islands.json');
+  if (prev && prev.v === ISL_V && Date.now() - prev.at < 7 * 864e5 && (prev.atolls || prev.islands)) { save('islands.json', prev); log('islands still fresh, kept'); return; }
+  try {
+    // each administrative atoll (and the cities that are their own areas), then the islands inside it
+    const j = await overpass(`[out:json][timeout:170];area["ISO3166-1"="MV"][admin_level=2]->.mv;rel(area.mv)[boundary=administrative][admin_level~"^[3-5]$"]->.at;foreach.at->.a(.a out tags;.a map_to_area->.aa;nwr(area.aa)${PLACE};out center tags;);`);
+    const atolls = []; let cur = null;
+    for (const e of j.elements || []) {
+      const T = e.tags || {};
+      if (e.type === 'relation' && T.boundary === 'administrative') { cur = { n: String(T['name:en'] || T.name || '').trim(), lvl: +T.admin_level, i: [] }; atolls.push(cur); continue; }
+      if (cur) cur.i.push(islandRow(e));
+    }
+    // keep the most detailed level that covers islands, without double-listing an island under two levels
+    let A = atolls.filter(a => a.n && a.i.filter(Boolean).length);
+    const lv = [...new Set(A.map(a => a.lvl))].sort((a, b) => b - a);
+    log('islands: admin areas by level', lv.map(l => l + ':' + A.filter(a => a.lvl === l).length).join(' '));
+    const best = lv.find(l => A.filter(a => a.lvl === l).length >= 15);
+    if (best != null) {
+      A = A.filter(a => a.lvl === best).map(a => ({ n: a.n, i: tidy(a.i) }));
+      const n = A.reduce((s, a) => s + a.i.length, 0);
+      save('islands.json', { v: ISL_V, at: Date.now(), src: 'OpenStreetMap contributors (ODbL)', atolls: A.sort((a, b) => mlat(b) - mlat(a)) });
+      log('islands:', A.length, 'atolls,', n, 'islands'); return;
+    }
+    log('islands: no usable atoll areas, listing islands by position instead');
+  } catch (e) { log('islands by atoll failed:', e.message); }
+  // fallback: every named place, grouped in the app by the nearest atoll
+  const j = await overpass(`[out:json][timeout:170];nwr(-1.0,72.4,7.3,74.0)${PLACE};out center tags;`);
+  const I = tidy((j.elements || []).map(islandRow));
+  if (!I.length) { if (prev) save('islands.json', prev); throw new Error('no islands returned'); }
+  save('islands.json', { v: ISL_V, at: Date.now(), src: 'OpenStreetMap contributors (ODbL)', islands: I });
+  log('islands:', I.length, 'islands (no atoll areas)');
+}
+
 /* ---------- run ---------- */
 (async () => {
   buildStatic();
   if (NO_DATA) return;
   fs.writeFileSync(path.join(OUT, 'version.json'), JSON.stringify({ build: BUILD_ID, at: Date.now() }));
-  for (const [name, fn] of [['bulletins', bulletins], ['feeds', feeds], ['gdacs', gdacs], ['grids', grids]]) {
+  for (const [name, fn] of [['bulletins', bulletins], ['feeds', feeds], ['gdacs', gdacs], ['grids', grids], ['islands', islands]]) {
     try { await fn(); } catch (e) { log(name, 'failed (site still deploys; the app falls back to live requests):', e.message); }
   }
 })();
