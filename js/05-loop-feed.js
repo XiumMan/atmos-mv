@@ -176,7 +176,7 @@ function spinFeed(on) { ['feedRefresh', 'fwRefresh'].forEach(id => { const b = $
 // every source the user can see, the site's own collectors included
 function feedSources() {
   const L = Object.entries(CH).filter(([k, c]) => !c.skip && !(k === 'site' && SRV)).map(([, c]) => c);
-  if (SRV) (SRV.sources || []).forEach(s => L.push({ name: s.name, ok: s.ok, n: s.n, err: s.err || '', srv: true }));
+  if (SRV) (SRV.sources || []).forEach(s => L.push({ name: s.name + (s.stale ? ' (older copy)' : ''), ok: s.ok ? true : s.stale ? null : false, n: s.n, err: s.err || '', srv: true }));
   return L;
 }
 const feedMatch = i => (feedFilter === 'all' || (feedFilter === 'dv' ? i.dv : i.cat === feedFilter)) && (!feedQuery || ((i.title || '') + ' ' + (i.snip || '') + ' ' + (i.src || '')).toLowerCase().includes(feedQuery));

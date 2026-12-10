@@ -181,6 +181,12 @@ async function feeds() {
       L.forEach(i => items.push(i)); sources.push({ id, name, lang: 'en', cat: id === 'gn-mv' ? 'mv' : 'world', ok: true, n: L.length });
     } catch (e) { sources.push({ id, name, lang: 'en', ok: false, n: 0, err: e.message.slice(0, 80) }); }
   }
+  // a source that failed this run keeps the items it had last time (marked as an older copy)
+  const prev = await previous('feeds.json');
+  if (prev && prev.items) sources.filter(x => !x.ok).forEach(x => {
+    const old = prev.items.filter(i => i.ch === x.id && (!i.t || i.t > since));
+    if (old.length) { old.forEach(i => items.push(i)); x.stale = true; x.n = old.length; x.err = (x.err || '') + ' · showing the previous copy'; }
+  });
   const seen = new Set(), uniq = [];
   items.sort((a, b) => (b.t || 0) - (a.t || 0)).forEach(i => { const k = i.title.toLowerCase().replace(/[^a-z0-9\u0780-\u07bf]+/g, ' ').trim().slice(0, 80); if (!seen.has(k)) { seen.add(k); uniq.push(i); } });
   sources.forEach(s => log('feed', s.ok ? 'OK ' : 'NO ', s.id.padEnd(11), s.ok ? `${s.n}/${s.total ?? s.n} relevant` : s.err, s.url || ''));
