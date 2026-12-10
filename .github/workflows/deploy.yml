@@ -34,6 +34,7 @@ jobs:
         env:
           SITE_URL: ${{ steps.pages.outputs.base_url }}
           ATMOS_DEBUG: '1'
+          ATMOS_PROBE: '1'
       - uses: actions/upload-pages-artifact@v3
         with:
           path: _site

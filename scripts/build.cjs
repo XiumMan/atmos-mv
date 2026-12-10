@@ -223,10 +223,23 @@ async function grids() {
   if (Object.keys(out.grids).length) save('grid.json', out);
 }
 
+/* ---------- one-off probe of satellite tile addresses (ATMOS_PROBE=1) ---------- */
+async function probe() {
+  const day = new Date(Date.now() - 864e5).toISOString().slice(0, 10), t = new Date(Math.floor((Date.now() - 18 * 3600e3) / 864e5) * 864e5 + 6 * 3600e3).toISOString().slice(0, 19) + 'Z';
+  const B = 'https://gibs.earthdata.nasa.gov/wmts/epsg3857', L = [];
+  for (const ep of ['best', 'nrt', 'all']) for (const id of ['Himawari_AHI_Band3_Red_Visible_1km', 'Himawari_AHI_Band3_Red_Visible_1km_v0_NRT_ZENJPEG', 'Himawari_AHI_Band13_Clean_Infrared', 'Himawari_AHI_Band13_Clean_Infrared_v0_NRT', 'Himawari_AHI_Air_Mass', 'Himawari_AHI_True_Color', 'Himawari_AHI_GeoColor'])
+    for (const m of ['GoogleMapsCompatible_Level6', 'GoogleMapsCompatible_Level7']) for (const ext of ['jpg', 'png']) L.push(`${B}/${ep}/${id}/default/${t}/${m}/5/15/22.${ext}`);
+  for (const id of ['VIIRS_SNPP_CorrectedReflectance_TrueColor', 'VIIRS_NOAA20_CorrectedReflectance_TrueColor', 'VIIRS_NOAA21_CorrectedReflectance_TrueColor', 'MODIS_Terra_CorrectedReflectance_TrueColor', 'MODIS_Aqua_CorrectedReflectance_TrueColor'])
+    L.push(`${B}/best/${id}/default/${day}/GoogleMapsCompatible_Level9/5/15/22.jpg`);
+  for (const u of L) { try { const r = await fetch(u, { headers: { 'user-agent': UA } }); const b = Buffer.from(await r.arrayBuffer()); if (r.ok) log('PROBE', r.status, r.headers.get('content-type'), b.length, 'B', r.headers.get('access-control-allow-origin') || '-', u.replace(B, '')); } catch (e) { } }
+  log('PROBE done', L.length, 'addresses tried for', t, day);
+}
+
 /* ---------- run ---------- */
 (async () => {
   buildStatic();
   if (NO_DATA) return;
+  if (process.env.ATMOS_PROBE) await probe();
   fs.writeFileSync(path.join(OUT, 'version.json'), JSON.stringify({ build: BUILD_ID, at: Date.now() }));
   for (const [name, fn] of [['bulletins', bulletins], ['feeds', feeds], ['gdacs', gdacs], ['grids', grids]]) {
     try { await fn(); } catch (e) { log(name, 'failed (site still deploys; the app falls back to live requests):', e.message); }
