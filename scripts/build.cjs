@@ -89,7 +89,9 @@ async function bulletins() {
 
 /* ---------- GDACS ---------- */
 async function gdacs() {
-  const list = await get('https://www.gdacs.org/gdacsapi/api/events/geteventlist/SEARCH?eventlist=TC'), now = Date.now(), geo = {};
+  let list; const now = Date.now(), geo = {};
+  try { list = await get('https://www.gdacs.org/gdacsapi/api/events/geteventlist/SEARCH?eventlist=TC'); }
+  catch (e) { const p = await previous('gdacs.json'); if (p && p.list) { save('gdacs.json', p); log('GDACS failed (' + e.message + '), kept the previous copy'); return; } throw e; }
   const cur = (list.features || []).filter(f => {
     const p = f.properties || {}, c = f.geometry && f.geometry.coordinates; if (!c) return false;
     return (p.iscurrent === true || p.iscurrent === 'true' || Date.parse(p.todate || '') > now - 36 * 3600e3) && c[0] > 15 && c[0] < 145 && c[1] > -45 && c[1] < 35;
