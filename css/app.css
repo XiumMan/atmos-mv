@@ -375,3 +375,12 @@ body.replay .player,body.replay #rail,body.replay .legend,body.replay #fab,body.
 
 /* the legend sits just above the timeline, whatever its height; at the bottom when the timeline is hidden */
 @media (min-width:900px){body.ui-noplayer .legend,body.replay .legend{bottom:calc(14px + env(safe-area-inset-bottom,0px))}}
+
+/* desktop: the weather-layer picker sits beside the timeline at the bottom, opening upwards */
+@media (min-width:900px){
+  #rail{top:auto;left:calc(10px + 440px + 10px);bottom:calc(14px + env(safe-area-inset-bottom,0px));flex-direction:column-reverse;max-height:calc(100dvh - var(--y2) - 40px)}
+  #rail #railList{border-top:0;margin-top:0;padding-top:0;border-bottom:1px solid var(--line);margin-bottom:3px;padding-bottom:3px}
+  #rail:not(.collapsed) #railToggle .chev{transform:none}
+  #rail.collapsed #railToggle .chev{transform:rotate(180deg)}
+  body.ui-noplayer #rail{left:10px}
+}

@@ -5,7 +5,7 @@
 /* =====================================================================
    15e. STORM FX — the real Himawari cloud loop, lit from inside where the cloud tops are coldest
    ===================================================================== */
-const FX = { on: false, byPlayer: false, lt: true, snd: false, ctx: null, cv: null, flashes: [], nextFlash: 0, last: 0, drawn: false, patch: null, pctx: null, ac: null, nsnd: 0, reduced: !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) };
+const FX = { prevP: null, on: false, byPlayer: false, lt: true, snd: false, ctx: null, cv: null, flashes: [], nextFlash: 0, last: 0, drawn: false, patch: null, pctx: null, ac: null, nsnd: 0, reduced: !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) };
 FX.lt = !FX.reduced;
 function fxInit() {
   FX.cv = $('fx'); FX.ctx = FX.cv.getContext('2d'); fxResize(); addEventListener('resize', fxResize);
@@ -17,6 +17,9 @@ function setFx(on, byPlayer) {
   FX.on = !!on; FX.byPlayer = !!(on && byPlayer);
   $('fxOn').checked = FX.on; $('fabFx').classList.toggle('on', FX.on);
   $('fxBadge').textContent = FX.on ? (FX.reduced ? 'on · still' : 'on') : 'off'; $('fxBadge').className = 'badge' + (FX.on ? ' sky' : '');
+  // Storm FX is about the real clouds: wind particles pause while it runs and come back after
+  if (FX.on && FX.prevP == null) { FX.prevP = P.on; P.on = false; P.parts.length = 0; }
+  if (!FX.on && FX.prevP != null) { P.on = FX.prevP; FX.prevP = null; P.parts.length = 0; }
   if (!FX.on) FX.flashes.length = 0;
   if (FX.on) renderFxNote();
 }
@@ -140,7 +143,7 @@ function setStorm(on) {
     st.storm_layers = true; $('lyStorm').checked = true;
     st.iso = true; $('lyIso').checked = true; P.on = true; $('lyPart').checked = true;
     drawStorm(); drawIsobars();
-    setLoopSrc('ir'); playLoop(true);
+    setLoopSrc('ir');   // the latest satellite image; ▶ plays the last 4 hours
     if (!MT || Date.now() - MT.at > 6 * 3600e3) { st.mt.e = st.mt.g = true; $('mtE').checked = $('mtG').checked = true; loadModelTracks(); }
     openTab('storm'); setSheet(isMobile() ? 'peek' : 'half'); stormCam('full'); toast('Storm command mode');
   } else playLoop(false);

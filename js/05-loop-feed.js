@@ -39,8 +39,9 @@ function showFrame(i) {
   if (LOOP.pre !== fs) { LOOP.pre = fs; safe(() => fr.forEach((_, j) => ensureFrame(fs, j)), 'preload'); }
   safe(() => { ensureFrame(fs, LOOP.idx); ensureFrame(fs, (LOOP.idx + 1) % fr.length); map.setPaintProperty(fid(fs, LOOP.idx), 'raster-opacity', st.opLoop); }, 'frame');
   $('pRange').max = fr.length - 1; $('pRange').value = LOOP.idx;
-  $('pTime').textContent = `${src === 'fx' ? `Storm FX · ${fr[LOOP.idx].kind === 'vis' ? 'visible' : 'IR, night'}` : src === 'ir' ? 'IR Himawari' : 'Radar'} · ${fmtMVT(fr[LOOP.idx].t, false)} MVT`;
-  $('pDot').style.background = '#10b981';
+  const latest = LOOP.idx === fr.length - 1;
+  $('pTime').textContent = `${src === 'fx' ? `Storm FX · ${fr[LOOP.idx].kind === 'vis' ? 'visible' : 'IR, night'}` : src === 'ir' ? 'Sat IR' : 'Radar'} · ${fmtMVT(fr[LOOP.idx].t, false)} MVT${src === 'fx' ? '' : latest && !LOOP.playing ? ' · LIVE latest' : ` · ${Math.round((fr[fr.length - 1].t - fr[LOOP.idx].t) / 60e3)} min earlier`}`;
+  $('pDot').style.background = src !== 'fx' && latest ? '#ef4444' : '#10b981';
 }
 function fcstLabel() {
   const r = $('pRange');
@@ -50,26 +51,38 @@ function fcstLabel() {
   $('pTime').textContent = OV.dh ? `Forecast · ${fmtMVT(T)} · +${OV.dh} h` : `Forecast · now ${fmtMVT(T, false)}`;
   $('pDot').style.background = '#38bdf8';
 }
+// Satellite and radar open on their latest image (live); playing the loop is up to the person, never automatic.
+const LIVE_SRC = s => s === 'ir' || s === 'radar';
+const PLAY_TIP = { fcst: 'Play the forecast', ir: 'Play the last 4 hours of satellite images', radar: 'Play the last hour of radar', fx: 'Play or pause the cloud loop' };
 function setLoopSrc(s) {
   LOOP.src = s; document.querySelectorAll('#pSrc button').forEach(b => b.classList.toggle('on', b.dataset.src === s));
-  const wasPlaying = LOOP.playing; playLoop(false);
+  playLoop(false);
   if (s === 'fx') setFx(true, true); else if (FX.on && FX.byPlayer) setFx(false);
+  // live sources show now: take the forecast layers back to the current hour too
+  if (s !== 'fcst' && OV.dh && (FG || FW)) setDh(0);
   // satellite / radar loops are easier to read without a colour layer on top; it comes back on FCST
   if (s !== 'fcst' && OV.layer !== 'none' && LOOP.prevWx == null && !st.radar) { LOOP.prevWx = OV.layer; setWx('none'); }
   if (s === 'fcst' && LOOP.prevWx != null) { const w = LOOP.prevWx; LOOP.prevWx = null; if (OV.layer === 'none') setWx(w); }
   if (s === 'ir' || s === 'fx') { if (mapOK && !map.getBounds().contains([eye.lon, eye.lat])) stormCam('full'); }
   showFrame(s === 'fcst' ? 0 : LOOP.frames[s === 'fx' ? 'cld' : s].length - 1);
-  if (wasPlaying) playLoop(true);
 }
 function playLoop(on) {
   LOOP.playing = !!on; clearInterval(LOOP.timer);
   $('icPlay').classList.toggle('hide', LOOP.playing); $('icPause').classList.toggle('hide', !LOOP.playing);
-  if (!LOOP.playing) return;
+  const tip = LOOP.playing ? (LIVE_SRC(LOOP.src) ? 'Stop and go back to the latest image' : 'Pause') : PLAY_TIP[LOOP.src] || 'Play';
+  $('pPlay').title = tip; $('pPlay').setAttribute('aria-label', tip);
+  if (!LOOP.playing) {   // stopping a satellite or radar loop returns to the live image
+    if (LIVE_SRC(LOOP.src) && LOOP.frames[LOOP.src].length && LOOP.idx !== LOOP.frames[LOOP.src].length - 1 && !playLoop.scrub) showFrame(LOOP.frames[LOOP.src].length - 1);
+    return;
+  }
   if (LOOP.src === 'fcst') LOOP.timer = setInterval(() => { if (FG || FW) setDh(OV.dh >= maxDh() ? 0 : OV.dh + 1); }, 420);
   else LOOP.timer = setInterval(() => { const n = LOOP.frames[LOOP.src === 'fx' ? 'cld' : LOOP.src].length; if (n) showFrame((LOOP.idx + 1) % n); }, 700);
 }
 async function initLoop() { buildIR(); await loadRadar(); setLoopSrc(LOOP.src); }
-async function refreshLoop() { if (!mapOK) return; clearLoopLayers('ir'); clearLoopLayers('radar'); clearLoopLayers('cld'); LOOP.pre = null; CLD.tried = 0; CLD.at = 0; buildIR(); await loadRadar(); if (LOOP.src !== 'fcst') showFrame(LOOP.frames[LOOP.src === 'fx' ? 'cld' : LOOP.src].length - 1); }
+async function refreshLoop() {   // new frames; a live view moves on to the newest image
+  if (!mapOK) return; const was = LOOP.playing; playLoop(false); clearLoopLayers('ir'); clearLoopLayers('radar'); clearLoopLayers('cld'); LOOP.pre = null; CLD.tried = 0; CLD.at = 0; buildIR(); await loadRadar();
+  if (LOOP.src !== 'fcst') showFrame(LOOP.frames[LOOP.src === 'fx' ? 'cld' : LOOP.src].length - 1); if (was) playLoop(true);
+}
 
 /* =====================================================================
    15. MET FEED (GDACS + RSS via rss2json) — all text escaped

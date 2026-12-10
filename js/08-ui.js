@@ -116,7 +116,7 @@ function wire() {
   document.querySelectorAll('#bmSeg button').forEach(b => b.onclick = () => setBasemap(b.dataset.bm));
   document.querySelectorAll('#pmSeg button').forEach(b => b.onclick = () => setParticleMode(b.dataset.pm));
   document.querySelectorAll('#isoSeg button').forEach(b => b.onclick = () => { st.isoStep = +b.dataset.iso; document.querySelectorAll('#isoSeg button').forEach(x => x.classList.toggle('on', x === b)); drawIsobars(); });
-  document.querySelectorAll('#pSrc button').forEach(b => b.onclick = () => { setLoopSrc(b.dataset.src); playLoop(b.dataset.src !== 'fcst'); });
+  document.querySelectorAll('#pSrc button').forEach(b => b.onclick = () => { setLoopSrc(b.dataset.src); if (b.dataset.src === 'fx') playLoop(true); });   // Storm FX animates; the others open live
   document.querySelectorAll('#cUnit button').forEach(b => b.onclick = () => {
     const u = b.dataset.u; if (u === S.unit) return; const v = parseFloat($('cSpd').value);
     if (isFinite(v)) $('cSpd').value = Math.round(u === 'kt' ? v * KMH2KT : v / KMH2KT);
@@ -127,7 +127,7 @@ function wire() {
   $('proxySave').onclick = () => { const v = $('proxyIn').value.trim(); if (v && !/^https:\/\//i.test(v)) { toast('Proxy must start with https://'); return; } store.set('atmos_proxy', v); toast(v ? 'Proxy saved · refreshing' : 'Proxy cleared'); loadFeeds(true); };
   $('feedCh').onclick = e => { const c = e.target.closest('.chip'); if (c && c.title) toast(c.title); };
   $('pPlay').onclick = () => playLoop(!LOOP.playing);
-  $('pRange').oninput = e => { playLoop(false); if (LOOP.src === 'fcst') setDh(+e.target.value); else showFrame(+e.target.value); };
+  $('pRange').oninput = e => { playLoop.scrub = true; playLoop(false); playLoop.scrub = false; if (LOOP.src === 'fcst') setDh(+e.target.value); else showFrame(+e.target.value); };
   document.querySelectorAll('[data-wx]').forEach(b => b.onclick = () => { setWx(b.dataset.wx); if (isMobile() && b.closest('#rail')) { wireExtras.mPanel(null); const n = b.textContent.trim(); toast(n === 'None' ? 'Weather layer off' : n + ' layer · tap KEY for the scale'); } });
   $('opWx').oninput = e => { OV.op = +e.target.value; if (mapOK && map.getLayer('wx')) map.setPaintProperty('wx', 'raster-opacity', OV.op); };
   ['lyBld', 't3Bld'].forEach(id => $(id).onchange = e => { st.bld = e.target.checked; store.set('atmos_bld', st.bld); applyBuildings(); });
@@ -140,7 +140,7 @@ function wire() {
     if (map.getZoom() < 13.5) toast('Zoom in on an island to see the 3D buildings');
   };
   $('cApply').onclick = applyForm; $('cReset').onclick = resetForm;
-  $('lyPart').onchange = e => { P.on = e.target.checked; P.parts.length = 0; };
+  $('lyPart').onchange = e => { if (FX.prevP != null) { FX.prevP = e.target.checked; return; } P.on = e.target.checked; P.parts.length = 0; };   // during Storm FX the choice applies when it ends
   $('lyIso').onchange = e => { st.iso = e.target.checked; drawIsobars(); };
   $('lyStorm').onchange = e => { st.storm_layers = e.target.checked; $('mtOff').checked = e.target.checked; drawStorm(); };
   $('mtOff').onchange = e => { st.storm_layers = e.target.checked; $('lyStorm').checked = e.target.checked; drawStorm(); };
@@ -204,7 +204,7 @@ async function refreshAll(manual) {
   SERVER_GRID = null;   // re-read the site's forecast grids
   try {
     await Promise.allSettled([loadOfficial(manual), loadFeeds(false), loadCyclones(), loadMale(), loadRain(), loadForecastGrid(), checkVersion()]);
-    if (mapOK && LOOP.src !== 'fcst') { buildIR(); await loadRadar(); setLoopSrc(LOOP.src); }
+    if (mapOK && LOOP.src !== 'fcst') await refreshLoop();
     lastRefresh = Date.now(); refreshStorm();
     if (manual) toast('Everything refreshed');
   } finally { b.classList.remove('spin'); b.disabled = false; renderDataStat(); }
