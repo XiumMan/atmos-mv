@@ -225,14 +225,14 @@ async function grids() {
 
 /* ---------- one-off probe of satellite tile addresses (ATMOS_PROBE=1) ---------- */
 async function probe() {
-  const day = new Date(Date.now() - 864e5).toISOString().slice(0, 10), t = new Date(Math.floor((Date.now() - 18 * 3600e3) / 864e5) * 864e5 + 6 * 3600e3).toISOString().slice(0, 19) + 'Z';
-  const B = 'https://gibs.earthdata.nasa.gov/wmts/epsg3857', L = [];
-  for (const ep of ['best', 'nrt', 'all']) for (const id of ['Himawari_AHI_Band3_Red_Visible_1km', 'Himawari_AHI_Band3_Red_Visible_1km_v0_NRT_ZENJPEG', 'Himawari_AHI_Band13_Clean_Infrared', 'Himawari_AHI_Band13_Clean_Infrared_v0_NRT', 'Himawari_AHI_Air_Mass', 'Himawari_AHI_True_Color', 'Himawari_AHI_GeoColor'])
-    for (const m of ['GoogleMapsCompatible_Level6', 'GoogleMapsCompatible_Level7']) for (const ext of ['jpg', 'png']) L.push(`${B}/${ep}/${id}/default/${t}/${m}/5/15/22.${ext}`);
-  for (const id of ['VIIRS_SNPP_CorrectedReflectance_TrueColor', 'VIIRS_NOAA20_CorrectedReflectance_TrueColor', 'VIIRS_NOAA21_CorrectedReflectance_TrueColor', 'MODIS_Terra_CorrectedReflectance_TrueColor', 'MODIS_Aqua_CorrectedReflectance_TrueColor'])
-    L.push(`${B}/best/${id}/default/${day}/GoogleMapsCompatible_Level9/5/15/22.jpg`);
-  for (const u of L) { try { const r = await fetch(u, { headers: { 'user-agent': UA } }); const b = Buffer.from(await r.arrayBuffer()); if (r.ok) log('PROBE', r.status, r.headers.get('content-type'), b.length, 'B', r.headers.get('access-control-allow-origin') || '-', u.replace(B, '')); } catch (e) { } }
-  log('PROBE done', L.length, 'addresses tried for', t, day);
+  for (const u of ['https://gibs.earthdata.nasa.gov/colormaps/v1.3/Himawari_AHI_Band13_Clean_Infrared.xml', 'https://gibs.earthdata.nasa.gov/colormaps/v1.0/Himawari_AHI_Band13_Clean_Infrared.xml', 'https://gibs.earthdata.nasa.gov/colormaps/v1.3/Himawari_AHI_Band3_Red_Visible_1km.xml']) {
+    try { const r = await fetch(u, { headers: { 'user-agent': UA } }); const x = await r.text(); log('PROBE CM', r.status, u.split('/').slice(-2).join('/'), x.length);
+      if (r.ok) { const E = [...x.matchAll(/<ColorMapEntry[^>]*>/g)].map(m => m[0]); log('PROBE CM n', E.length); E.filter((_, i) => i % Math.max(1, Math.floor(E.length / 40)) === 0 || /transparent|nodata/i.test(_)).forEach(e => log('PROBE E', e.replace(/\s+/g, ' ').slice(0, 160))); }
+    } catch (e) { log('PROBE CM fail', u, e.message); }
+  }
+  const B = 'https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/Himawari_AHI_Band3_Red_Visible_1km/default/';
+  for (const iso of ['2026-12-01T04:00:00Z', '2026-12-05T06:10:00Z', '2026-12-09T05:20:00Z', '2026-12-09T05:30:00Z', '2026-12-09T14:00:00Z', '2026-12-10T03:00:00Z'])
+    try { const r = await fetch(`${B}${iso}/GoogleMapsCompatible_Level7/5/15/22.png`); const b = Buffer.from(await r.arrayBuffer()); log('PROBE V', iso, r.status, b.length); } catch (e) { log('PROBE V fail', iso); }
 }
 
 /* ---------- run ---------- */
