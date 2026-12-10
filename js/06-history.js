@@ -262,9 +262,10 @@ function loadPdfJs() {
   });
   return PDFJS;
 }
+const IMD_JOIN = items => ATMOS_IMD.joinItems(items);
 async function pdfText(buf) {
   const L = await loadPdfJs(), doc = await L.getDocument({ data: new Uint8Array(buf), isEvalSupported: false }).promise; let t = '';
-  for (let i = 1; i <= Math.min(doc.numPages, 8); i++) { const pg = await doc.getPage(i), c = await pg.getTextContent(); t += c.items.map(x => x.str + (x.hasEOL ? '\n' : ' ')).join('') + '\n'; }
+  for (let i = 1; i <= Math.min(doc.numPages, 8); i++) { const pg = await doc.getPage(i), c = await pg.getTextContent(); t += IMD_JOIN(c.items) + '\n'; }
   return t;
 }
 // parsing lives in imd-parse.js (shared with the GitHub Action that prepares the site's data)

@@ -6,9 +6,24 @@
   const MONS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
   // IMD intensity scale (km/h, minimum of the class); codes match the app's category table
   const CATS = [['D', 31, /^depression$/i], ['DD', 50, /deep depression/i], ['CS', 62, /^cyclonic storm$/i], ['SCS', 89, /^severe cyclonic storm$/i], ['VSCS', 118, /very severe/i], ['ESCS', 167, /extremely severe/i], ['SUCS', 222, /super cyclonic/i]];
-  const CATRE = '(Super Cyclonic Storm|Extremely Severe Cyclonic Storm|Very Severe Cyclonic Storm|Severe Cyclonic Storm|Cyclonic Storm|Deep Depression|Depression)';
   const DIRW = { north: 'N', south: 'S', east: 'E', west: 'W', northeast: 'NE', northwest: 'NW', southeast: 'SE', southwest: 'SW' };
-  const catCode = name => { const n = String(name || '').trim(); for (let i = CATS.length - 1; i >= 0; i--) if (CATS[i][2].test(n)) return CATS[i][0]; return 'D'; };
+  const catCode = name => {   // tolerant of split words ("De pression", "Sev ere")
+    const n = String(name || '').replace(/\s+/g, '').toLowerCase();
+    if (/supercyclonic/.test(n)) return 'SUCS'; if (/extremelysevere/.test(n)) return 'ESCS'; if (/verysevere/.test(n)) return 'VSCS';
+    if (/severecyclonic/.test(n)) return 'SCS'; if (/cyclonicstorm/.test(n)) return 'CS'; if (/deepdepression/.test(n)) return 'DD'; return 'D';
+  };
+  /* pdf.js text items → text. Items on one line that touch are joined without a space, so numbers
+     split into several runs ("1 0 0" → "100") come back whole. */
+  function joinItems(items) {
+    let out = '', prev = null;
+    for (const it of items || []) {
+      if (!it || typeof it.str !== 'string') continue;
+      const tr = it.transform || [1, 0, 0, 1, 0, 0], x = tr[4], y = tr[5], h = Math.abs(it.height || tr[3] || 10);
+      if (prev) { const same = Math.abs(y - prev.y) < Math.max(2, h * .4); out += !same || prev.eol ? '\n' : (x - prev.end > Math.max(.8, h * .16) ? ' ' : ''); }
+      out += it.str; prev = { y, end: x + (it.width || 0), eol: !!it.hasEOL };
+    }
+    return out;
+  }
   const catFromW = w => { let c = 'D'; CATS.forEach(k => { if (w >= k[1]) c = k[0]; }); return c; };
   const decode = s => String(s).replace(/&amp;/g, '&').replace(/&#0*39;|&apos;/g, "'").replace(/&quot;/g, '"');
 
@@ -40,39 +55,47 @@
   }
 
   /* Text of one bulletin (from pdf.js) → { id, label, obs, fc } or null */
+  const CATW = '(SuperCyclonicStorm|ExtremelySevereCyclonicStorm|VerySevereCyclonicStorm|SevereCyclonicStorm|CyclonicStorm|DeepDepression|Depression)';
+  /* Text of one bulletin → { id, label, obs, fc } or null.
+     Numbers are read from a copy with every space removed: IMD PDFs often split digits ("0 8 30", "1. 6 /76. 1"),
+     and the bulletin format (dd.mm.yy/hhmm  lat.d/lon.d  a-b gusting to g  Category) stays unambiguous without spaces. */
   function parseBulletinText(raw, kind, meta) {
-    const t = String(raw || '').replace(/\s+/g, ' ').replace(/[º˚]/g, '°');
-    const c = /cent(?:ered|red|erd)\s+at\s+(\d{4})\s*(?:hours?|hrs\.?)?\s*(IST|UTC)\s+of\s+(?:today|yesterday)?,?\s*(?:the\s+)?(\d{1,2})(?:st|nd|rd|th)?\s+([A-Za-z]+),?\s+(\d{4}).{0,300}?Lat(?:itude)?\.?\s*(-?[\d.]+)\s*°?\s*([NS])?.{0,40}?Long(?:itude)?\.?\s*([\d.]+)\s*°?\s*E/i.exec(t);
+    const sp = String(raw || '').replace(/[º˚]/g, '°').replace(/\s+/g, ' '), ds = sp.replace(/[\s|]+/g, '');
+    const c = /cent(?:ered|red|erd)at(\d{4})(?:hours?|hrs\.?)?(IST|UTC)of(?:today|yesterday)?,?(?:the)?(\d{1,2})(?:st|nd|rd|th)?([A-Za-z]+?),?(\d{4}),?.{0,320}?lat(?:itude|\.)?(-?\d{1,2}(?:\.\d{1,2})?)°?([NS])?.{0,40}?long(?:itude|\.)?(\d{2,3}(?:\.\d{1,2})?)°?E/i.exec(ds);
     if (!c) return null;
     const mo = MONS.indexOf(c[4].slice(0, 3).toLowerCase()); if (mo < 0) return null;
     const tObs = Date.UTC(+c[5], mo, +c[3], +c[1].slice(0, 2), +c[1].slice(2)) - (/ist/i.test(c[2]) ? 5.5 : 0) * 3600e3;
     const lat = Math.abs(+c[6]) * (/s/i.test(c[7] || '') || +c[6] < 0 ? -1 : 1), lon = +c[8];
     if (!isFinite(tObs) || !isFinite(lat) || !isFinite(lon) || lon < 30 || lon > 120 || Math.abs(lat) > 35) return null;
-    const hz = /Date\s*\/?\s*Time\s*\(?\s*(IST|UTC)/i.exec(t), off = hz ? (/ist/i.test(hz[1]) ? 5.5 : 0) : (kind === 'nat' ? 5.5 : 0);
-    const rows = [], re = new RegExp('(\\d\\d)\\.(\\d\\d)\\.(\\d\\d)\\s*/\\s*(\\d{4})\\s*\\|?\\s*(-?[\\d.]+)\\s*/\\s*([\\d.]+)\\s*\\|?\\s*(\\d+)\\s*-\\s*(\\d+)\\s*gusting\\s*to\\s*(\\d+)\\s*\\|?\\s*' + CATRE + '?', 'gi'); let m;
-    while ((m = re.exec(t))) {
-      const tt = Date.UTC(2000 + +m[3], m[2] - 1, +m[1], +m[4].slice(0, 2), +m[4].slice(2)) - off * 3600e3;
-      if (isFinite(tt) && !rows.some(r => r.t === tt)) rows.push({ t: tt, lat: +m[5], lon: +m[6], w: [+m[7], +m[8]], g: +m[9], cat: m[10] ? catCode(m[10]) : catFromW((+m[7] + +m[8]) / 2) });
-    }
+    const hz = /Date\/?Time\(?(IST|UTC)/i.exec(ds), off = hz ? (/ist/i.test(hz[1]) ? 5.5 : 0) : (kind === 'nat' ? 5.5 : 0);
+    // forecast table: cut the text at every date token, then read each row
+    const rows = [], starts = []; const dre = /(\d\d)\.(\d\d)\.(\d\d)\/(\d{4})/g; let m;
+    while ((m = dre.exec(ds))) starts.push(m.index);
+    const rre = new RegExp('^(\\d\\d)\\.(\\d\\d)\\.(\\d\\d)/(\\d{4})(-?\\d{1,2}\\.\\d)/(\\d{2,3}\\.\\d)(\\d{2,3})-(\\d{2,3})gusting(?:to)?(\\d{2,3})' + CATW + '?', 'i');
+    starts.forEach((s0, i) => {
+      const r = rre.exec(ds.slice(s0, starts[i + 1] || s0 + 160)); if (!r) return;
+      const tt = Date.UTC(2000 + +r[3], r[2] - 1, +r[1], +r[4].slice(0, 2), +r[4].slice(2)) - off * 3600e3;
+      if (isFinite(tt) && !rows.some(q => q.t === tt)) rows.push({ t: tt, lat: +r[5], lon: +r[6], w: [+r[7], +r[8]], g: +r[9], cat: r[10] ? catCode(r[10]) : catFromW((+r[7] + +r[8]) / 2) });
+    });
     rows.sort((a, b) => a.t - b.t);
     const r0 = rows.find(r => Math.abs(r.t - tObs) < 3600e3);
     let cat = r0 && r0.cat, w = r0 ? r0.w : null, g = r0 ? r0.g : null;
-    if (!cat) { const k = new RegExp('intensified\\s+into\\s+(?:a\\s+)?' + CATRE, 'i').exec(t) || new RegExp(CATRE + '\\s*(?:\\(|["“])?\\s*[A-Z][a-z]+', '').exec(t) || new RegExp(CATRE, 'i').exec(t); cat = k ? catCode(k[1]) : 'D'; }
-    if (!w) { const k = /maximum\s+sustained\s+(?:surface\s+)?wind\s+speed\s+(?:is\s+|of\s+)?(?:about\s+)?(\d+)\s*-\s*(\d+)\s*kmph\s+gusting\s+to\s+(\d+)/i.exec(t); if (k) { w = [+k[1], +k[2]]; g = +k[3]; } }
+    if (!cat) { const k = new RegExp('intensified(?:further)?into(?:a)?' + CATW, 'i').exec(ds) || new RegExp('(?:the|over)' + CATW, 'i').exec(ds); cat = k ? catCode(k[1]) : (w ? catFromW((w[0] + w[1]) / 2) : 'D'); }
+    if (!w) { const k = /maximumsustained(?:surface)?windspeed(?:is|of)?(?:about)?(\d{2,3})-(\d{2,3})kmphgusting(?:to)?(\d{2,3})/i.exec(ds); if (k) { w = [+k[1], +k[2]]; g = +k[3]; } }
     const obs = { t: tObs, lat, lon, cat, w, g };
-    const mv = /moved\s+([a-z-]+?)\s*wards?\s+with\s+(?:a\s+|the\s+)?speed\s+of\s+(\d+)\s*km/i.exec(t);
+    const mv = /moved([a-z-]+?)wards?(?:with)?(?:a|the)?speedof(\d{1,2})km/i.exec(ds);
     if (mv) obs.mv = `${mv[1].toLowerCase().split('-').map(x => DIRW[x] || x).join('')} ${mv[2]} km/h`;
-    const pr = /central\s+pressure\s+(?:is|of|was)?\s*(?:about\s+)?(\d{3,4})\s*hPa/i.exec(t); if (pr) obs.p = +pr[1];
-    const cr = /((?:[^.]|\.(?=\d)){0,70}cross(?:es|ing)?\s+(?:the\s+)?Maldives(?:[^.]|\.(?=\d)){0,260}\.)/i.exec(t);
-    if (cr) obs.note = 'Forecast: ' + cr[1].trim().replace(/^(?:it\s+is\s+)?(?:very\s+)?(?:likely\s+to\s+)?/i, '').replace(/\.$/, '');
-    const nb = meta && meta.n != null ? meta.n : +((/BULLETIN\s*NO\.?\s*(\d+)/i.exec(t) || [])[1]) || null;
+    const pr = /centralpressure(?:is|of|was)?(?:about)?(\d{3,4})hPa/i.exec(ds); if (pr) obs.p = +pr[1];
+    const cr = /((?:[^.]|\.(?=\s?\d)){0,70}cross(?:es|ing)?\s+(?:the\s+)?Maldives(?:[^.]|\.(?=\s?\d)){0,280}\.)/i.exec(sp);
+    if (cr) obs.note = 'Forecast: ' + cr[1].trim().replace(/^[,;\s]*(?:and\s+)?(?:it\s+is\s+)?(?:very\s+)?(?:likely\s+to\s+)?/i, '').replace(/\s+-\s+/g, '-').replace(/\.$/, '');
+    const nb = meta && meta.n != null ? meta.n : +((/BULLETINNO\.?(\d+)/i.exec(ds) || [])[1]) || null;
     if (nb == null) return null;
     const b = { id: (kind === 'nat' ? 'imd' : 'adv') + nb, label: kind === 'nat' ? `IMD No. ${nb}` : `RSMC Adv. ${nb}`, auto: true, src: meta && meta.url, obs };
     const fc = rows.filter(r => r.t > tObs + 30 * 60e3); if (fc.length) b.fc = fc;
     return b;
   }
 
-  const api = { parseArchive, parseBulletinText, catCode, catFromW };
+  const api = { parseArchive, parseBulletinText, joinItems, catCode, catFromW };
   root.ATMOS_IMD = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

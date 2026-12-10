@@ -16,7 +16,7 @@ const ROOT = path.join(__dirname, '..'), OUT = path.join(ROOT, '_site'), DATA = 
 const SITE_URL = (process.env.SITE_URL || '').replace(/\/?$/, '/');           // e.g. https://user.github.io/atmos-mv/
 const NO_DATA = process.argv.includes('--no-data');
 const STORM_SINCE = Date.UTC(2026, 11, 5);
-const PARSER_VERSION = 2;                    // bump when js/imd-parse.js changes: every bulletin is read again    // archive entries older than this belong to earlier storms
+const PARSER_VERSION = 3;                    // bump when js/imd-parse.js changes: every bulletin is read again    // archive entries older than this belong to earlier storms
 const UA = 'ATMOS-MV/7 (public, non-commercial cyclone dashboard; GitHub Actions)';
 const STATIC = ['index.html', 'css', 'js', 'manifest.webmanifest', 'icon.svg', 'icon-192.png', 'icon-512.png', 'og.png', 'sw.js', 'robots.txt', 'sitemap.xml'];
 const log = (...a) => console.log('[build]', ...a);
@@ -65,7 +65,7 @@ async function pdfText(buf) {
   pdfjs = pdfjs || require('pdfjs-dist/legacy/build/pdf.js');
   const fonts = path.join(path.dirname(require.resolve('pdfjs-dist/package.json')), 'standard_fonts') + path.sep;
   const doc = await pdfjs.getDocument({ data: new Uint8Array(buf), isEvalSupported: false, disableFontFace: true, standardFontDataUrl: fonts, verbosity: 0 }).promise; let t = '';
-  for (let i = 1; i <= Math.min(doc.numPages, 8); i++) { const pg = await doc.getPage(i), c = await pg.getTextContent(); t += c.items.map(x => x.str + (x.hasEOL ? '\n' : ' ')).join('') + '\n'; }
+  for (let i = 1; i <= Math.min(doc.numPages, 8); i++) { const pg = await doc.getPage(i), c = await pg.getTextContent(); t += IMD.joinItems(c.items) + '\n'; }
   return t;
 }
 async function bulletins() {
