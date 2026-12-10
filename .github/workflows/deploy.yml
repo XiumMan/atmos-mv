@@ -20,6 +20,10 @@ jobs:
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    permissions:
+      contents: write
+      pages: write
+      id-token: write
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -35,6 +39,12 @@ jobs:
           SITE_URL: ${{ steps.pages.outputs.base_url }}
           ATMOS_DEBUG: '1'
           ATMOS_PROBE: '1'
+      - name: Push probe files to the probe branch (temporary)
+        if: hashFiles('probe_out/**') != ''
+        run: |
+          cd probe_out && git init -q -b probe && git add -A
+          git -c user.email=atmos@local -c user.name=probe commit -qm probe
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" probe
       - uses: actions/upload-pages-artifact@v3
         with:
           path: _site
