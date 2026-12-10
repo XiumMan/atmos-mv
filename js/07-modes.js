@@ -256,11 +256,11 @@ function wireRadarSite() {
   $('rdAtoll').onchange = async e => {
     const v = e.target.value; if (v === '') return rdSiteSet(RD_MALE);
     const a = (await loadIslands()).atolls[+v];
-    rdSiteSet({ lat: a.lat, lon: a.lon, name: a.n, short: a.n.replace(/ Atoll$/i, ''), atoll: +v, island: null });
+    rdSiteSet({ lat: a.lat, lon: a.lon, name: a.n, short: a.n.split(' (')[0].replace(/ Atoll$/i, ''), atoll: +v, island: null });
   };
   $('rdIsl').onchange = e => {
     const a = ISL && ISL.atolls[RDC.atoll]; if (!a) return; const v = e.target.value;
-    if (v === '') return rdSiteSet({ lat: a.lat, lon: a.lon, name: a.n, short: a.n.replace(/ Atoll$/i, ''), atoll: RDC.atoll, island: null });
+    if (v === '') return rdSiteSet({ lat: a.lat, lon: a.lon, name: a.n, short: a.n.split(' (')[0].replace(/ Atoll$/i, ''), atoll: RDC.atoll, island: null });
     const r = a.i[+v]; rdSiteSet({ lat: r[1], lon: r[2], name: `${r[0]}, ${a.n}`, short: r[0], atoll: RDC.atoll, island: +v });
   };
   $('rdPick').onclick = () => rdPicking(!rdPicking.on);

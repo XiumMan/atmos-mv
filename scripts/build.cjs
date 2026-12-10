@@ -224,7 +224,7 @@ async function grids() {
 }
 
 /* ---------- islands of the Maldives by atoll (OpenStreetMap via Overpass; refreshed weekly) ---------- */
-const ISL_V = 2, OVERPASS = ['https://overpass-api.de/api/interpreter', 'https://overpass.kumi.systems/api/interpreter', 'https://overpass.private.coffee/api/interpreter'];
+const ISL_V = 3, OVERPASS = ['https://overpass-api.de/api/interpreter', 'https://overpass.kumi.systems/api/interpreter', 'https://overpass.private.coffee/api/interpreter'];
 const PLACE = '["place"~"^(city|town|village|hamlet|island|islet)$"]["name"]';
 async function overpass(q) {
   let err;
@@ -253,39 +253,53 @@ function tidy(list) {   // one entry per island: an inhabited place wins over it
   return out.sort((a, b) => (inh(b) - inh(a)) || a[0].localeCompare(b[0]));
 }
 const mlat = a => a.i.reduce((s, r) => s + r[1], 0) / a.i.length;   // north to south
+// The 20 administrative atolls (by their capitals), so every group gets the name people use, e.g. "Haa Alif".
+const ADMIN = [['Haa Alif', 6.887, 73.114], ['Haa Dhaalu', 6.622, 73.070], ['Shaviyani', 6.150, 73.290], ['Noonu', 5.767, 73.410], ['Raa', 5.668, 73.030], ['Lhaviyani', 5.443, 73.365], ['Baa', 5.103, 73.070],
+  ['Kaafu', 4.1755, 73.5093], ['Alif Alif', 4.263, 72.991], ['Alif Dhaal', 3.783, 72.968], ['Vaavu', 3.472, 73.546], ['Faafu', 3.057, 72.890], ['Meemu', 2.917, 73.567], ['Dhaalu', 2.671, 72.894],
+  ['Thaa', 2.188, 73.095], ['Laamu', 1.833, 73.502], ['Gaafu Alif', 0.757, 73.435], ['Gaafu Dhaalu', 0.530, 72.996], ['Gnaviyani', -0.298, 73.424], ['Seenu', -0.693, 73.155]];
+const hkm = (a, b, c, d) => { const R = Math.PI / 180, x = Math.sin((c - a) * R / 2) ** 2 + Math.cos(a * R) * Math.cos(c * R) * Math.sin((d - b) * R / 2) ** 2; return 12742 * Math.asin(Math.sqrt(x)); };
+const nearestAdmin = (lat, lon) => { let k = 0, d = 1e9; ADMIN.forEach((A, i) => { const q = hkm(lat, lon, A[1], A[2]); if (q < d) { d = q; k = i; } }); return [k, d]; };
 async function islands() {
-  const prev = await previous('islands.json');
-  // a full by-atoll list is kept a week; an island-only list (atoll areas failed) is retried every 6 hours
-  if (prev && prev.v === ISL_V && (prev.atolls ? Date.now() - prev.at < 7 * 864e5 : Date.now() - (prev.tried || prev.at) < 6 * 3600e3)) { save('islands.json', prev); log('islands still fresh, kept'); return; }
+  const prev = await previous('islands.json'), C = (prev && prev.cache) || {};
+  C.osm = C.osm || {};   // per-atoll results from OpenStreetMap areas, filled in over several runs if Overpass is busy
+  const done = C.rels && C.rels.length && C.rels.every(r => C.osm[r.n]);
+  if (prev && prev.v === ISL_V && Date.now() - (prev.tried || 0) < (done ? 7 * 864e5 : 3600e3)) { save('islands.json', prev); log('islands still fresh, kept'); return; }
+  let fails = 0;
   try {
-    // the atolls (administrative areas), then one small query per atoll, so no single request is heavy
-    const j = await overpass(`[out:json][timeout:60];area["ISO3166-1"="MV"][admin_level=2]->.mv;rel(area.mv)[boundary=administrative][admin_level~"^[3-5]$"];out tags;`);
-    const R = (j.elements || []).filter(e => e.tags && (e.tags['name:en'] || e.tags.name));
-    const lv = [...new Set(R.map(e => +e.tags.admin_level))].sort((a, b) => b - a);
-    log('islands: admin areas by level', lv.map(l => l + ':' + R.filter(e => +e.tags.admin_level === l).length).join(' '));
-    const best = lv.find(l => R.filter(e => +e.tags.admin_level === l).length >= 15);
-    if (best == null) throw new Error('no level with 15 or more atolls');
-    const A = [];
-    for (const e of R.filter(e => +e.tags.admin_level === best)) {
-      const n = String(e.tags['name:en'] || e.tags.name).trim();
-      try {
-        const q = await overpass(`[out:json][timeout:60];rel(${e.id});map_to_area->.a;nwr(area.a)${PLACE};out center tags;`);
-        const I = tidy((q.elements || []).map(islandRow));
-        if (I.length) A.push({ n, i: I }); log('islands:', n, I.length);
-      } catch (err) { log('islands:', n, 'failed:', err.message); }
-      await sleep(1500);
+    if (!C.rels || !C.rels.length || Date.now() - (C.relsAt || 0) > 30 * 864e5) {
+      const j = await overpass(`[out:json][timeout:60];area["ISO3166-1"="MV"][admin_level=2]->.mv;rel(area.mv)[boundary=administrative][admin_level~"^[3-5]$"];out tags;`);
+      const R = (j.elements || []).filter(e => e.tags && (e.tags['name:en'] || e.tags.name));
+      const lv = [...new Set(R.map(e => +e.tags.admin_level))].sort((a, b) => b - a), best = lv.find(l => R.filter(e => +e.tags.admin_level === l).length >= 15);
+      log('islands: admin areas by level', lv.map(l => l + ':' + R.filter(e => +e.tags.admin_level === l).length).join(' '));
+      if (best != null) { C.rels = R.filter(e => +e.tags.admin_level === best).map(e => ({ id: e.id, n: String(e.tags['name:en'] || e.tags.name).trim() })); C.relsAt = Date.now(); }
     }
-    if (A.length < 15) throw new Error(`only ${A.length} atolls came back`);
-    save('islands.json', { v: ISL_V, at: Date.now(), src: 'OpenStreetMap contributors (ODbL)', atolls: A.sort((a, b) => mlat(b) - mlat(a)) });
-    log('islands:', A.length, 'atolls,', A.reduce((s, a) => s + a.i.length, 0), 'islands'); return;
-  } catch (e) { log('islands by atoll failed:', e.message); }
-  // fallback: every named place, grouped in the app by the nearest atoll
-  if (prev && prev.islands && prev.v === ISL_V) { save('islands.json', { ...prev, tried: Date.now() }); log('islands: kept the island-only list'); return; }
-  const j = await overpass(`[out:json][timeout:120];nwr(-1.0,72.4,7.3,74.0)${PLACE};out center tags;`);
-  const I = tidy((j.elements || []).map(islandRow));
-  if (!I.length) { if (prev) save('islands.json', prev); throw new Error('no islands returned'); }
-  save('islands.json', { v: ISL_V, at: Date.now(), tried: Date.now(), src: 'OpenStreetMap contributors (ODbL)', islands: I });
-  log('islands:', I.length, 'islands (no atoll areas)');
+    for (const r of C.rels || []) {
+      if (C.osm[r.n] || fails >= 3) continue;   // three failures in a row: Overpass is busy, try again next run
+      try { const q = await overpass(`[out:json][timeout:60];rel(${r.id});map_to_area->.a;nwr(area.a)${PLACE};out center tags;`); C.osm[r.n] = tidy((q.elements || []).map(islandRow)); fails = 0; log('islands:', r.n, C.osm[r.n].length); }
+      catch (err) { fails++; log('islands:', r.n, 'failed:', err.message); }
+      await sleep(3000);
+    }
+  } catch (e) { log('islands: atoll areas failed:', e.message); }
+  if (!C.all || Date.now() - (C.allAt || 0) > 30 * 864e5) {
+    try { const j = await overpass(`[out:json][timeout:120];nwr(-1.0,72.4,7.3,74.0)${PLACE};out center tags;`); const I = tidy((j.elements || []).map(islandRow)); if (I.length) { C.all = I; C.allAt = Date.now(); log('islands: all places', I.length); } }
+    catch (e) { log('islands: all places failed:', e.message); }
+  }
+  if (!Object.keys(C.osm).length && !C.all) { if (prev) save('islands.json', prev); throw new Error('nothing from Overpass yet'); }
+  // compose: one group per administrative atoll; OpenStreetMap's atoll areas where known, nearest atoll otherwise
+  const G = ADMIN.map(A => ({ n: A[0], geo: [], i: [] })), placed = [];
+  for (const [n, I] of Object.entries(C.osm)) {
+    if (!I.length) continue; const inh = I.filter(r => r[3] !== 'i'), P = inh.length ? inh : I;
+    const [k] = nearestAdmin(P.reduce((s, r) => s + r[1], 0) / P.length, P.reduce((s, r) => s + r[2], 0) / P.length);
+    if (!/^mal[eé]$/i.test(n)) G[k].geo.push(n.replace(/\s+Atoll$/i, '')); G[k].i.push(...I); placed.push(...I);
+  }
+  const covered = new Set(G.filter(g => g.i.length).map(g => g.n));
+  (C.all || []).forEach(r => {
+    const [k, d] = nearestAdmin(r[1], r[2]); if (d > 90 || covered.has(G[k].n)) return;
+    if (!placed.some(p => Math.abs(p[1] - r[1]) < .01 && Math.abs(p[2] - r[2]) < .01)) G[k].i.push(r);
+  });
+  const atolls = G.filter(g => g.i.length).map(g => ({ n: g.geo.length ? `${g.n} (${g.geo.join(', ')})` : g.n, i: tidy(g.i) }));
+  save('islands.json', { v: ISL_V, at: Date.now(), tried: Date.now(), src: 'OpenStreetMap contributors (ODbL)', complete: !!(C.rels && C.rels.every(r => C.osm[r.n])), atolls, cache: C });
+  log('islands:', atolls.length, 'atolls,', atolls.reduce((s, a) => s + a.i.length, 0), 'islands; from atoll areas:', Object.keys(C.osm).length, 'of', (C.rels || []).length);
 }
 
 /* ---------- run ---------- */
