@@ -226,14 +226,8 @@ async function grids() {
 /* ---------- one-off probe of satellite tile addresses (ATMOS_PROBE=1) ---------- */
 async function probe() {
   const out = path.join(ROOT, 'probe_out'); fs.mkdirSync(out, { recursive: true });
-  const B = 'https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/';
-  const get = async (u, f) => { try { const r = await fetch(u, { headers: { 'user-agent': UA } }); const b = Buffer.from(await r.arrayBuffer()); if (r.ok) fs.writeFileSync(path.join(out, f), b); log('PROBE', r.status, b.length, f); } catch (e) { log('PROBE fail', f, e.message); } };
-  for (const [tag, iso] of [['n', '2026-12-09T18:00:00Z'], ['d', '2026-12-09T06:00:00Z'], ['k', '2026-12-10T06:00:00Z']]) for (const [x, y] of [[22, 15], [23, 15], [22, 16], [23, 16]]) {
-    await get(`${B}Himawari_AHI_Band13_Clean_Infrared/default/${iso}/GoogleMapsCompatible_Level6/5/${y}/${x}.png`, `ir_${tag}_${x}_${y}.png`);
-    if (tag !== 'n') await get(`${B}Himawari_AHI_Band3_Red_Visible_1km/default/${iso}/GoogleMapsCompatible_Level7/5/${y}/${x}.png`, `vis_${tag}_${x}_${y}.png`);
-  }
-  await get(`${B}Himawari_AHI_Band3_Red_Visible_1km/default/2026-12-10T06:00:00Z/GoogleMapsCompatible_Level7/7/62/90.png`, 'vis_k_z7.png');
-  try { const x = await (await fetch(`${B}1.0.0/WMTSCapabilities.xml`)).text(); const i = x.indexOf('<ows:Identifier>Himawari_AHI_Band13_Clean_Infrared</ows:Identifier>'); const blk = x.slice(Math.max(0, x.lastIndexOf('<Layer>', i)), x.indexOf('</Layer>', i)); fs.writeFileSync(path.join(out, 'cap_band13.xml'), blk); const m = [...blk.matchAll(/xlink:href="([^"]+)"/g)].map(m => m[1]); log('PROBE cap links', m.join(' ')); for (const u of m) if (/colormap/i.test(u)) await get(u, path.basename(u)); } catch (e) { log('PROBE cap fail', e.message); }
+  for (const u of ['https://gibs.earthdata.nasa.gov/colormaps/v1.3/Clean_Longwave_Infrared_Window_Band.xml', 'https://gibs.earthdata.nasa.gov/colormaps/v1.0/Clean_Longwave_Infrared_Window_Band.xml'])
+    try { const r = await fetch(u, { headers: { 'user-agent': UA } }); const x = await r.text(); log('PROBE', r.status, x.length, u); if (r.ok) fs.writeFileSync(path.join(out, u.split('/').slice(-2).join('_')), x); } catch (e) { log('PROBE fail', u, e.message); }
 }
 
 /* ---------- run ---------- */
