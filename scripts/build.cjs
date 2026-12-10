@@ -20,6 +20,7 @@ const PARSER_VERSION = 3;                    // bump when js/imd-parse.js change
 const UA = 'ATMOS-MV/7 (public, non-commercial cyclone dashboard; GitHub Actions)';
 const STATIC = ['index.html', 'css', 'js', 'manifest.webmanifest', 'icon.svg', 'icon-192.png', 'icon-512.png', 'og.png', 'sw.js', 'robots.txt', 'sitemap.xml'];
 const log = (...a) => console.log('[build]', ...a);
+const BUILD_ID = Date.now().toString(36);
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 /* ---------- static files ---------- */
@@ -28,7 +29,7 @@ function copy(src, dst) {
   if (st.isDirectory()) { fs.mkdirSync(dst, { recursive: true }); fs.readdirSync(src).forEach(f => copy(path.join(src, f), path.join(dst, f))); return; }
   if (/\.(html|xml|txt|js|webmanifest)$/.test(src)) {
     let t = fs.readFileSync(src, 'utf8');
-    t = t.replace(/__SITE_URL__/g, SITE_URL === '/' ? '' : SITE_URL).replace(/__BUILD__/g, Date.now().toString(36));
+    t = t.replace(/__SITE_URL__/g, SITE_URL === '/' ? '' : SITE_URL).replace(/__BUILD__/g, BUILD_ID);
     fs.writeFileSync(dst, t);
   } else fs.copyFileSync(src, dst);
 }
@@ -100,6 +101,92 @@ async function gdacs() {
   save('gdacs.json', { at: now, list, geo });
 }
 
+/* ---------- news & social feeds (server side: no CORS limits) ---------- */
+// Maldivian outlets: every candidate feed address is tried; the first that answers with items is used.
+const OUTLETS = [
+  ['psm', 'PSM News', 'dv', ['https://psmnews.mv/feed', 'https://psmnews.mv/rss'], 'official'],
+  ['psm-en', 'PSM News English', 'en', ['https://psmnews.mv/en/feed', 'https://psmnews.mv/en/rss'], 'official'],
+  ['presidency', "President's Office (re-posts official X updates)", 'mix', ['https://blogs.presidency.gov.mv/feed', 'https://presidency.gov.mv/feed'], 'official'],
+  ['sun', 'Sun Online', 'dv', ['https://sun.mv/feed', 'https://sun.mv/rss']],
+  ['sun-en', 'Sun Online English', 'en', ['https://english.sun.mv/feed', 'https://english.sun.mv/rss']],
+  ['mihaaru', 'Mihaaru', 'dv', ['https://mihaaru.com/rss', 'https://mihaaru.com/feed']],
+  ['edition', 'The Edition', 'en', ['https://edition.mv/feed', 'https://edition.mv/rss']],
+  ['avas', 'Avas', 'dv', ['https://avas.mv/feed', 'https://avas.mv/rss']],
+  ['avas-en', 'Avas English', 'en', ['https://avas.mv/en/feed', 'https://avas.mv/en/rss']],
+  ['atolltimes', 'Atoll Times', 'en', ['https://atolltimes.mv/feed', 'https://atolltimes.mv/rss']],
+  ['corporate', 'Corporate Maldives', 'en', ['https://corporatemaldives.com/feed/']],
+  ['mvplus', 'MV+', 'en', ['https://www.plus.mv/feed/', 'https://plus.mv/feed/']],
+  ['voice', 'Maldives Voice', 'en', ['https://maldivesvoice.mv/feed', 'https://maldivesvoice.mv/rss']],
+  ['independent', 'Maldives Independent', 'en', ['https://maldivesindependent.com/feed', 'https://maldivesindependent.com/rss', 'https://maldivesindependent.com/rss.xml']],
+  ['today', 'Maldives Today', 'en', ['https://today.mv/feed']],
+  ['dhauru', 'Dhauru', 'dv', ['https://dhauru.com/feed']],
+  ['adhadhu', 'Adhadhu', 'dv', ['https://adhadhu.com/feed', 'https://adhadhu.com/rss']],
+  ['vaguthu', 'Vaguthu', 'dv', ['https://vaguthu.mv/feed']],
+  ['raajje', 'Raajje.mv', 'dv', ['https://raajje.mv/feed', 'https://raajje.mv/rss']],
+  ['dhiyares', 'Dhiyares', 'dv', ['https://dhiyares.com/feed']],
+  ['vnews', 'VNews', 'dv', ['https://vnews.mv/feed']],
+  ['one', 'One Online', 'dv', ['https://one.mv/feed']],
+  ['dhidaily', 'Dhidaily', 'dv', ['https://dhidaily.com/feed']],
+  ['thiladhun', 'Thiladhun', 'dv', ['https://thiladhun.com/feed']]
+];
+const SOCIAL = [
+  ['reddit-mv', 'Reddit r/maldives', 'en', ['https://www.reddit.com/r/maldives/new/.rss', 'https://old.reddit.com/r/maldives/new/.rss'], 'reddit'],
+  ['reddit-q', 'Reddit search', 'en', ['https://www.reddit.com/search.rss?q=Kaani%20OR%20%22Maldives%20cyclone%22&sort=new', 'https://old.reddit.com/search.rss?q=Kaani%20OR%20%22Maldives%20cyclone%22&sort=new'], 'reddit', true],
+  ['x-met', 'X · @MetMaldives', 'mix', ['https://nitter.net/MetMaldives/rss', 'https://nitter.poast.org/MetMaldives/rss'], 'x', true],
+  ['x-ndma', 'X · @NDMAmv', 'mix', ['https://nitter.net/NDMAmv/rss', 'https://nitter.poast.org/NDMAmv/rss'], 'x', true]
+];
+const GNQ = [
+  ['gn-world', 'Google News (world)', '(Kaani OR cyclone OR "deep depression") Maldives when:4d'],
+  ['gn-mv', 'Google News (Maldivian sites)', '(Kaani OR cyclone OR storm OR "white alert" OR "yellow alert" OR "orange alert" OR "red alert" OR NDMA OR swell OR flood) (site:psmnews.mv OR site:edition.mv OR site:sun.mv OR site:avas.mv OR site:atolltimes.mv OR site:corporatemaldives.com OR site:plus.mv OR site:maldivesvoice.mv OR site:mihaaru.com OR site:presidency.gov.mv OR site:ndma.gov.mv OR site:meteorology.gov.mv) when:4d']
+];
+const KW_EN = /kaani|cyclon|depression|storm|met office|meteorolog|\bmms\b|weather|rain|wind|swell|flood|alert|evacuat|tidal|surge|ndma|rough sea|thunder|gust/i;
+const KW_DV = /ކާނީ|ތޫފާނ|ސައިކްލޯނ|ވާރޭ|މޫސުނ|މޫސުމ|ފެންބޮޑު|ރާޅު|އެލަރޓ|ގުގުރ|ވިލާގަނޑ/;
+const ENT = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ', hellip: '…', ndash: '–', mdash: '—', rsquo: '’', lsquo: '‘', rdquo: '”', ldquo: '“' };
+const decodeEnt = x => String(x || '').replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1').replace(/&#x([0-9a-f]+);/gi, (_, h) => String.fromCodePoint(parseInt(h, 16))).replace(/&#(\d+);/g, (_, d) => String.fromCodePoint(+d)).replace(/&([a-z]+);/gi, (m, n) => ENT[n.toLowerCase()] ?? m);
+const textOf = x => decodeEnt(decodeEnt(x).replace(/<[^>]+>/g, ' ')).replace(/\s+/g, ' ').trim();
+function parseFeed(xml) {
+  const out = [], blocks = xml.match(/<item[\s>][\s\S]*?<\/item>/gi) || xml.match(/<entry[\s>][\s\S]*?<\/entry>/gi) || [];
+  blocks.forEach(b => {
+    const tag = n => { const m = new RegExp(`<${n}(?:\\s[^>]*)?>([\\s\\S]*?)<\\/${n}>`, 'i').exec(b); return m ? m[1] : ''; };
+    let link = textOf(tag('link')); if (!link) { const m = /<link[^>]*href=["']([^"']+)["']/i.exec(b); link = m ? decodeEnt(m[1]) : ''; }
+    const when = Date.parse(textOf(tag('pubDate') || tag('published') || tag('updated') || tag('dc:date'))) || null;
+    const body = tag('description') || tag('summary') || tag('content:encoded') || tag('content');
+    const img = (/<media:(?:content|thumbnail)[^>]*url=["']([^"']+)["']/i.exec(b) || /<enclosure[^>]*url=["']([^"']+\.(?:jpe?g|png|webp)[^"']*)["']/i.exec(b) || /<img[^>]*src=["']([^"']+)["']/i.exec(decodeEnt(body)) || [])[1] || '';
+    out.push({ title: textOf(tag('title')), url: link.trim(), t: when, snip: textOf(body).slice(0, 320), img: /^https:\/\//.test(img) ? img : '', src: textOf(tag('source')) || textOf(tag('dc:creator')) });
+  });
+  return out;
+}
+async function feeds() {
+  const since = Date.now() - 5 * 864e5, items = [], sources = [];
+  const tryList = async ([id, name, lang, urls, cat, all]) => {
+    let last = 'no address answered';
+    for (const u of urls) {
+      try {
+        const xml = await get(u, { type: 'text', ms: 20000, tries: 1 });
+        if (!/<(rss|feed|rdf:RDF)[\s>]/i.test(xml)) { last = 'not a feed'; continue; }
+        const all0 = parseFeed(xml), rel = all0.filter(i => i.title && (!i.t || i.t > since) && (all || KW_EN.test(i.title + ' ' + i.snip) || KW_DV.test(i.title + ' ' + i.snip)));
+        rel.forEach(i => items.push({ ...i, src: name, lang: lang === 'mix' ? (/[\u0780-\u07BF]/.test(i.title) ? 'dv' : 'en') : lang, cat: cat || 'mv', ch: id }));
+        sources.push({ id, name, lang, cat: cat || 'mv', ok: true, n: rel.length, total: all0.length, url: u });
+        return;
+      } catch (e) { last = e.message; }
+    }
+    sources.push({ id, name, lang, cat: cat || 'mv', ok: false, n: 0, err: String(last).slice(0, 80), url: urls[0] });
+  };
+  const queue = [...OUTLETS, ...SOCIAL];
+  for (let i = 0; i < queue.length; i += 6) await Promise.all(queue.slice(i, i + 6).map(tryList));
+  for (const [id, name, q] of GNQ) {
+    try {
+      const xml = await get('https://news.google.com/rss/search?q=' + encodeURIComponent(q) + '&hl=en-US&gl=US&ceid=US:en', { type: 'text', tries: 2 });
+      const L = parseFeed(xml).filter(i => i.title).map(i => { const src = i.src || ''; return { ...i, title: src ? i.title.replace(new RegExp('\\s+-\\s+' + src.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '$'), '') : i.title, snip: '', src: src || 'Google News', lang: 'en', cat: id === 'gn-mv' ? 'mv' : 'world', ch: id }; });
+      L.forEach(i => items.push(i)); sources.push({ id, name, lang: 'en', cat: id === 'gn-mv' ? 'mv' : 'world', ok: true, n: L.length });
+    } catch (e) { sources.push({ id, name, lang: 'en', ok: false, n: 0, err: e.message.slice(0, 80) }); }
+  }
+  const seen = new Set(), uniq = [];
+  items.sort((a, b) => (b.t || 0) - (a.t || 0)).forEach(i => { const k = i.title.toLowerCase().replace(/[^a-z0-9\u0780-\u07bf]+/g, ' ').trim().slice(0, 80); if (!seen.has(k)) { seen.add(k); uniq.push(i); } });
+  sources.forEach(s => log('feed', s.ok ? 'OK ' : 'NO ', s.id.padEnd(11), s.ok ? `${s.n}/${s.total ?? s.n} relevant` : s.err, s.url || ''));
+  save('feeds.json', { at: Date.now(), sources, items: uniq.slice(0, 400) });
+}
+
 /* ---------- Open-Meteo grids (must match js/03-weather.js) ---------- */
 const OM = 'https://api.open-meteo.com/v1/forecast', OMM = 'https://marine-api.open-meteo.com/v1/marine';
 const DET_G = { lon0: 64, lat0: -15, d: 1.5, nx: 21, ny: 20 }, WIDE_G = { lon0: 40, lat0: -30, d: 3, nx: 24, ny: 19 };
@@ -134,7 +221,8 @@ async function grids() {
 (async () => {
   buildStatic();
   if (NO_DATA) return;
-  for (const [name, fn] of [['bulletins', bulletins], ['gdacs', gdacs], ['grids', grids]]) {
+  fs.writeFileSync(path.join(OUT, 'version.json'), JSON.stringify({ build: BUILD_ID, at: Date.now() }));
+  for (const [name, fn] of [['bulletins', bulletins], ['feeds', feeds], ['gdacs', gdacs], ['grids', grids]]) {
     try { await fn(); } catch (e) { log(name, 'failed (site still deploys; the app falls back to live requests):', e.message); }
   }
 })();
