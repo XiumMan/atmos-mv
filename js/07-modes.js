@@ -3,32 +3,22 @@
 'use strict';
 
 /* =====================================================================
-   15e. STORM FX — animated bands, rain and lightning over the IR loop
+   15e. STORM FX — the real Himawari cloud loop, lit from inside where the cloud tops are coldest
    ===================================================================== */
-const FX = { on: false, byPlayer: false, lt: true, snd: false, ctx: null, cv: null, drops: [], bolts: [], next: {}, last: 0, drawn: false, sprite: null, ac: null, nsnd: 0, reduced: !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) };
+const FX = { on: false, byPlayer: false, lt: true, snd: false, ctx: null, cv: null, flashes: [], nextFlash: 0, last: 0, drawn: false, patch: null, pctx: null, ac: null, nsnd: 0, reduced: !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) };
 FX.lt = !FX.reduced;
 function fxInit() {
   FX.cv = $('fx'); FX.ctx = FX.cv.getContext('2d'); fxResize(); addEventListener('resize', fxResize);
-  // soft cloud puffs, coloured like an enhanced infrared image: warm low cloud grey, cold storm tops through cyan, green, yellow, red to magenta
-  FX.sprites = ['226,232,240', '125,211,252', '74,222,128', '250,204,21', '248,113,113', '232,121,249'].map(rgb => {
-    const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), r = g.createRadialGradient(32, 32, 0, 32, 32, 32);
-    r.addColorStop(0, `rgba(${rgb},1)`); r.addColorStop(.5, `rgba(${rgb},.45)`); r.addColorStop(1, `rgba(${rgb},0)`); g.fillStyle = r; g.fillRect(0, 0, 64, 64); return c;
-  });
-  FX.sprite = FX.sprites[0];
+  FX.patch = cldCanvas(512, 512); FX.pctx = FX.patch.getContext('2d');
   $('fxLt').checked = FX.lt;
 }
 function fxResize() { if (!FX.cv) return; const dpr = Math.min(devicePixelRatio || 1, 2); FX.cv.width = innerWidth * dpr; FX.cv.height = innerHeight * dpr; FX.ctx.setTransform(dpr, 0, 0, dpr, 0, 0); FX.drawn = true; }
-function fxStorms() {
-  const L = [];
-  if (st.storm_layers) L.push({ id: 'kaani', lon: eye.lon, lat: eye.lat, R: S.outer, k: clamp((catRank(eye.cat) + 1) / 6, .25, 1), eye: catRank(eye.cat) >= 3 });
-  if (st.cyc) CYC.filter(c => !/kaani/i.test(c.name)).forEach(c => { const kmh = c.wind == null ? 120 : /kt|knot/i.test(c.unit) ? c.wind / KMH2KT : c.wind; L.push({ id: c.name, lon: c.lon, lat: c.lat, R: 280, k: clamp(kmh / 220, .3, 1), eye: kmh >= 118 }); });
-  return L;
-}
 function setFx(on, byPlayer) {
   FX.on = !!on; FX.byPlayer = !!(on && byPlayer);
   $('fxOn').checked = FX.on; $('fabFx').classList.toggle('on', FX.on);
   $('fxBadge').textContent = FX.on ? (FX.reduced ? 'on · still' : 'on') : 'off'; $('fxBadge').className = 'badge' + (FX.on ? ' sky' : '');
-  if (!FX.on) FX.bolts.length = 0;
+  if (!FX.on) FX.flashes.length = 0;
+  if (FX.on) renderFxNote();
 }
 function thunder(vol) {
   if (FX.nsnd >= 2) return;
@@ -42,12 +32,52 @@ function thunder(vol) {
     src.connect(lp); lp.connect(g); g.connect(ac.destination); src.start(); FX.nsnd++; src.onended = () => FX.nsnd--;
   } catch (_) {}
 }
-function fxBolt(x, y, R, now, s) {
-  const segs = [[x, y]], n = 5 + Math.floor(Math.random() * 4), len = clamp(R * .1, 16, 46), a0 = Math.random() * Math.PI * 2; let px = x, py = y;
-  for (let i = 0; i < n; i++) { const a = a0 + (Math.random() - .5) * 1.5; px += Math.cos(a) * len / n * 1.6; py += Math.sin(a) * len / n * 1.6; segs.push([px, py]); }
-  const br = Math.random() < .45 ? segs.slice(0, 1 + Math.floor(n / 2)).concat([[segs[Math.floor(n / 2)][0] + (Math.random() - .5) * len * .7, segs[Math.floor(n / 2)][1] + (Math.random() - .5) * len * .7]]) : null;
-  FX.bolts.push({ segs, br, born: now, x, y, g: clamp(R * .12, 14, 60) });
-  if (FX.snd) setTimeout(() => thunder(s.k), 500 + Math.random() * 2200);
+// a new flash at a convective core on screen, picked by how cold its cloud top is
+function fxFlash(now, near) {
+  const W = innerWidth, H = innerHeight, vis = []; let tot = 0;
+  CLD.cells.forEach(c => {
+    if (near && (Math.abs(c.lat - near.lat) > .9 || Math.abs(c.lon - near.lon) > .9 || c === near)) return;
+    const p = map.project([c.lon, c.lat]); if (p.x > -30 && p.x < W + 30 && p.y > -30 && p.y < H + 30) { vis.push(c); tot += c.w; }
+  });
+  if (!vis.length) return;
+  let r = Math.random() * tot, c = vis[0]; for (const v of vis) { r -= v.w; if (r <= 0) { c = v; break; } }
+  // a first stroke and up to three re-strikes in the same cloud
+  const n = 1 + Math.floor(Math.random() * 3.3), pulses = []; let t0 = 0;
+  for (let i = 0; i < n; i++) { const d = 35 + Math.random() * 70; pulses.push([t0, d, i ? .45 + Math.random() * .55 : 1]); t0 += d + 40 + Math.random() * 120; }
+  // the channel crawls sideways through the cloud (spider lightning), in units of the flash radius
+  const ch = [[(Math.random() - .5) * .3, (Math.random() - .5) * .3]]; let a = Math.random() * 7;
+  for (let i = 0; i < 8; i++) { a += (Math.random() - .5) * 1.4; const [x, y] = ch[ch.length - 1]; ch.push([x + Math.cos(a) * .1, y + Math.sin(a) * .1]); }
+  const fork = Math.random() < .5 ? (() => { const k = 2 + Math.floor(Math.random() * 4), f = [ch[k]]; let b = a + 1.6 * (Math.random() < .5 ? 1 : -1); for (let i = 0; i < 4; i++) { b += (Math.random() - .5) * 1.2; const [x, y] = f[f.length - 1]; f.push([x + Math.cos(b) * .09, y + Math.sin(b) * .09]); } return f; })() : null;
+  FX.flashes.push({ lon: c.lon, lat: c.lat, km: 22 + 1.4 * c.w + Math.random() * 18, born: now + (near ? 70 + Math.random() * 200 : 0), pulses, end: t0 + 110, ch, fork });
+  if (FX.snd && !near) setTimeout(() => thunder(clamp(c.w / 32, .25, 1)), 700 + Math.random() * 2600);
+  // big storms flash in clusters: the neighbouring cell often answers
+  if (!near && Math.random() < .35) fxFlash(now, c);
+}
+function fxAmp(f, age) {
+  let a = 0;
+  for (const [t0, d, k] of f.pulses) { const u = age - t0; if (u >= 0 && u < d + 100) a = Math.max(a, k * (u < d ? 1 - .3 * u / d : .7 * (1 - (u - d) / 100))); }
+  return a;
+}
+function fxFlashDraw(ctx, f, now) {
+  const age = now - f.born; if (age < 0) return; const amp = fxAmp(f, age); if (amp < .02) return;
+  const c = map.project([f.lon, f.lat]), e = dest(f.lat, f.lon, 90, f.km), pe = map.project([e.lon, e.lat]);
+  const R = clamp(Math.hypot(pe.x - c.x, pe.y - c.y), 8, 230), S = Math.ceil(R * 2), px = FX.pctx;
+  px.globalCompositeOperation = 'source-over'; px.globalAlpha = 1; px.clearRect(0, 0, S + 2, S + 2);
+  const g = px.createRadialGradient(R, R, 0, R, R, R);
+  g.addColorStop(0, 'rgba(246,249,255,1)'); g.addColorStop(.28, 'rgba(206,222,255,.78)'); g.addColorStop(.62, 'rgba(160,180,255,.26)'); g.addColorStop(1, 'rgba(150,170,255,0)');
+  px.fillStyle = g; px.fillRect(0, 0, S, S);
+  if (amp > .55 && R > 18) {   // the channel shows through the cloud only at the brightest moments
+    px.strokeStyle = 'rgba(255,255,255,.9)'; px.lineWidth = clamp(R * .018, 1, 2.2); px.lineJoin = 'round'; px.lineCap = 'round';
+    [f.ch, f.fork].forEach(P => { if (!P) return; px.beginPath(); P.forEach(([x, y], i) => (i ? px.lineTo : px.moveTo).call(px, R + x * R, R + y * R)); px.stroke(); });
+  }
+  // shape the light by the real cloud: strongest in thick, cold cloud, almost nothing over clear sea
+  if (CLD.mask) {
+    const [mx, my] = cldMaskXY(f.lon, f.lat), [ex] = cldMaskXY(e.lon, e.lat), mr = Math.max(1, ex - mx);
+    px.globalCompositeOperation = 'destination-in'; px.drawImage(CLD.mask, mx - mr, my - mr, mr * 2, mr * 2, 0, 0, S, S);
+  }
+  ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = Math.min(1, amp);
+  ctx.drawImage(FX.patch, 0, 0, S, S, c.x - R, c.y - R, S, S);
+  ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
 }
 function fxDraw(now) {
   const ctx = FX.ctx; if (!ctx) return;
@@ -57,57 +87,12 @@ function fxDraw(now) {
   const W = innerWidth, H = innerHeight; ctx.clearRect(0, 0, W, H);
   if (st.radar) rdSweepDraw(ctx, FX.reduced ? 0 : now);
   if (!FX.on) return;
-  const still = FX.reduced, rain = [];
-  fxStorms().forEach((s, si) => {
-    const c = map.project([s.lon, s.lat]), e = dest(s.lat, s.lon, 90, s.R), pe = map.project([e.lon, e.lat]), R = Math.hypot(pe.x - c.x, pe.y - c.y);
-    if (!(R > 16) || c.x + R < 0 || c.x - R > W || c.y + R < 0 || c.y - R > H) return;
-    const dir = s.lat >= 0 ? -1 : 1, rot = still ? 0 : dir * now / 1000 * (.18 + .3 * s.k), arms = 4, rE = Math.max(3, R * .05);
-    ctx.globalCompositeOperation = 'source-over';
-    // darken the sea under the storm a little so the cloud reads
-    const vg = ctx.createRadialGradient(c.x, c.y, R * .2, c.x, c.y, R * 1.15); vg.addColorStop(0, 'rgba(2,6,23,.32)'); vg.addColorStop(1, 'rgba(2,6,23,0)');
-    ctx.fillStyle = vg; ctx.beginPath(); ctx.arc(c.x, c.y, R * 1.15, 0, 7); ctx.fill();
-    const tint = f => { const x = f / (.35 + .55 * s.k); return x < .18 ? 5 : x < .32 ? 4 : x < .48 ? 3 : x < .64 ? 2 : x < .8 ? 1 : 0; };   // colder tops near the core
-    // central dense overcast
-    const cd = R * (.3 + .12 * s.k); ctx.globalAlpha = .55 + .3 * s.k; ctx.drawImage(FX.sprites[0], c.x - cd, c.y - cd, cd * 2, cd * 2);
-    ctx.globalAlpha = .35 + .3 * s.k; ctx.drawImage(FX.sprites[Math.min(5, 2 + Math.round(3 * s.k))], c.x - cd * .62, c.y - cd * .62, cd * 1.24, cd * 1.24);
-    // spiral rain bands (inward = anticlockwise in the north), outer ragged ring
-    for (let a = 0; a < arms; a++) for (let i = 0; i <= 42; i++) {
-      const f = i / 42, r = rE * 2 + (R - rE * 2) * Math.pow(f, .8), th = rot + a * 2 * Math.PI / arms + dir * -2.4 * Math.log(R / r) + .07 * Math.sin(i * 1.7 + a * 3 + now / 1500);
-      const sz = R * (.08 + .13 * (1 - f)) * (1 + .3 * Math.sin(i * 2.3 + a * 1.3));
-      ctx.globalAlpha = (.16 + .3 * s.k) * (1 - f * .6);
-      ctx.drawImage(FX.sprites[tint(f)], c.x + Math.cos(th) * r - sz, c.y + Math.sin(th) * r - sz, sz * 2, sz * 2);
-    }
-    for (let i = 0; i < (FX.reduced ? 0 : 26); i++) { const th = rot * .6 + i / 26 * Math.PI * 2 + .2 * Math.sin(i * 7.3), r = R * (.74 + .18 * Math.sin(i * 3.1 + now / 2500) * Math.sin(i * 1.3)), sz = R * (.05 + .04 * Math.abs(Math.sin(i * 2.1))); ctx.globalAlpha = .06; ctx.drawImage(FX.sprites[0], c.x + Math.cos(th) * r - sz, c.y + Math.sin(th) * r - sz, sz * 2, sz * 2); }
-    ctx.globalAlpha = 1;
-    if (s.eye) {   // clear eye + eyewall for severe storms
-      ctx.globalCompositeOperation = 'destination-out'; const g = ctx.createRadialGradient(c.x, c.y, 0, c.x, c.y, rE * 1.4);
-      g.addColorStop(0, 'rgba(0,0,0,.9)'); g.addColorStop(1, 'rgba(0,0,0,0)'); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(c.x, c.y, rE * 1.4, 0, 7); ctx.fill();
-      ctx.globalCompositeOperation = 'source-over'; ctx.strokeStyle = 'rgba(255,255,255,.35)'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.arc(c.x, c.y, rE * 1.6, 0, 7); ctx.stroke();
-    }
-    // rain streaks turning with the storm (faster near the core)
-    const D = FX.drops[si] || (FX.drops[si] = [...Array(110)].map(() => ({ f: .12 + Math.random() * .88, a: Math.random() * Math.PI * 2, l: .6 + Math.random() }))) ;
-    if (!still) D.forEach(p => {
-      p.a += dir * dt * (.25 + .9 * s.k) * (1.4 - p.f);
-      const r = p.f * R, x = c.x + Math.cos(p.a) * r, y = c.y + Math.sin(p.a) * r, ta = p.a + dir * Math.PI / 2 + .35, L = clamp(R * .035, 4, 13) * p.l;
-      rain.push(x, y, x + Math.cos(ta) * L, y + Math.sin(ta) * L);
-    });
-    // lightning: small, brief flashes, never faster than one every 0.7 s per storm
-    if (FX.lt && !still && now > (FX.next[s.id] || 0)) {
-      const a = Math.floor(Math.random() * arms), f = .12 + Math.random() * .6, r = rE * 2 + (R - rE * 2) * f, th = rot + a * 2 * Math.PI / arms + dir * -2.3 * Math.log(R / r);
-      fxBolt(c.x + Math.cos(th) * r, c.y + Math.sin(th) * r, R, now, s);
-      FX.next[s.id] = now + 700 + Math.random() * 2600 / (.4 + s.k);
-    }
-  });
-  if (rain.length) { ctx.strokeStyle = 'rgba(186,230,253,.38)'; ctx.lineWidth = 1; ctx.beginPath(); for (let j = 0; j < rain.length; j += 4) { ctx.moveTo(rain[j], rain[j + 1]); ctx.lineTo(rain[j + 2], rain[j + 3]); } ctx.stroke(); }
-  FX.bolts = FX.bolts.filter(b => now - b.born < 200);
-  FX.bolts.forEach(b => {
-    const age = now - b.born, al = age < 70 ? 1 : age < 110 ? .25 : age < 150 ? .7 : Math.max(0, 1 - (age - 150) / 50);
-    const g = ctx.createRadialGradient(b.x, b.y, 0, b.x, b.y, b.g); g.addColorStop(0, `rgba(191,219,254,${.42 * al})`); g.addColorStop(1, 'rgba(191,219,254,0)');
-    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(b.x, b.y, b.g, 0, 7); ctx.fill();
-    ctx.save(); ctx.shadowColor = '#93c5fd'; ctx.shadowBlur = 10; ctx.strokeStyle = `rgba(240,249,255,${al})`; ctx.lineWidth = 1.7; ctx.lineJoin = 'round';
-    [b.segs, b.br].forEach(P => { if (!P) return; ctx.beginPath(); P.forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)); ctx.stroke(); });
-    ctx.restore();
-  });
+  // the clouds themselves are the satellite loop under this canvas; this only adds the light inside them
+  if (!CLD.busy && Date.now() - (CLD.tried || 0) > (CLD.at ? 30 : 2) * 60e3) { CLD.tried = Date.now(); const fr = LOOP.frames.cld; cldCells(fr && fr.length ? fr[fr.length - 1].t : Date.now() - 70 * 60e3); }
+  if (FX.reduced || !FX.lt) { FX.flashes.length = 0; return; }
+  if (now > FX.nextFlash && CLD.cells.length) { fxFlash(now); FX.nextFlash = now + 340 + Math.random() * 1500 / clamp(CLD.cells.length / 25, .5, 3); }
+  FX.flashes = FX.flashes.filter(f => now - f.born < f.end);
+  FX.flashes.forEach(f => fxFlashDraw(ctx, f, now));
 }
 function wireExtras() {
   $('offRefresh').onclick = () => loadOfficial(true);
@@ -131,7 +116,7 @@ function wireExtras() {
     if (FX.on) { setLoopSrc('fcst'); toast('Storm FX off'); return; }
     setLoopSrc('fx'); playLoop(true);
     if (mapOK && !map.getBounds().contains([eye.lon, eye.lat])) stormCam('eye');
-    toast(FX.reduced ? 'Storm FX (still: your device asks for reduced motion)' : 'Storm FX · IR loop, rain bands & lightning');
+    toast(FX.reduced ? 'Storm FX: real clouds, no flashes (your device asks for reduced motion)' : 'Storm FX · real Himawari clouds, lit where the tops are coldest');
   };
   $('map').addEventListener('pointerdown', () => { if (isMobile()) mPanel(null); });
 }

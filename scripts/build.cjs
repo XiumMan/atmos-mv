@@ -223,18 +223,10 @@ async function grids() {
   if (Object.keys(out.grids).length) save('grid.json', out);
 }
 
-/* ---------- one-off probe of satellite tile addresses (ATMOS_PROBE=1) ---------- */
-async function probe() {
-  const out = path.join(ROOT, 'probe_out'); fs.mkdirSync(out, { recursive: true });
-  for (const u of ['https://gibs.earthdata.nasa.gov/colormaps/v1.3/Clean_Longwave_Infrared_Window_Band.xml', 'https://gibs.earthdata.nasa.gov/colormaps/v1.0/Clean_Longwave_Infrared_Window_Band.xml'])
-    try { const r = await fetch(u, { headers: { 'user-agent': UA } }); const x = await r.text(); log('PROBE', r.status, x.length, u); if (r.ok) fs.writeFileSync(path.join(out, u.split('/').slice(-2).join('_')), x); } catch (e) { log('PROBE fail', u, e.message); }
-}
-
 /* ---------- run ---------- */
 (async () => {
   buildStatic();
   if (NO_DATA) return;
-  if (process.env.ATMOS_PROBE) await probe();
   fs.writeFileSync(path.join(OUT, 'version.json'), JSON.stringify({ build: BUILD_ID, at: Date.now() }));
   for (const [name, fn] of [['bulletins', bulletins], ['feeds', feeds], ['gdacs', gdacs], ['grids', grids]]) {
     try { await fn(); } catch (e) { log(name, 'failed (site still deploys; the app falls back to live requests):', e.message); }

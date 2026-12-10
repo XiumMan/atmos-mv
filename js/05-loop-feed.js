@@ -5,10 +5,13 @@
 /* =====================================================================
    14. LOOP PLAYER — Himawari IR (GIBS) & RainViewer radar
    ===================================================================== */
-const LOOP = { src: 'fcst', frames: { ir: [], radar: [] }, idx: 0, playing: false, timer: 0 };
+const LOOP = { src: 'fcst', frames: { ir: [], radar: [], cld: [] }, idx: 0, playing: false, timer: 0 };
 function buildIR() {
   const end = Math.floor((Date.now() - 70 * 60e3) / 600e3) * 600e3;
   // 13 frames, 20 min apart (4 h): enough motion to watch the bands turn
+  cldProtocol();
+  // Storm FX: the same 4 hours as real cloud (visible by day, infrared shown as grey cloud by night)
+  LOOP.frames.cld = [...Array(13)].map((_, i) => cloudFrame(end - (12 - i) * 20 * 60e3, eye.lat, eye.lon));
   LOOP.frames.ir = [...Array(13)].map((_, i) => { const t = end - (12 - i) * 20 * 60e3; return { t, max: 6, url: `https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/Himawari_AHI_Band13_Clean_Infrared/default/${new Date(t).toISOString().slice(0, 19)}Z/GoogleMapsCompatible_Level6/{z}/{y}/{x}.png` }; });
 }
 async function loadRadar() {
@@ -22,21 +25,21 @@ function clearLoopLayers(src) { if (!mapOK) return; for (let i = 0; i < 16; i++)
 function ensureFrame(src, i) {
   const f = LOOP.frames[src][i], id = fid(src, i); if (!f || map.getLayer(id)) return;
   map.addSource(id, { type: 'raster', tiles: [f.url], tileSize: 256, maxzoom: f.max });
-  map.addLayer({ id, type: 'raster', source: id, paint: { 'raster-opacity': 0, 'raster-opacity-transition': { duration: 700, delay: 0 }, 'raster-fade-duration': 0, 'raster-contrast': src === 'radar' ? 0 : .15 } }, 'anchor-loop');
+  map.addLayer({ id, type: 'raster', source: id, paint: { 'raster-opacity': 0, 'raster-opacity-transition': { duration: 700, delay: 0 }, 'raster-fade-duration': 0, 'raster-contrast': src === 'ir' ? .15 : 0 } }, 'anchor-loop');
 }
 function showFrame(i) {
   if (!mapOK) return;
   const src = LOOP.src;
-  ['ir', 'radar'].forEach(s => LOOP.frames[s].forEach((_, j) => { const id = fid(s, j); if (map.getLayer(id)) map.setPaintProperty(id, 'raster-opacity', 0); }));
+  ['ir', 'radar', 'cld'].forEach(s => LOOP.frames[s].forEach((_, j) => { const id = fid(s, j); if (map.getLayer(id)) map.setPaintProperty(id, 'raster-opacity', 0); }));
   if (src === 'fcst') { fcstLabel(); return; }
-  const fs = src === 'fx' ? 'ir' : src, fr = LOOP.frames[fs];
+  const fs = src === 'fx' ? 'cld' : src, fr = LOOP.frames[fs];
   $('pRange').min = 0;
-  if (!fr.length) { $('pTime').textContent = src === 'radar' ? 'Radar unavailable' : 'IR unavailable'; $('pDot').style.background = '#f43f5e'; return; }
+  if (!fr.length) { $('pTime').textContent = src === 'radar' ? 'Radar unavailable' : 'Satellite unavailable'; $('pDot').style.background = '#f43f5e'; return; }
   LOOP.idx = clamp(i, 0, fr.length - 1);
   if (LOOP.pre !== fs) { LOOP.pre = fs; safe(() => fr.forEach((_, j) => ensureFrame(fs, j)), 'preload'); }
   safe(() => { ensureFrame(fs, LOOP.idx); ensureFrame(fs, (LOOP.idx + 1) % fr.length); map.setPaintProperty(fid(fs, LOOP.idx), 'raster-opacity', st.opLoop); }, 'frame');
   $('pRange').max = fr.length - 1; $('pRange').value = LOOP.idx;
-  $('pTime').textContent = `${src === 'fx' ? 'Storm FX · IR' : src === 'ir' ? 'IR Himawari' : 'Radar'} · ${fmtMVT(fr[LOOP.idx].t, false)} MVT`;
+  $('pTime').textContent = `${src === 'fx' ? `Storm FX · ${fr[LOOP.idx].kind === 'vis' ? 'visible' : 'IR, night'}` : src === 'ir' ? 'IR Himawari' : 'Radar'} · ${fmtMVT(fr[LOOP.idx].t, false)} MVT`;
   $('pDot').style.background = '#10b981';
 }
 function fcstLabel() {
@@ -55,7 +58,7 @@ function setLoopSrc(s) {
   if (s !== 'fcst' && OV.layer !== 'none' && LOOP.prevWx == null && !st.radar) { LOOP.prevWx = OV.layer; setWx('none'); }
   if (s === 'fcst' && LOOP.prevWx != null) { const w = LOOP.prevWx; LOOP.prevWx = null; if (OV.layer === 'none') setWx(w); }
   if (s === 'ir' || s === 'fx') { if (mapOK && !map.getBounds().contains([eye.lon, eye.lat])) stormCam('full'); }
-  showFrame(s === 'fcst' ? 0 : LOOP.frames[s === 'fx' ? 'ir' : s].length - 1);
+  showFrame(s === 'fcst' ? 0 : LOOP.frames[s === 'fx' ? 'cld' : s].length - 1);
   if (wasPlaying) playLoop(true);
 }
 function playLoop(on) {
@@ -63,10 +66,10 @@ function playLoop(on) {
   $('icPlay').classList.toggle('hide', LOOP.playing); $('icPause').classList.toggle('hide', !LOOP.playing);
   if (!LOOP.playing) return;
   if (LOOP.src === 'fcst') LOOP.timer = setInterval(() => { if (FG || FW) setDh(OV.dh >= maxDh() ? 0 : OV.dh + 1); }, 420);
-  else LOOP.timer = setInterval(() => { const n = LOOP.frames[LOOP.src === 'fx' ? 'ir' : LOOP.src].length; if (n) showFrame((LOOP.idx + 1) % n); }, 700);
+  else LOOP.timer = setInterval(() => { const n = LOOP.frames[LOOP.src === 'fx' ? 'cld' : LOOP.src].length; if (n) showFrame((LOOP.idx + 1) % n); }, 700);
 }
 async function initLoop() { buildIR(); await loadRadar(); setLoopSrc(LOOP.src); }
-async function refreshLoop() { if (!mapOK) return; clearLoopLayers('ir'); clearLoopLayers('radar'); buildIR(); await loadRadar(); if (LOOP.src !== 'fcst') showFrame(LOOP.frames[LOOP.src === 'fx' ? 'ir' : LOOP.src].length - 1); }
+async function refreshLoop() { if (!mapOK) return; clearLoopLayers('ir'); clearLoopLayers('radar'); clearLoopLayers('cld'); LOOP.pre = null; CLD.tried = 0; CLD.at = 0; buildIR(); await loadRadar(); if (LOOP.src !== 'fcst') showFrame(LOOP.frames[LOOP.src === 'fx' ? 'cld' : LOOP.src].length - 1); }
 
 /* =====================================================================
    15. MET FEED (GDACS + RSS via rss2json) — all text escaped

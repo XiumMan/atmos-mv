@@ -1,5 +1,6 @@
 /* ATMOS // MV — Storm replay: the storm's life from the first IMD bulletin to the end of the latest
-   forecast, over Himawari infrared imagery, with the forecast that was current at each moment.
+   forecast, over real Himawari-9 cloud imagery (visible light by day, infrared as grey cloud at night),
+   with the forecast that was current at each moment.
    Classic script: top-level names are shared with the other js/ files, loaded in order by index.html. */
 'use strict';
 
@@ -10,7 +11,7 @@ const RP = { on: false, t: 0, t0: 0, tNow: 0, t1: 0, playing: false, speed: 1, s
 const RP_STEP = 3 * 3600e3;                 // satellite frame spacing
 const RP_RATE = 3 * 3600e3 / 1000;          // replay speed at 1×: 3 hours of storm per second
 const rpObs = () => BUL.map(b => ({ ...b.obs, label: b.label })).sort((a, b) => a.t - b.t);
-const rpFid = i => `rp-ir-${i}`;
+const rpFid = i => `rp-cl-${i}`;
 function rpPos(t) {   // observed centres up to the last bulletin, then the latest forecast
   const O = rpObs(), last = O[O.length - 1];
   if (t <= last.t) return { ...trkAt(O, t), obs: true };
@@ -26,13 +27,13 @@ function rpForecastAt(t) {   // the forecast that had been issued by time t
 }
 function rpBuildFrames() {
   const lastSat = Math.floor((Date.now() - 80 * 60e3) / RP_STEP) * RP_STEP;
-  RP.frames = [];
-  for (let t = Math.ceil(RP.t0 / RP_STEP) * RP_STEP; t <= lastSat; t += RP_STEP) RP.frames.push({ t, url: `https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/Himawari_AHI_Band13_Clean_Infrared/default/${new Date(t).toISOString().slice(0, 19)}Z/GoogleMapsCompatible_Level6/{z}/{y}/{x}.png` });
+  RP.frames = []; cldProtocol();
+  for (let t = Math.ceil(RP.t0 / RP_STEP) * RP_STEP; t <= lastSat; t += RP_STEP) { const p = rpPos(t); RP.frames.push(cloudFrame(t, p.lat, p.lon)); }
 }
 function rpEnsure(i) {
   const f = RP.frames[i], id = rpFid(i); if (!f || !mapOK || map.getLayer(id)) return;
-  map.addSource(id, { type: 'raster', tiles: [f.url], tileSize: 256, maxzoom: 6 });
-  map.addLayer({ id, type: 'raster', source: id, paint: { 'raster-opacity': 0, 'raster-opacity-transition': { duration: 500, delay: 0 }, 'raster-fade-duration': 0, 'raster-contrast': .18 } }, 'anchor-loop');
+  map.addSource(id, { type: 'raster', tiles: [f.url], tileSize: 256, maxzoom: f.max });
+  map.addLayer({ id, type: 'raster', source: id, paint: { 'raster-opacity': 0, 'raster-opacity-transition': { duration: 500, delay: 0 }, 'raster-fade-duration': 0 } }, 'anchor-loop');
 }
 function rpClearFrames() { if (!mapOK) return; RP.frames.forEach((_, i) => { const id = rpFid(i); if (map.getLayer(id)) map.removeLayer(id); if (map.getSource(id)) map.removeSource(id); }); RP.shown = -1; }
 function rpShowSat() {
@@ -41,7 +42,7 @@ function rpShowSat() {
   if (!RP.sat || RP.t > RP.tNow) k = -1;
   if (k === RP.shown) return;
   [k - 1, k, k + 1, k + 2].forEach(i => i >= 0 && rpEnsure(i));   // the current frame and the next ones, loading ahead
-  RP.frames.forEach((_, i) => { const id = rpFid(i); if (map.getLayer(id)) map.setPaintProperty(id, 'raster-opacity', i === k ? .92 : 0); });
+  RP.frames.forEach((_, i) => { const id = rpFid(i); if (map.getLayer(id)) map.setPaintProperty(id, 'raster-opacity', i === k ? 1 : 0); });
   RP.shown = k;
 }
 function rpLayers() {
@@ -77,7 +78,7 @@ function rpDraw() {
   $('rpPhase').textContent = ph; $('rpPhase').className = 'rp-ph ' + (t > RP.tNow ? 'fc' : 'ob');
   $('rpCat').innerHTML = `<span class="cb" style="background:${col}">${catOf(c.cat).c}</span> ${esc(catOf(c.cat).name)}${c.w ? ` · ${c.w[0]}–${c.w[1]} km/h${c.g ? ' g ' + c.g : ''}` : ''}`;
   const d = Math.round(hav(MALE.lat, MALE.lon, p.lat, p.lon));
-  $('rpInfo').textContent = `${Math.abs(p.lat).toFixed(1)}°${p.lat < 0 ? 'S' : 'N'} ${p.lon.toFixed(1)}°E · ${d} km ${compass(brg(MALE.lat, MALE.lon, p.lat, p.lon))} of Malé${fb ? ` · forecast shown: ${fb.label}` : ''}${t <= RP.tNow && RP.sat ? (RP.shown >= 0 ? ` · IR ${fmtMVT(RP.frames[RP.shown].t, false)}` : ' · no satellite frame') : ''}`;
+  $('rpInfo').textContent = `${Math.abs(p.lat).toFixed(1)}°${p.lat < 0 ? 'S' : 'N'} ${p.lon.toFixed(1)}°E · ${d} km ${compass(brg(MALE.lat, MALE.lon, p.lat, p.lon))} of Malé${fb ? ` · forecast shown: ${fb.label}` : ''}${t <= RP.tNow && RP.sat ? (RP.shown >= 0 ? ` · Himawari-9 ${RP.frames[RP.shown].kind === 'vis' ? 'visible' : 'infrared (night)'} ${fmtMVT(RP.frames[RP.shown].t, false)}` : ' · no satellite frame') : ''}`;
   $('rpRange').value = Math.round((t - RP.t0) / 600e3);
   $('rpNow').style.left = `${(RP.tNow - RP.t0) / (RP.t1 - RP.t0) * 100}%`;
 }

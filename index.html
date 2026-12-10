@@ -124,7 +124,7 @@
     <span class="pseg" id="rpSpeed"><button data-s="0.5">½×</button><button data-s="1" class="on">1×</button><button data-s="2">2×</button><button data-s="4">4×</button></span>
     <button class="rdt on" id="rpSat">Satellite</button><button class="rdt on" id="rpFcs">Forecast then</button><button class="rdt" id="rpJumpNow">Now</button>
   </div>
-  <div class="rp-note">White-to-red line: the storm's path from IMD bulletins, coloured by category. Yellow dashes: the forecast IMD had issued at that moment. Grey dots: the latest forecast ahead. Background: Himawari infrared every 3 hours (NASA GIBS).</div>
+  <div class="rp-note">White-to-red line: the storm's path from IMD bulletins, coloured by category. Yellow dashes: the forecast IMD had issued at that moment. Grey dots: the latest forecast ahead. Background: real Himawari-9 cloud images every 3 hours (NASA GIBS): visible light by day, infrared shown as grey cloud at night.</div>
 </div>
 <button id="updBar" class="glass hide">New data or a new version of the app is available · <b>tap to reload</b></button>
 <div id="feedWall" class="hide" role="dialog" aria-modal="true" aria-label="Live feed">
@@ -398,11 +398,12 @@
       <div class="card">
         <div class="ch"><span class="ct">Storm animation</span><span class="badge" id="fxBadge">off</span></div>
         <div class="list">
-          <label class="tg"><span><b>Animated storm (STORM FX)</b><small>Spiral rain bands, rain and lightning drawn on every active cyclone, over the IR loop</small></span><input type="checkbox" class="sw" id="fxOn" /></label>
-          <label class="tg"><span><b>Lightning flashes</b><small>Small, short flashes · at most 2 a second per storm</small></span><input type="checkbox" class="sw" id="fxLt" checked /></label>
+          <label class="tg"><span><b>Animated storm (STORM FX)</b><small>The last 4 hours of real Himawari-9 cloud imagery around the storm, lit from inside where the cloud tops are coldest</small></span><input type="checkbox" class="sw" id="fxOn" /></label>
+          <label class="tg"><span><b>Lightning glow</b><small>Short flashes inside the clouds · at most 3 a second</small></span><input type="checkbox" class="sw" id="fxLt" checked /></label>
           <label class="tg"><span><b>Thunder sound</b><small>Distant rumble after strikes · off until you turn it on</small></span><input type="checkbox" class="sw" id="fxSnd" /></label>
         </div>
-        <div class="note">An illustration of structure and convection placed on the live centre and scaled to the outer-band radius, not a radar image. Rotation follows the hemisphere (anticlockwise north of the equator). If your device asks for reduced motion, the bands are drawn still and lightning starts off.</div>
+        <div class="note" id="fxData">Cloud-top data: loading…</div>
+        <div class="note">The clouds are real Himawari-9 images (JMA, via NASA GIBS): the visible band while the sun is up, the infrared band shown as grey cloud at night. The glow is placed on the coldest cloud tops, where thunderstorms are deepest. It shows where lightning is likely, not lightning that was detected. If your device asks for reduced motion, the clouds stay and the flashes stay off.</div>
       </div>
       <div class="card">
         <div class="ch"><span class="ct">Basemap · no keys</span></div>
@@ -469,6 +470,7 @@
 <script src="js/02-map.js"></script>
 <script src="js/03-weather.js"></script>
 <script src="js/04-panels.js"></script>
+<script src="js/clouds.js"></script>
 <script src="js/05-loop-feed.js"></script>
 <script src="js/06-history.js"></script>
 <script src="js/07-modes.js"></script>

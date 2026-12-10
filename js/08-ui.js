@@ -163,6 +163,7 @@ function wire() {
   });
 }
 function boot() {
+  if (window.ResizeObserver) new ResizeObserver(() => document.documentElement.style.setProperty('--ph', $('player').offsetHeight + 'px')).observe($('player'));
   wire(); wireTrack(); wireExtras(); wireRadar(); wireFeed(); wireReplay(); fxInit(); applyUI(); initSheet(); setWx(OV.layer); applyBuildings();
   computeEye(); IMP = impact(); fillForm(); refreshStorm(); tick();
   P.cv = $('wind'); P.ctx = P.cv.getContext('2d'); resizeWind(); addEventListener('resize', resizeWind);
