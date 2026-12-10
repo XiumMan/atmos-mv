@@ -1,0 +1,443 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover" />
+<title>ATMOS // MV — Cyclone & 3D Wind Command</title>
+<meta name="description" content="Unofficial, keyless OSINT dashboard for Cyclone Kaani and Maldives weather: official IMD bulletin history, storm track and ETA to Malé, wind, rain and wave layers, 3D Greater Malé wind, live storm cameras and news. Not a warning service — follow the Maldives Meteorological Service and NDMA." />
+<meta name="theme-color" content="#060a12" />
+<meta name="color-scheme" content="dark" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<meta name="apple-mobile-web-app-title" content="ATMOS MV" />
+<meta property="og:type" content="website" />
+<meta property="og:title" content="ATMOS // MV — Cyclone Kaani tracker for the Maldives" />
+<meta property="og:description" content="Official bulletin history, track, ETA to Malé, live weather layers and storm cameras. Unofficial OSINT dashboard." />
+<meta property="og:image" content="__SITE_URL__og.png" />
+<meta property="og:url" content="__SITE_URL__" />
+<link rel="canonical" href="__SITE_URL__" />
+<meta name="twitter:card" content="summary_large_image" />
+<link rel="manifest" href="manifest.webmanifest" />
+<link rel="icon" href="icon.svg" type="image/svg+xml" />
+<link rel="apple-touch-icon" href="icon-192.png" />
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"WebApplication","name":"ATMOS // MV","applicationCategory":"WeatherApplication","operatingSystem":"Any","isAccessibleForFree":true,"description":"Unofficial OSINT tropical cyclone and weather dashboard for the Maldives (Cyclone Kaani): IMD bulletin history, track, ETA to Malé, wind and rain layers, storm cameras.","inLanguage":"en"}</script>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="css/app.css" />
+<link id="mlcss" href="https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.css" rel="stylesheet" onerror="this.onerror=null;this.href='https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css'" />
+</head>
+<body>
+<div id="map"></div>
+<canvas id="wind"></canvas>
+<canvas id="fx"></canvas>
+
+<header class="top">
+  <div class="brand glass">
+    <div class="logo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 12c-2.5 0-4.5-2-4.5-4.5S9.5 3 12 3c4.5 0 8 3.5 8 8"/><path d="M12 12c2.5 0 4.5 2 4.5 4.5S14.5 21 12 21c-4.5 0-8-3.5-8-8"/><circle cx="12" cy="12" r="2" fill="currentColor"/></svg><i id="liveDot"></i></div>
+    <div><div class="bt">ATMOS // MV</div><div class="bs" id="clock">--:-- MVT · --:-- UTC</div></div>
+  </div>
+  <div class="acts">
+    <button class="pill grn" id="alertPill" title="Alert watchlist">OK</button>
+    <button class="btn storm" id="btnStorm" title="One-tap storm command mode">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 12c-2.5 0-4.5-2-4.5-4.5S9.5 3 12 3c4.5 0 8 3.5 8 8"/><path d="M12 12c2.5 0 4.5 2 4.5 4.5S14.5 21 12 21c-4.5 0-8-3.5-8-8"/></svg>
+      <span id="btnStormLbl"><span class="lg">TRACK </span>STORM</span>
+    </button>
+    <button class="btn w3d" id="btn3d" title="3D Greater Malé wind view">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M3 21h18M5 21V9l4-2v14M11 21V4l5 3v14M18 21v-9l2 1v8"/></svg>
+      3D<span class="lg"> MALÉ WIND</span>
+    </button>
+    <button class="btn rdr" id="btnRadar" title="Radar scope centred on Malé: heat map, range rings, labels">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4.5"/><path d="M12 12l6.4-6.4"/></svg><span class="lg">RADAR</span>
+    </button>
+    <button class="btn icon" id="btnFocus" title="Hide all panels and see only the map (tap again to bring them back)">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg><span class="lg">FOCUS</span>
+    </button>
+    <button class="btn icon" id="btnDock" title="Show or hide the dashboard">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+    </button>
+  </div>
+</header>
+
+<button id="etaBar" class="glass" title="Open the storm panel"><span class="ebh">IMPACT ETA<br>MALÉ</span><span class="mut mono" style="font-size:11px">calculating…</span></button>
+<div class="cam glass hide" id="camStorm"><b>CAM</b><button data-sc="full">Full track</button><button data-sc="eye">Storm eye</button><button data-sc="male">Malé / Vaavu</button></div>
+<div class="cam glass hide" id="cam3d"><b>3D</b><button data-cam="full">Greater Malé</button><button data-cam="male">Malé City</button><button data-cam="bridge">Sinamalé Bridge</button><button data-cam="airport">Velana</button><button data-cam="hulhumale">Hulhumalé</button></div>
+<div id="beauFloat" class="glass hide"></div>
+
+<div class="player glass" id="player">
+  <button class="play" id="pPlay" aria-label="Play or pause loop">
+    <svg id="icPlay" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
+    <svg id="icPause" class="hide" viewBox="0 0 24 24" fill="currentColor"><path d="M6 19h4V5H6zm8-14v14h4V5z"/></svg>
+  </button>
+  <div style="flex:1">
+    <div class="pmeta">
+      <span class="mono" style="font-size:10px;font-weight:700;display:flex;gap:6px;align-items:center;white-space:nowrap;overflow:hidden"><span id="pDot" style="width:7px;height:7px;border-radius:50%;background:var(--amb);flex:none"></span><span id="pTime">Loop: loading…</span></span>
+      <span class="pseg" id="pSrc"><button data-src="fcst" class="on">FCST</button><button data-src="ir">IR</button><button data-src="fx" title="Animated storm: IR loop with spiral bands, rain and lightning">STORM FX</button><button data-src="radar" title="RainViewer live radar loop (little or no coverage over Maldivian waters)">RAINVIEWER</button></span>
+    </div>
+    <input type="range" id="pRange" min="0" max="5" value="5" aria-label="Loop frame" />
+  </div>
+</div>
+<div class="legend glass" id="legend">
+  <div id="wxLeg" class="hide"></div>
+  <div id="legPart"><div id="legMode">PARTICLES · WIND 10 m · KT</div>
+  <div class="lbar"></div>
+  <div class="llab"><span>0</span><span>12</span><span>20</span><span>28</span><span>38+</span></div></div>
+</div>
+<nav id="rail" class="glass collapsed" aria-label="Weather layers">
+  <button id="railToggle" title="Show or hide the weather layer list"><i id="railDot" style="background:#3b82f6"></i><span id="railName">Rain</span><svg class="chev" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M6 9l6 6 6-6"/></svg></button>
+  <button id="btnTilt" title="Tilt the map to see 3D buildings"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M3 21h18M5 21V9l4-2v14M11 21V4l5 3v14M18 21v-9l2 1v8"/></svg>3D tilt</button>
+  <div id="railList">
+  <button data-wx="rain"><i style="background:#3b82f6"></i>Rain</button>
+  <button data-wx="wind"><i style="background:#10b981"></i>Wind</button>
+  <button data-wx="gust"><i style="background:#f59e0b"></i>Gusts</button>
+  <button data-wx="temp"><i style="background:#ef4444"></i>Temp</button>
+  <button data-wx="cloud"><i style="background:#e2e8f0"></i>Clouds</button>
+  <button data-wx="rh"><i style="background:#22d3ee"></i>Humidity</button>
+  <button data-wx="pres"><i style="background:#a855f7"></i>Pressure</button>
+  <button data-wx="cape"><i style="background:#facc15"></i>Storms</button>
+  <button data-wx="waves"><i style="background:#0ea5e9"></i>Waves</button>
+  <button data-wx="none"><i style="background:#475569"></i>None</button>
+  </div>
+</nav>
+<div id="rdHud" class="glass hide" aria-label="Radar scope controls">
+  <div class="rdh"><b>RADAR · MALÉ</b><span id="rdTime" class="mono"></span><button id="rdExit" aria-label="Exit radar">✕</button></div>
+  <div class="rdrow"><span class="pseg" id="rdVars"><button data-rv="dbz" title="Simulated reflectivity from model rain">dBZ</button><button data-rv="rain">mm/h</button><button data-rv="wind">Wind</button><button data-rv="gust">Gust</button></span><button id="rdSweep" class="rdt">Sweep</button><button id="rdLabels" class="rdt">Labels</button></div>
+  <div id="rdRead" class="mono">Tap the map for range, bearing and values from Malé.</div>
+  <div class="rdn">Simulated from forecast-model rain and wind, not a real radar: no live weather-radar feed covers the Maldives here. Use the timeline to step through the forecast.</div>
+</div>
+<div id="fab" aria-label="Map tools">
+  <button id="fabRail" aria-label="Weather layers"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"><path d="M12 3 2 8l10 5 10-5-10-5z"/><path d="m2 13 10 5 10-5"/></svg><i id="fabRailDot" style="background:#3b82f6"></i><small>LAYER</small></button>
+  <button id="fabPlay" aria-label="Timeline and loops"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg><small>TIME</small></button>
+  <button id="fabFx" aria-label="Animated storm with lightning"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg><small>FX</small></button>
+  <button id="fabLeg" aria-label="Colour legend"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 6h3M4 12h3M4 18h3M11 6h9M11 12h9M11 18h9"/></svg><small>KEY</small></button>
+</div>
+<div id="notice" class="glass hide" title="Tap to dismiss"><span id="noticeTxt"></span> <span class="mut" style="font-size:10px">· tap to dismiss</span></div>
+<div id="toast" class="glass"></div>
+
+<aside id="dock" class="glass">
+  <div class="shead" id="shead">
+    <div class="grab" id="grab">
+      <div class="h"></div>
+      <div class="peek"><b id="peekTitle">Storm · loading…</b><span class="mono" style="font-size:10px;color:var(--sky);white-space:nowrap" id="peekHint">Drag ▲</span></div>
+    </div>
+    <nav class="tabs" id="tabs">
+      <button class="tab on" data-t="storm">Storm</button>
+      <button class="tab" data-t="track">History</button>
+      <button class="tab" data-t="male">Malé 3D</button>
+      <button class="tab" data-t="atolls">Atolls</button>
+      <button class="tab" data-t="feed">Live</button>
+      <button class="tab" data-t="layers">Layers</button>
+    </nav>
+  </div>
+
+  <div class="body" id="body">
+
+    <!-- ======================= STORM ======================= -->
+    <section class="pane on" id="pane-storm">
+      <div class="card hero">
+        <div class="ch">
+          <div><span class="badge red" id="stStage">CYCLONIC STORM</span><div class="mono" style="font-size:10px;margin-top:5px;color:#cbd5e1" id="stPos">--</div></div>
+          <span class="badge" id="stSrc">BULLETIN</span>
+        </div>
+        <div class="kg">
+          <div class="k" style="border-color:rgba(245,158,11,.35)"><div class="kl" style="color:#fcd34d">Outer bands reach Malé</div><div class="kv" id="cdOuter">--:--:--</div><div class="ks" id="cdOuterT">--</div></div>
+          <div class="k" style="border-color:rgba(244,63,94,.4)"><div class="kl" style="color:#fda4af">Core reaches Malé</div><div class="kv" id="cdCore">--:--:--</div><div class="ks" id="cdCoreT">--</div></div>
+          <div class="k"><div class="kl">Centre → Malé</div><div class="kv" id="kDist">-- km</div><div class="ks" id="kDistNm">-- NM · bearing --</div></div>
+          <div class="k"><div class="kl">Motion</div><div class="kv" id="kMot">--</div><div class="ks" id="kMotS">--</div></div>
+          <div class="k"><div class="kl">Model low at centre</div><div class="kv" id="kEyeP">-- hPa</div><div class="ks" id="kEyeW">max wind -- kt</div></div>
+          <div class="k"><div class="kl">Malé now</div><div class="kv" id="kMaleW">-- kt</div><div class="ks" id="kMaleP">gust -- · -- hPa</div></div>
+        </div>
+        <div class="nx" id="stOff" style="margin-top:9px"><div class="mut">Checking for new official bulletins…</div></div>
+        <button class="ghost" id="toTrack" style="width:100%;margin-top:9px">History · official bulletins, intensity &amp; path changes ›</button>
+        <div class="note">Bulletin winds: <b id="stWind" style="color:#fda4af">--</b>. Model values come from Open-Meteo grids and smooth out a tight core, so the model low is usually weaker than the official estimate.</div>
+      </div>
+      <div class="pin" style="background:rgba(245,158,11,.08);border:1px solid rgba(245,158,11,.28);font-size:11px">
+        <b style="color:#fde68a">Unofficial dashboard.</b> Not a warning service. For alerts and safety advice follow the <a href="https://www.meteorology.gov.mv/" target="_blank" rel="noopener noreferrer">Maldives Meteorological Service</a> and <a href="https://ndma.gov.mv/" target="_blank" rel="noopener noreferrer">NDMA</a>. Emergency: <b>119</b> police · <b>102</b> ambulance · <b>118</b> fire · <b>191</b> coast guard.
+      </div>
+
+      <div class="card">
+        <div class="ch"><span class="ct">All active cyclones · GDACS</span><a class="badge sky" href="https://www.gdacs.org/" target="_blank" rel="noopener noreferrer" style="text-decoration:none">gdacs.org ↗</a></div>
+        <div class="list" id="cycList"><div class="note">Checking GDACS…</div></div>
+        <div class="note">Official positions, tracks and cones (UN / EU Global Disaster Alert and Coordination System). Tap one to fly to it.</div>
+      </div>
+
+      <div class="card">
+        <div class="ch"><span class="ct">Alert &amp; threshold watchlist</span><span class="badge" id="watchBadge">--</span></div>
+        <div class="list" id="watch"></div>
+        <div class="note">Edit any limit; it is saved in this browser. "Forecast" means the best-match model crosses it within 72 h at Malé (marine: offshore east of Hulhumalé).</div>
+      </div>
+
+      <div class="card">
+        <div class="ch"><span class="ct">Storm ETA &amp; impact timeline</span><span class="badge sky" id="etaMode">FIX + MOTION</span></div>
+        <div class="form">
+          <label>Centre lat (°N)<input class="inp" id="cLat" type="number" step="0.1" inputmode="decimal" /></label>
+          <label>Centre lon (°E)<input class="inp" id="cLon" type="number" step="0.1" inputmode="decimal" /></label>
+          <label>Forward speed<input class="inp" id="cSpd" type="number" step="1" min="0" inputmode="decimal" /></label>
+          <label>Unit<span class="seg" id="cUnit"><button data-u="kmh" class="on">km/h</button><button data-u="kt">knots</button></span></label>
+          <label>Heading (° toward)<input class="inp" id="cHdg" type="number" step="5" min="0" max="360" placeholder="auto" inputmode="decimal" /></label>
+          <label>Category<select class="inp" id="cCat"><option>Depression</option><option>Deep Depression</option><option>Cyclonic Storm</option><option>Severe Cyclonic Storm</option><option>Very Severe Cyclonic Storm</option></select></label>
+          <label>Outer band radius (km)<input class="inp" id="cOuter" type="number" step="10" min="50" inputmode="decimal" /></label>
+          <label>Core radius (km)<input class="inp" id="cCore" type="number" step="10" min="20" inputmode="decimal" /></label>
+          <label style="grid-column:1/-1">Bulletin winds (text)<input class="inp" id="cWind" type="text" maxlength="40" /></label>
+        </div>
+        <div style="display:flex;gap:7px;margin-top:9px"><button class="go" id="cApply" style="flex:1">Apply fix &amp; recalculate</button><button class="ghost" id="cReset">Use bulletin track</button></div>
+        <ul class="tl" id="etaList" style="margin-top:10px"></ul>
+        <div class="note" id="etaTrack">--</div>
+      </div>
+
+      <div class="card">
+        <div class="ch"><span class="ct">Track comparison</span><span class="badge" id="mtStatus">idle</span></div>
+        <div class="list">
+          <label class="tg"><span><b>Bulletin track &amp; cone</b><small>As entered · cone is illustrative, not official</small></span><input type="checkbox" class="sw r" id="mtOff" checked /></label>
+          <label class="tg"><span><b><i class="dotc" style="background:#38bdf8"></i>ECMWF IFS low track</b><small>Pressure-minimum traced every 6 h</small></span><input type="checkbox" class="sw" id="mtE" /></label>
+          <label class="tg"><span><b><i class="dotc" style="background:#fbbf24"></i>GFS low track</b><small>Pressure-minimum traced every 6 h</small></span><input type="checkbox" class="sw" id="mtG" /></label>
+        </div>
+        <div class="sc" style="margin-top:8px"><table class="mt" id="mtTable"></table></div>
+        <div class="note">Model tracks are derived here from Open-Meteo MSLP on a 1° grid (sub-grid refined). Use them to compare model spread, not as an RSMC forecast.</div>
+      </div>
+    </section>
+
+    <!-- ======================= TRACK (storm alone) ======================= -->
+    <section class="pane" id="pane-track">
+      <div class="card hero" id="trkHead"><div class="mut">Loading storm history…</div></div>
+      <div class="card">
+        <div class="ch"><span class="ct">Official bulletins</span><button class="ghost" id="offRefresh" style="min-height:30px;font-size:11px">Check now</button></div>
+        <div style="display:flex;gap:5px;flex-wrap:wrap" id="offChips"></div>
+        <div class="sc" style="margin-top:8px"><table class="mt" id="bulTable"></table></div>
+        <div class="note" id="offNote">Every IMD national bulletin for this storm, newest first. New bulletins are read automatically from IMD's public archive (checked every 20 minutes while this page is open) and added here, to the track and to the log.</div>
+      </div>
+      <div class="card">
+        <div class="ch"><span class="ct">How the forecast path changed</span><span class="badge" id="pathBadge">--</span></div>
+        <div class="chart" style="height:230px"><svg id="pathChart"></svg></div>
+        <div class="keys"><span style="color:#fff">━ observed centre</span><span style="color:#facc15">╍ latest forecast</span><span style="color:#94a3b8">╍ older forecasts (fainter = older)</span><span style="color:#7dd3fc">● atolls</span></div>
+        <div class="note" id="pathNote" style="color:#fde68a"></div>
+        <div class="sc" style="margin-top:6px"><table class="mt" id="pathTable"></table></div>
+        <label class="tg" style="margin-top:8px"><span><b>Show old forecast paths on the map</b><small>Every bulletin's forecast track, faded by age</small></span><input type="checkbox" class="sw" id="lyFch" /></label>
+      </div>
+      <div class="card">
+        <div class="ch"><span class="ct">Intensity · km/h</span><span class="badge" id="trkSrc">--</span></div>
+        <div class="chart" style="height:210px"><svg id="trkChart"></svg></div>
+        <div class="keys"><span>━ observed</span><span>╍ current forecast</span><span style="color:#94a3b8">╍ previous forecast</span><span>band = IMD category</span></div>
+        <div class="keys" id="catKeys"></div>
+      </div>
+      <div class="card">
+        <div class="ch"><span class="ct">Distance from Malé · km</span><span class="badge" id="distBadge">--</span></div>
+        <div class="chart" style="height:160px"><svg id="distChart"></svg></div>
+        <div class="keys"><span style="color:#fbbf24">╌ outer-band radius</span><span style="color:#fb7185">╌ core radius</span></div>
+      </div>
+      <div class="card">
+        <div class="ch"><span class="ct">Forecast path</span><span class="badge" id="fcIssued">--</span></div>
+        <div class="sc"><table class="mt" id="fcTable"></table></div>
+        <div class="note">Highlighted rows are category changes. Times are Maldives time. Distances are straight-line from Malé.</div>
+      </div>
+      <div class="card">
+        <div class="ch"><span class="ct">Audit log</span><span class="badge" id="logCount">--</span></div>
+        <div class="flt" id="logFlt"><button data-lf="all" class="on">All</button><button data-lf="forecast">Upcoming</button><button data-lf="category">Category</button><button data-lf="observed">Observed</button><button data-lf="revision">Revisions</button><button data-lf="official">Official</button><button data-lf="live">Live &amp; you</button></div>
+        <div class="log" id="logList"></div>
+        <div style="display:flex;gap:6px;margin-top:9px;flex-wrap:wrap"><button class="ghost" id="logCopy">Copy log as text</button><button class="ghost" id="logClear">Clear automatic entries</button></div>
+      </div>
+      <details class="card" id="bulCard">
+        <summary class="ct" style="cursor:pointer">Log a bulletin by hand</summary>
+        <div class="note">Use this if the automatic reader could not open a bulletin. Enter the centre from the IMD or Maldives Met Service bulletin. Paste its forecast table to replace the current forecast; leave it empty to log a position only. Everything is compared with the previous bulletin automatically.</div>
+        <div class="form" style="margin-top:8px">
+          <label>Bulletin name<input class="inp" id="bLabel" type="text" maxlength="30" placeholder="IMD No. 19" /></label>
+          <label>Valid time (MVT)<input class="inp" id="bTime" type="datetime-local" /></label>
+          <label>Centre lat (°N, minus for °S)<input class="inp" id="bLat" type="number" step="0.1" inputmode="decimal" /></label>
+          <label>Centre lon (°E)<input class="inp" id="bLon" type="number" step="0.1" inputmode="decimal" /></label>
+          <label>Category<select class="inp" id="bCat"></select></label>
+          <label>Movement (optional)<input class="inp" id="bMv" type="text" maxlength="30" placeholder="W 19 km/h" /></label>
+          <label>Wind from (km/h)<input class="inp" id="bW1" type="number" step="5" inputmode="decimal" /></label>
+          <label>Wind to (km/h)<input class="inp" id="bW2" type="number" step="5" inputmode="decimal" /></label>
+          <label>Gusts (km/h)<input class="inp" id="bG" type="number" step="5" inputmode="decimal" /></label>
+          <label>Pressure (hPa, optional)<input class="inp" id="bP" type="number" step="1" inputmode="decimal" /></label>
+          <label style="grid-column:1/-1">Forecast table (optional, one row per line)<textarea class="inp" id="bFc" placeholder="09 Dec 23:00 | 1.8 | 78.3 | CS | 70-80 | 90&#10;10 Dec 11:00 | 1.9 | 77.1 | SCS | 90-100 | 110&#10;Times are MVT; add Z for UTC. Columns: time | lat | lon | category | wind km/h | gusts"></textarea></label>
+        </div>
+        <div style="display:flex;gap:7px;margin-top:9px"><button class="go" id="bSave" style="flex:1">Save bulletin</button></div>
+        <div class="note" id="bMsg"></div>
+      </details>
+    </section>
+
+    <!-- ======================= MALÉ 3D ======================= -->
+    <section class="pane" id="pane-male">
+      <div class="beau" id="beau"><div class="mut" style="font-size:11px">Loading Greater Malé wind…</div></div>
+
+      <div class="card">
+        <div class="ch"><span class="ct">Greater Malé stations</span><span class="badge grn" id="gmUpd">--</span></div>
+        <div class="list" id="gmList"></div>
+        <div class="note">Values are model grid points (~9–25 km), so nearby sites read alike; building wake and channel funnelling are not modelled.</div>
+      </div>
+
+      <div class="card">
+        <div class="ch"><span class="ct">Malé hourly gusts · 48 h</span><span class="badge" id="gmPeak">peak --</span></div>
+        <div class="chart"><svg id="gmChart"></svg></div>
+        <div class="keys"><span><i class="dotc" style="background:#38bdf8"></i>ECMWF</span><span><i class="dotc" style="background:#fbbf24"></i>GFS</span><span><i class="dotc" style="background:#34d399"></i>ICON</span><span>dashed = watch limits</span></div>
+      </div>
+
+      <div class="card">
+        <div class="ch"><span class="ct">3D camera &amp; layers</span></div>
+        <div class="seg" id="camSeg" style="grid-template-columns:repeat(3,minmax(0,1fr));grid-auto-flow:row">
+          <button data-cam="full" class="on">Greater Malé</button><button data-cam="male">Malé City</button><button data-cam="bridge">Bridge</button>
+          <button data-cam="airport">Velana</button><button data-cam="hulhumale">Hulhumalé</button><button data-cam="exit">Exit 3D</button>
+        </div>
+        <div class="list" style="margin-top:8px">
+          <label class="tg"><span><b>3D OSM buildings</b><small>Also in Layers · works on every basemap</small></span><input type="checkbox" class="sw" id="t3Bld" checked /></label>
+          <label class="tg"><span><b>Wind &amp; gust columns</b><small>Height = speed × scale · halo = gust</small></span><input type="checkbox" class="sw" id="t3Col" checked /></label>
+          <label class="tg"><span><b>Floating 3D arrows</b><small>Point downwind</small></span><input type="checkbox" class="sw" id="t3Arr" checked /></label>
+          <label class="tg"><span><b>Elevated particle ribbons</b><small>25–135 m, approximate height</small></span><input type="checkbox" class="sw" id="t3Rib" checked /></label>
+        </div>
+        <label style="display:block;margin-top:10px;font-size:10px;color:var(--mut)">Column scale: <b class="mono" id="t3ScaleV" style="color:var(--ink)">18 m per kt</b><input type="range" id="t3Scale" min="6" max="40" step="2" value="18" style="margin-top:9px" /></label>
+      </div>
+    </section>
+
+    <!-- ======================= ATOLLS ======================= -->
+    <section class="pane" id="pane-atolls">
+      <div class="card">
+        <div class="ch"><span class="ct">Atoll forecast</span><span class="badge" id="atStatus">--</span></div>
+        <select class="inp" id="atSel" aria-label="Choose an atoll"></select>
+        <div class="note" style="margin-top:6px">Tap anywhere on the map to load that point here as well.</div>
+        <div class="sc" style="margin-top:9px"><table class="mt" id="atTable"></table></div>
+        <div class="kg kg3" style="margin-top:8px" id="atMarine"></div>
+        <div class="chart" style="margin-top:8px"><svg id="atChart"></svg></div>
+        <div class="keys"><span><i class="dotc" style="background:#38bdf8"></i>ECMWF gust</span><span><i class="dotc" style="background:#fbbf24"></i>GFS</span><span><i class="dotc" style="background:#34d399"></i>ICON</span><span><i class="dotc" style="background:#818cf8"></i>rain mm/h (ECMWF)</span></div>
+      </div>
+
+      <div class="card">
+        <div class="ch"><span class="ct">5-atoll live rain detector</span><button class="ghost" id="rainRefresh" style="min-height:32px;font-size:11px">Refresh</button></div>
+        <div class="k" id="rainBanner" style="margin-bottom:8px"><div class="kv" style="font-size:13px" id="rainTitle">Loading…</div><div class="ks" id="rainSub">Open-Meteo current conditions</div></div>
+        <div class="list" id="rainCards"></div>
+        <div class="note" id="rainChecked">--</div>
+      </div>
+    </section>
+
+    <!-- ======================= FEED ======================= -->
+    <section class="pane" id="pane-feed">
+      <div class="card" id="camCard">
+        <div class="ch"><span class="ct">Live storm cameras</span><a class="badge sky" href="https://kaani.io/" target="_blank" rel="noopener noreferrer" style="text-decoration:none">kaani.io ↗</a></div>
+        <div class="list" id="camList"></div>
+        <details style="margin-top:8px" id="camEmbedBox"><summary class="mono" style="cursor:pointer;font-size:10.5px;color:#7dd3fc">Try the camera wall inside this page</summary>
+          <div class="note">Loads kaani.io in a frame. If it stays blank, the site does not allow framing: use the links above.</div>
+          <div id="camFrameWrap" style="margin-top:8px"></div>
+        </details>
+        <div class="note">Cameras and streams: <b>kaani.io</b> (by Dhiraagu). This dashboard links to their camera wall and does not copy or re-host any video. Camera pins are also on the map (Layers › Storm cameras).</div>
+      </div>
+      <div class="pin" id="pinImd" style="background:rgba(244,63,94,.1);border:1px solid rgba(244,63,94,.3)"></div>
+      <div class="pin" style="background:rgba(245,158,11,.09);border:1px solid rgba(245,158,11,.3)">
+        <div class="m" style="color:#fcd34d"><span>MALDIVES · OFFICIAL ALERTS</span><span>check the source</span></div>
+        Colour-coded weather alerts (white, yellow, orange, red) are issued only by the <b>Maldives Meteorological Service</b>; evacuation and shelter advice comes from <b>NDMA</b> and island councils. This page cannot read MMS alerts automatically, so open their pages below for the alert in force.
+      </div>
+      <div class="links">
+        <a href="https://www.meteorology.gov.mv/" target="_blank" rel="noopener noreferrer">MMS alerts <span>↗</span></a>
+        <a href="https://x.com/MetMaldives" target="_blank" rel="noopener noreferrer">@MetMaldives <span>↗</span></a>
+        <a href="https://ndma.gov.mv/" target="_blank" rel="noopener noreferrer">NDMA <span>↗</span></a>
+        <a href="https://mausam.imd.gov.in/responsive/cyclone_bulletin_archive.php?id=2" target="_blank" rel="noopener noreferrer">IMD bulletins <span>↗</span></a>
+        <a href="https://mausam.imd.gov.in/responsive/cyclone_bulletin_archive.php?id=1" target="_blank" rel="noopener noreferrer">RSMC advisories <span>↗</span></a>
+        <a href="https://rsmcnewdelhi.imd.gov.in/" target="_blank" rel="noopener noreferrer">RSMC New Delhi <span>↗</span></a>
+        <a href="https://www.gdacs.org/" target="_blank" rel="noopener noreferrer">GDACS <span>↗</span></a>
+        <a href="https://zoom.earth/maps/satellite/#view=3.5,76.5,6z" target="_blank" rel="noopener noreferrer">Zoom Earth <span>↗</span></a>
+      </div>
+      <div class="card">
+        <div class="ch"><span class="ct">Live feed</span><span class="badge" id="feedStatus">connecting…</span></div>
+        <div style="display:flex;gap:5px;flex-wrap:wrap" id="feedCh"></div>
+        <div class="note">Refreshes every 3 minutes while this page is open. Official = IMD bulletins and advisories as they are published, plus GDACS. News is indexed within ~15 min of publication; social posts within a minute or two. Tap a red source to see why it failed.</div>
+      </div>
+      <div class="flt" id="flt"><button data-f="all" class="on">All</button><button data-f="official">Official</button><button data-f="news">News</button><button data-f="social">Social</button><button id="feedRefresh">↻ Refresh</button></div>
+      <div class="list feed" id="feedList"><div class="note">Connecting to live sources…</div></div>
+      <details class="card"><summary class="ct" style="cursor:pointer">Advanced · your own CORS proxy</summary>
+        <div class="note">IMD bulletins, Google News and SunOnline are read through free public CORS proxies (allorigins, codetabs, corsproxy.io), which can be slow or down. For a dependable feed, put your own proxy prefix here, for example a free Cloudflare Worker. Use <span class="mono">{url}</span> where the encoded feed URL goes, or leave it off to append.</div>
+        <div style="display:flex;gap:6px;margin-top:8px"><input class="inp" id="proxyIn" type="url" placeholder="https://your-worker.workers.dev/?url=" /><button class="go" id="proxySave">Save</button></div>
+      </details>
+    </section>
+
+    <!-- ======================= LAYERS ======================= -->
+    <section class="pane" id="pane-layers">
+      <div class="card">
+        <div class="ch"><span class="ct">Interface</span><button class="ghost" id="uiReset" style="min-height:30px;font-size:11px">Reset</button></div>
+        <div class="list">
+          <label class="tg"><span><b>Impact ETA bar</b><small>Countdown at the top of the screen</small></span><input type="checkbox" class="sw" data-ui="eta" /></label>
+          <label class="tg"><span><b>Weather layer picker</b><small>The Rain / Wind / … button on the map</small></span><input type="checkbox" class="sw" data-ui="rail" /></label>
+          <label class="tg"><span><b>Colour legend</b><small>Scale for the active weather layer</small></span><input type="checkbox" class="sw" data-ui="leg" /></label>
+          <label class="tg"><span><b>Particle colour key</b><small>Extra line in the legend</small></span><input type="checkbox" class="sw" data-ui="partleg" /></label>
+          <label class="tg"><span><b>Timeline player</b><small>Forecast / IR / radar scrubber</small></span><input type="checkbox" class="sw" data-ui="player" /></label>
+          <label class="tg"><span><b>Map tags</b><small>Distance tag, station pills, cyclone names, low pressures</small></span><input type="checkbox" class="sw" data-ui="labels" /></label>
+        </div>
+        <div class="note">The eye button in the top bar hides every panel at once for a clean map; tap it again to bring them back. On phones the layer picker, timeline and legend stay hidden until you tap LAYER, TIME or KEY on the right edge of the map.</div>
+      </div>
+      <div class="card">
+        <div class="ch"><span class="ct">Storm animation</span><span class="badge" id="fxBadge">off</span></div>
+        <div class="list">
+          <label class="tg"><span><b>Animated storm (STORM FX)</b><small>Spiral rain bands, rain and lightning drawn on every active cyclone, over the IR loop</small></span><input type="checkbox" class="sw" id="fxOn" /></label>
+          <label class="tg"><span><b>Lightning flashes</b><small>Small, short flashes · at most 2 a second per storm</small></span><input type="checkbox" class="sw" id="fxLt" checked /></label>
+          <label class="tg"><span><b>Thunder sound</b><small>Distant rumble after strikes · off until you turn it on</small></span><input type="checkbox" class="sw" id="fxSnd" /></label>
+        </div>
+        <div class="note">An illustration of structure and convection placed on the live centre and scaled to the outer-band radius, not a radar image. Rotation follows the hemisphere (anticlockwise north of the equator). If your device asks for reduced motion, the bands are drawn still and lightning starts off.</div>
+      </div>
+      <div class="card">
+        <div class="ch"><span class="ct">Basemap · no keys</span></div>
+        <div class="seg" id="bmSeg" style="grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-flow:row"><button data-bm="hybrid" class="on">Hybrid satellite</button><button data-bm="sat">Satellite</button><button data-bm="dark">Dark map</button><button data-bm="esri">Esri HD</button></div>
+        <div class="note">Satellite: Sentinel-2 cloudless (10 m, shows every island and reef; free for non-commercial use with credit). Roads, bridges, buildings and names: OpenFreeMap. Esri HD is sharper in 3D but is an unofficial free endpoint that could start asking for a key, as CARTO did.</div>
+      </div>
+      <div class="card">
+        <div class="ch"><span class="ct">Weather layers</span><span class="badge" id="wxStatus">--</span></div>
+        <div class="seg" style="grid-template-columns:repeat(3,minmax(0,1fr));grid-auto-flow:row">
+          <button data-wx="rain">Rain</button><button data-wx="wind">Wind</button><button data-wx="gust">Gusts</button>
+          <button data-wx="temp">Temperature</button><button data-wx="cloud">Clouds</button><button data-wx="rh">Humidity</button>
+          <button data-wx="pres">Pressure</button><button data-wx="cape">Storm energy</button><button data-wx="waves">Waves</button>
+        </div>
+        <label style="display:block;margin-top:10px;font-size:10px;color:var(--mut)">Layer opacity<input type="range" id="opWx" min="0.2" max="1" step="0.05" value="0.75" style="margin-top:9px" /></label>
+        <div class="note">Open-Meteo best-match forecast (ECMWF / GFS / ICON blend): a 2.5° grid over the central Indian Ocean (40–110°E, 30°S–25°N) blended into a 1.5° grid over both storms, 3-hourly to +72 h. Use the player's FCST timeline to move through time; particles, isobars and the storm ghost follow it. "Storm energy" is CAPE, the fuel for thunderstorms. These grids smooth out individual showers, so use them for the big picture.</div>
+      </div>
+      <div class="card">
+        <div class="ch"><span class="ct">3D buildings</span></div>
+        <label class="tg"><span><b>Show 3D buildings</b><small>Any basemap · from zoom 13.5 · tilt with 3D or two-finger drag</small></span><input type="checkbox" class="sw" id="lyBld" checked /></label>
+        <label style="display:block;margin-top:10px;font-size:10px;color:var(--mut)">Height exaggeration: <b class="mono" id="bScaleV" style="color:var(--ink)">1.0×</b><input type="range" id="bScale" min="1" max="3" step="0.25" value="1" style="margin-top:9px" /></label>
+        <div class="note">Shapes and heights come from OpenStreetMap. Buildings with no height tag are drawn at 3 floors (9 m), so many Malé towers will look lower than they are.</div>
+      </div>
+      <div class="card">
+        <div class="ch"><span class="ct">Wind &amp; pressure</span><span class="badge" id="gridStatus">grid --</span></div>
+        <div class="list">
+          <label class="tg"><span><b>Animated wind particles</b><small>Geo-anchored · no smearing on pan or zoom</small></span><input type="checkbox" class="sw" id="lyPart" checked /></label>
+          <div class="seg" id="pmSeg"><button data-pm="wind" class="on">Surface wind 10 m</button><button data-pm="gust">Wind gusts</button></div>
+          <label class="tg"><span><b>MSLP isobars &amp; low centre</b><small>Contoured from Open-Meteo grid + nested core grid</small></span><input type="checkbox" class="sw" id="lyIso" checked /></label>
+          <div class="seg" id="isoSeg"><button data-iso="1">1 hPa</button><button data-iso="2" class="on">2 hPa</button><button data-iso="4">4 hPa</button></div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="ch"><span class="ct">Satellite &amp; overlays</span></div>
+        <div class="list">
+          <label class="tg"><span><b>Storm track, cone &amp; radii</b><small>Bulletin track and live centre</small></span><input type="checkbox" class="sw r" id="lyStorm" checked /></label>
+          <label class="tg"><span><b>Storm cameras (kaani.io)</b><small>Camera pins · tap one to watch live on kaani.io</small></span><input type="checkbox" class="sw" id="lyCams" checked /></label>
+          <label class="tg"><span><b>All active cyclones (GDACS)</b><small>Bertrand and any other system: position, track, cone</small></span><input type="checkbox" class="sw r" id="lyCyc" checked /></label>
+          <label class="tg"><span><b>NASA IMERG rain rate</b><small>GIBS · ~6 h behind real time</small></span><input type="checkbox" class="sw" id="lyImerg" /></label>
+          <label class="tg"><span><b>NASA GHRSST sea surface temp</b><small>GIBS · daily</small></span><input type="checkbox" class="sw" id="lySst" /></label>
+          <label class="tg"><span><b>NASA VIIRS true colour</b><small>GIBS · yesterday</small></span><input type="checkbox" class="sw" id="lyViirs" /></label>
+        </div>
+        <label style="display:block;margin-top:10px;font-size:10px;color:var(--mut)">Loop opacity<input type="range" id="opLoop" min="0.15" max="1" step="0.05" value="0.75" style="margin-top:9px" /></label>
+        <label style="display:block;margin-top:12px;font-size:10px;color:var(--mut)">NASA layer opacity<input type="range" id="opGibs" min="0.15" max="1" step="0.05" value="0.65" style="margin-top:9px" /></label>
+        <div class="note">IR loop: Himawari band 13 via NASA GIBS. The Maldives sits near the edge of Himawari's view, so clouds look stretched. RainViewer radar has little or no coverage over Maldivian waters.</div>
+      </div>
+      <div class="card">
+        <div class="ch"><span class="ct">About &amp; sources</span><span class="badge">v6 · Dec 2026</span></div>
+        <div class="note" style="margin-top:0">ATMOS // MV is an unofficial open-source-intelligence dashboard. It is not a warning service and can be wrong or out of date. Follow the Maldives Meteorological Service, NDMA and your island council.<br><br>
+        <b>Official storm data:</b> India Meteorological Department / RSMC New Delhi national bulletins and advisories (read from IMD's public archive), GDACS (UN / European Commission).<br>
+        <b>Weather:</b> Open-Meteo (ECMWF, GFS, ICON; marine), NASA GIBS (Himawari IR, IMERG, GHRSST, VIIRS), RainViewer.<br>
+        <b>Maps:</b> EOX Sentinel-2 cloudless (non-commercial use with credit), OpenFreeMap / OpenStreetMap contributors, Esri World Imagery.<br>
+        <b>Cameras:</b> kaani.io (by Dhiraagu). <b>News &amp; social:</b> GDELT, Google News, SunOnline, Bluesky, Mastodon.<br>
+        Nothing is stored on a server: your settings and hand-logged bulletins stay in this browser.</div>
+      </div>
+    </section>
+  </div>
+</aside>
+
+<script src="https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+<script>if(!window.maplibregl){document.write('<script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"><\/script>')}</script>
+<script src="js/imd-parse.js"></script>
+<script src="js/01-core.js"></script>
+<script src="js/02-map.js"></script>
+<script src="js/03-weather.js"></script>
+<script src="js/04-panels.js"></script>
+<script src="js/05-loop-feed.js"></script>
+<script src="js/06-history.js"></script>
+<script src="js/07-modes.js"></script>
+<script src="js/08-ui.js"></script>
+</body>
+</html>

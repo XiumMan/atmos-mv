@@ -1,0 +1,17 @@
+{
+  "name": "ATMOS // MV — Cyclone & weather dashboard for the Maldives",
+  "short_name": "ATMOS MV",
+  "description": "Unofficial OSINT dashboard: Cyclone Kaani official bulletin history, track and ETA to Malé, weather layers, storm cameras and news.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#060a12",
+  "theme_color": "#060a12",
+  "icons": [
+    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml" },
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
