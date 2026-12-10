@@ -123,11 +123,9 @@ function wire() {
     S.unit = u; if (S.speed != null) S.speed = parseFloat($('cSpd').value); store.set('atmos_storm', S);
     document.querySelectorAll('#cUnit button').forEach(x => x.classList.toggle('on', x === b));
   });
-  document.querySelectorAll('#flt button[data-f]').forEach(b => b.onclick = () => { feedFilter = b.dataset.f; document.querySelectorAll('#flt button[data-f]').forEach(x => x.classList.toggle('on', x === b)); renderFeed(); });
   $('proxyIn').value = store.get('atmos_proxy', '');
   $('proxySave').onclick = () => { const v = $('proxyIn').value.trim(); if (v && !/^https:\/\//i.test(v)) { toast('Proxy must start with https://'); return; } store.set('atmos_proxy', v); toast(v ? 'Proxy saved · refreshing' : 'Proxy cleared'); loadFeeds(true); };
   $('feedCh').onclick = e => { const c = e.target.closest('.chip'); if (c && c.title) toast(c.title); };
-  $('feedRefresh').onclick = () => loadFeeds(true);
   $('pPlay').onclick = () => playLoop(!LOOP.playing);
   $('pRange').oninput = e => { playLoop(false); if (LOOP.src === 'fcst') setDh(+e.target.value); else showFrame(+e.target.value); };
   document.querySelectorAll('[data-wx]').forEach(b => b.onclick = () => { setWx(b.dataset.wx); if (isMobile() && b.closest('#rail')) { wireExtras.mPanel(null); const n = b.textContent.trim(); toast(n === 'None' ? 'Weather layer off' : n + ' layer · tap KEY for the scale'); } });
@@ -165,7 +163,7 @@ function wire() {
   });
 }
 function boot() {
-  wire(); wireTrack(); wireExtras(); wireRadar(); fxInit(); applyUI(); initSheet(); setWx(OV.layer); applyBuildings();
+  wire(); wireTrack(); wireExtras(); wireRadar(); wireFeed(); wireReplay(); fxInit(); applyUI(); initSheet(); setWx(OV.layer); applyBuildings();
   computeEye(); IMP = impact(); fillForm(); refreshStorm(); tick();
   P.cv = $('wind'); P.ctx = P.cv.getContext('2d'); resizeWind(); addEventListener('resize', resizeWind);
   safe(initMap, 'map');
@@ -181,11 +179,47 @@ function boot() {
   every(15 * 60e3, () => { loadMale(); loadRain(); refreshLoop(); });
   every(30 * 60e3, () => { loadForecastGrid(); if (WG || WW) loadWaves(); loadCyclones(); });   // caches decide when to refetch
   every(3 * 3600e3, () => loadNested());
-  every(3 * 60e3, () => loadFeeds());
+  every(FEED_EVERY, () => loadFeeds());
+  every(30e3, renderDataStat); renderDataStat();
+  every(5 * 60e3, checkVersion);
+  $('refreshAll').onclick = () => refreshAll(true);
+  $('updBar').onclick = () => location.reload();
+  let hiddenAt = 0;
+  document.addEventListener('visibilitychange', () => { if (document.hidden) hiddenAt = Date.now(); else if (hiddenAt && Date.now() - hiddenAt > 4 * 60e3) refreshAll(false); });
   every(OFF_EVERY, () => loadOfficial());
   document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() > OFF.next) loadOfficial(); });
   if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol) && window.self === window.top) navigator.serviceWorker.register('sw.js').catch(() => {});
   every(6 * 3600e3, () => { if (st.mt.e || st.mt.g) loadModelTracks(true); });
   if (location.protocol === 'file:' || window.self !== window.top) setTimeout(() => { if (!RF && !MD.cur) notice('<b>No live data is reaching this page.</b> If it is open inside a preview pane, open the .html file directly in your browser. Storm maths still runs from the bulletin track.'); }, 12000);
 }
-boot();
+// start once every script (09-replay.js included) has loaded
+addEventListener("DOMContentLoaded", boot);
+
+/* =====================================================================
+   20. AUTO-REFRESH — one place to refresh everything, status, new-version check
+   ===================================================================== */
+async function refreshAll(manual) {
+  const b = $('refreshAll'); b.classList.add('spin'); b.disabled = true;
+  SERVER_GRID = null;   // re-read the site's forecast grids
+  try {
+    await Promise.allSettled([loadOfficial(manual), loadFeeds(false), loadCyclones(), loadMale(), loadRain(), loadForecastGrid(), checkVersion()]);
+    if (mapOK && LOOP.src !== 'fcst') { buildIR(); await loadRadar(); setLoopSrc(LOOP.src); }
+    lastRefresh = Date.now(); refreshStorm();
+    if (manual) toast('Everything refreshed');
+  } finally { b.classList.remove('spin'); b.disabled = false; renderDataStat(); }
+}
+const BUILD_ID = (document.querySelector('meta[name=atmos-build]') || {}).content || '';
+async function checkVersion() {
+  if (!sameOrigin() || !BUILD_ID || BUILD_ID.startsWith('__')) return;
+  try { const r = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' }); if (!r.ok) return; const j = await r.json(); if (j.build && j.build !== BUILD_ID) $('updBar').classList.remove('hide'); } catch (_) {}
+}
+function renderDataStat() {
+  const row = (ok, name, info, when) => `<i style="background:${ok === true ? '#34d399' : ok === false ? '#f87171' : '#fbbf24'}"></i><span>${esc(name)}${info ? ' · ' + esc(info) : ''}</span><span>${when ? ago(when) : '--'}</span>`;
+  const g = FG || FW, off = BUL.filter(b => b.auto), last = off[off.length - 1];
+  $('dataStat').innerHTML =
+    row(OFF.list !== false ? (OFF.at ? true : null) : false, 'IMD bulletins', last ? last.label + (OFF.src === 'site' ? ' (site copy)' : '') : 'checking', OFF.at) +
+    row(g ? true : (DATA_ERR ? false : null), 'Forecast grids', g ? (g.src === 'server' ? 'site copy' : 'direct') : (DATA_ERR || 'loading'), g && g.at) +
+    row(loadFeeds.at ? true : null, 'News & social', FEED.length ? FEED.length + ' items' : 'loading', loadFeeds.at) +
+    row(CYC.length ? true : null, 'GDACS cyclones', CYC.length ? CYC.length + ' active' : '', loadCyclones.at) +
+    row(LOOP.frames.ir.length ? true : null, 'Satellite IR', LOOP.frames.ir.length ? 'latest ' + fmtMVT(LOOP.frames.ir[LOOP.frames.ir.length - 1].t, false) : '', LOOP.frames.ir.length && LOOP.frames.ir[LOOP.frames.ir.length - 1].t);
+}

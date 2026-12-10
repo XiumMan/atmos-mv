@@ -41,12 +41,12 @@ function buildStatic() {
 }
 
 /* ---------- network helpers ---------- */
-async function get(url, { type = 'json', ms = 60000, tries = 3 } = {}) {
+async function get(url, { type = 'json', ms = 60000, tries = 3, ua = UA } = {}) {
   let err;
   for (let k = 0; k < tries; k++) {
     const c = new AbortController(), t = setTimeout(() => c.abort(), ms);
     try {
-      const r = await fetch(url, { signal: c.signal, headers: { 'user-agent': UA, accept: type === 'json' ? 'application/json' : '*/*' } });
+      const r = await fetch(url, { signal: c.signal, headers: { 'user-agent': ua, accept: type === 'json' ? 'application/json' : '*/*' } });
       if (!r.ok) { let why = 'HTTP ' + r.status; try { const j = await r.json(); if (j.reason) why += ' ' + j.reason; } catch (_) {} throw new Error(why); }
       return type === 'json' ? await r.json() : type === 'text' ? await r.text() : Buffer.from(await r.arrayBuffer());
     } catch (e) { err = e; if (/429|limit/i.test(String(e))) break; await sleep(2000 * (k + 1)); }
@@ -109,20 +109,20 @@ const OUTLETS = [
   ['presidency', "President's Office (re-posts official X updates)", 'mix', ['https://blogs.presidency.gov.mv/feed', 'https://presidency.gov.mv/feed'], 'official'],
   ['sun', 'Sun Online', 'dv', ['https://sun.mv/feed', 'https://sun.mv/rss']],
   ['sun-en', 'Sun Online English', 'en', ['https://english.sun.mv/feed', 'https://english.sun.mv/rss']],
-  ['mihaaru', 'Mihaaru', 'dv', ['https://mihaaru.com/rss', 'https://mihaaru.com/feed']],
-  ['edition', 'The Edition', 'en', ['https://edition.mv/feed', 'https://edition.mv/rss']],
+  ['mihaaru', 'Mihaaru', 'dv', ['https://mihaaru.com/rss', 'https://mihaaru.com/feed', 'https://mihaaru.com/rss.xml', 'https://mihaaru.com/feed.xml']],
+  ['edition', 'The Edition', 'en', ['https://edition.mv/feed', 'https://edition.mv/rss', 'https://edition.mv/rss.xml', 'https://edition.mv/feed.xml']],
   ['avas', 'Avas', 'dv', ['https://avas.mv/feed', 'https://avas.mv/rss']],
   ['avas-en', 'Avas English', 'en', ['https://avas.mv/en/feed', 'https://avas.mv/en/rss']],
   ['atolltimes', 'Atoll Times', 'en', ['https://atolltimes.mv/feed', 'https://atolltimes.mv/rss']],
   ['corporate', 'Corporate Maldives', 'en', ['https://corporatemaldives.com/feed/']],
   ['mvplus', 'MV+', 'en', ['https://www.plus.mv/feed/', 'https://plus.mv/feed/']],
   ['voice', 'Maldives Voice', 'en', ['https://maldivesvoice.mv/feed', 'https://maldivesvoice.mv/rss']],
-  ['independent', 'Maldives Independent', 'en', ['https://maldivesindependent.com/feed', 'https://maldivesindependent.com/rss', 'https://maldivesindependent.com/rss.xml']],
+  ['independent', 'Maldives Independent', 'en', ['https://maldivesindependent.com/feed', 'https://maldivesindependent.com/rss', 'https://maldivesindependent.com/rss.xml', 'https://maldivesindependent.com/feed.xml']],
   ['today', 'Maldives Today', 'en', ['https://today.mv/feed']],
   ['dhauru', 'Dhauru', 'dv', ['https://dhauru.com/feed']],
   ['adhadhu', 'Adhadhu', 'dv', ['https://adhadhu.com/feed', 'https://adhadhu.com/rss']],
   ['vaguthu', 'Vaguthu', 'dv', ['https://vaguthu.mv/feed']],
-  ['raajje', 'Raajje.mv', 'dv', ['https://raajje.mv/feed', 'https://raajje.mv/rss']],
+  ['raajje', 'Raajje.mv', 'dv', ['https://raajje.mv/feed', 'https://raajje.mv/rss', 'https://raajje.mv/rss.xml']],
   ['dhiyares', 'Dhiyares', 'dv', ['https://dhiyares.com/feed']],
   ['vnews', 'VNews', 'dv', ['https://vnews.mv/feed']],
   ['one', 'One Online', 'dv', ['https://one.mv/feed']],
@@ -162,7 +162,7 @@ async function feeds() {
     let last = 'no address answered';
     for (const u of urls) {
       try {
-        const xml = await get(u, { type: 'text', ms: 20000, tries: 1 });
+        const xml = await get(u, { type: 'text', ms: 20000, tries: 1, ua: 'Mozilla/5.0 (compatible; ATMOS-MV feed reader; +https://xiumman.github.io/atmos-mv/)' });
         if (!/<(rss|feed|rdf:RDF)[\s>]/i.test(xml)) { last = 'not a feed'; continue; }
         const all0 = parseFeed(xml), rel = all0.filter(i => i.title && (!i.t || i.t > since) && (all || KW_EN.test(i.title + ' ' + i.snip) || KW_DV.test(i.title + ' ' + i.snip)));
         rel.forEach(i => items.push({ ...i, src: name, lang: lang === 'mix' ? (/[\u0780-\u07BF]/.test(i.title) ? 'dv' : 'en') : lang, cat: cat || 'mv', ch: id }));

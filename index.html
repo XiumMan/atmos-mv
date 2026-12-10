@@ -5,7 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover" />
 <title>ATMOS // MV — Cyclone & 3D Wind Command</title>
 <meta name="description" content="Unofficial, keyless OSINT dashboard for Cyclone Kaani and Maldives weather: official IMD bulletin history, storm track and ETA to Malé, wind, rain and wave layers, 3D Greater Malé wind, live storm cameras and news. Not a warning service — follow the Maldives Meteorological Service and NDMA." />
-<meta name="theme-color" content="#060a12" />
+<meta name="theme-color" content="#040a1a" />
+<meta name="atmos-build" content="__BUILD__" />
 <meta name="color-scheme" content="dark" />
 <meta name="apple-mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
@@ -23,7 +24,7 @@
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebApplication","name":"ATMOS // MV","applicationCategory":"WeatherApplication","operatingSystem":"Any","isAccessibleForFree":true,"description":"Unofficial OSINT tropical cyclone and weather dashboard for the Maldives (Cyclone Kaani): IMD bulletin history, track, ETA to Malé, wind and rain layers, storm cameras.","inLanguage":"en"}</script>
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap" rel="stylesheet" />
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Plus+Jakarta+Sans:wght@400;600;700;800&family=Noto+Sans+Thaana:wght@400;700&display=swap" rel="stylesheet" />
 <link rel="stylesheet" href="css/app.css" />
 <link id="mlcss" href="https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.css" rel="stylesheet" onerror="this.onerror=null;this.href='https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css'" />
 </head>
@@ -65,16 +66,16 @@
 <div id="beauFloat" class="glass hide"></div>
 
 <div class="player glass" id="player">
-  <button class="play" id="pPlay" aria-label="Play or pause loop">
-    <svg id="icPlay" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
-    <svg id="icPause" class="hide" viewBox="0 0 24 24" fill="currentColor"><path d="M6 19h4V5H6zm8-14v14h4V5z"/></svg>
-  </button>
-  <div style="flex:1">
-    <div class="pmeta">
-      <span class="mono" style="font-size:10px;font-weight:700;display:flex;gap:6px;align-items:center;white-space:nowrap;overflow:hidden"><span id="pDot" style="width:7px;height:7px;border-radius:50%;background:var(--amb);flex:none"></span><span id="pTime">Loop: loading…</span></span>
-      <span class="pseg" id="pSrc"><button data-src="fcst" class="on">FCST</button><button data-src="ir">IR</button><button data-src="fx" title="Animated storm: IR loop with spiral bands, rain and lightning">STORM FX</button><button data-src="radar" title="RainViewer live radar loop (little or no coverage over Maldivian waters)">RAINVIEWER</button></span>
+  <div class="prow"><span class="pseg" id="pSrc"><button data-src="fcst" class="on" title="Forecast fields from the weather models">Forecast</button><button data-src="ir" title="Himawari infrared satellite loop (last 4 hours)">Sat IR</button><button data-src="fx" title="Animated storm: IR loop with spiral bands, rain and lightning">Storm FX</button><button data-src="radar" title="RainViewer live radar loop (little or no coverage over Maldivian waters)">RainViewer</button></span></div>
+  <div class="prow">
+    <button class="play" id="pPlay" aria-label="Play or pause">
+      <svg id="icPlay" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
+      <svg id="icPause" class="hide" viewBox="0 0 24 24" fill="currentColor"><path d="M6 19h4V5H6zm8-14v14h4V5z"/></svg>
+    </button>
+    <div class="ptrack">
+      <div class="pmeta"><span class="mono" style="font-size:10.5px;font-weight:700;display:flex;gap:6px;align-items:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis"><span id="pDot" style="width:7px;height:7px;border-radius:50%;background:var(--amb);flex:none"></span><span id="pTime">Loading…</span></span></div>
+      <input type="range" id="pRange" min="0" max="5" value="5" aria-label="Time" />
     </div>
-    <input type="range" id="pRange" min="0" max="5" value="5" aria-label="Loop frame" />
   </div>
 </div>
 <div class="legend glass" id="legend">
@@ -110,6 +111,31 @@
   <button id="fabPlay" aria-label="Timeline and loops"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg><small>TIME</small></button>
   <button id="fabFx" aria-label="Animated storm with lightning"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg><small>FX</small></button>
   <button id="fabLeg" aria-label="Colour legend"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 6h3M4 12h3M4 18h3M11 6h9M11 12h9M11 18h9"/></svg><small>KEY</small></button>
+</div>
+<div id="rpPanel" class="glass hide" role="region" aria-label="Storm replay">
+  <div class="rp-top"><b>STORM REPLAY · KAANI</b><span class="rp-ph ob" id="rpPhase">OBSERVED</span><button class="fw-x" id="rpClose" aria-label="Close replay">✕</button></div>
+  <div class="rp-time" id="rpTime">--</div>
+  <div class="rp-cat" id="rpCat"></div>
+  <div class="rp-info mono" id="rpInfo"></div>
+  <div class="rp-track"><input type="range" id="rpRange" min="0" max="100" value="0" aria-label="Replay time" /><i id="rpNow" title="Now"></i></div>
+  <div class="rp-ends mono"><span id="rpStart"></span><span>▲ now</span><span id="rpEnd"></span></div>
+  <div class="rp-ctl">
+    <button class="play" id="rpPlay" aria-label="Play or pause"><svg id="rpPlayI" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg><svg id="rpPauseI" class="hide" viewBox="0 0 24 24" fill="currentColor"><path d="M6 19h4V5H6zm8-14v14h4V5z"/></svg></button>
+    <span class="pseg" id="rpSpeed"><button data-s="0.5">½×</button><button data-s="1" class="on">1×</button><button data-s="2">2×</button><button data-s="4">4×</button></span>
+    <button class="rdt on" id="rpSat">Satellite</button><button class="rdt on" id="rpFcs">Forecast then</button><button class="rdt" id="rpJumpNow">Now</button>
+  </div>
+  <div class="rp-note">White-to-red line: the storm's path from IMD bulletins, coloured by category. Yellow dashes: the forecast IMD had issued at that moment. Grey dots: the latest forecast ahead. Background: Himawari infrared every 3 hours (NASA GIBS).</div>
+</div>
+<button id="updBar" class="glass hide">New data or a new version of the app is available · <b>tap to reload</b></button>
+<div id="feedWall" class="hide" role="dialog" aria-modal="true" aria-label="Live feed">
+  <div class="fw-head">
+    <div class="fw-top"><b>LIVE FEED</b><span class="badge" id="fwStatus">…</span><span id="fwAuto" class="mono mut"></span><button class="ghost" id="fwRefresh">Refresh</button><button class="fw-x" id="fwClose" aria-label="Close the feed">✕</button></div>
+    <div class="fw-tools"><input class="inp" id="fwSearch" type="search" placeholder="Search headlines…" aria-label="Search the feed" /><div class="flt" id="fwFlt"><button data-f="all" class="on">All</button><button data-f="official">Official</button><button data-f="mv">Maldives</button><button data-f="world">World</button><button data-f="social">Social</button><button data-f="dv" lang="dv">ދިވެހި</button></div></div>
+    <details class="fw-src"><summary>Sources <span id="fwSrcN"></span> · tap a red one to see why it failed</summary><div id="feedCh"></div>
+      <div class="note">Maldivian outlets, Google News and the President's Office are collected by the site every 30 minutes. Sun, Avas, Vaguthu and VNews refuse automated readers, so their stories arrive through Google News. IMD, GDACS, GDELT, Bluesky, Mastodon and Reddit are read live by your browser every 3 minutes. X has no free public feed, so X is linked below.</div></details>
+  </div>
+  <div class="fw-xrow" id="fwX"></div>
+  <div class="fw-grid" id="fwGrid"></div>
 </div>
 <div id="notice" class="glass hide" title="Tap to dismiss"><span id="noticeTxt"></span> <span class="mut" style="font-size:10px">· tap to dismiss</span></div>
 <div id="toast" class="glass"></div>
@@ -148,8 +174,14 @@
           <div class="k"><div class="kl">Malé now</div><div class="kv" id="kMaleW">-- kt</div><div class="ks" id="kMaleP">gust -- · -- hPa</div></div>
         </div>
         <div class="nx" id="stOff" style="margin-top:9px"><div class="mut">Checking for new official bulletins…</div></div>
-        <button class="ghost" id="toTrack" style="width:100%;margin-top:9px">History · official bulletins, intensity &amp; path changes ›</button>
+        <button class="go" id="rpOpen2" style="width:100%;margin-top:9px">▶ Replay the storm from formation</button>
+        <button class="ghost" id="toTrack" style="width:100%;margin-top:7px">History · official bulletins, intensity &amp; path changes ›</button>
         <div class="note">Bulletin winds: <b id="stWind" style="color:#fda4af">--</b>. Model values come from Open-Meteo grids and smooth out a tight core, so the model low is usually weaker than the official estimate.</div>
+      </div>
+      <div class="card" id="dataCard">
+        <div class="ch"><span class="ct">Live data · auto-refresh</span><button class="ghost" id="refreshAll">Refresh all</button></div>
+        <div class="dstat" id="dataStat"></div>
+        <div class="note">Everything refreshes by itself while the page is open, and again whenever you come back to it. The site's own copies (bulletins, news, forecast grids) are rebuilt on GitHub every 30 minutes; if that copy is late, the page checks IMD directly.</div>
       </div>
       <div class="pin" style="background:rgba(245,158,11,.08);border:1px solid rgba(245,158,11,.28);font-size:11px">
         <b style="color:#fde68a">Unofficial dashboard.</b> Not a warning service. For alerts and safety advice follow the <a href="https://www.meteorology.gov.mv/" target="_blank" rel="noopener noreferrer">Maldives Meteorological Service</a> and <a href="https://ndma.gov.mv/" target="_blank" rel="noopener noreferrer">NDMA</a>. Emergency: <b>119</b> police · <b>102</b> ambulance · <b>118</b> fire · <b>191</b> coast guard.
@@ -200,6 +232,7 @@
     <!-- ======================= TRACK (storm alone) ======================= -->
     <section class="pane" id="pane-track">
       <div class="card hero" id="trkHead"><div class="mut">Loading storm history…</div></div>
+      <button class="go" id="rpOpen" style="width:100%">▶ Replay formation &amp; track over satellite imagery</button>
       <div class="card">
         <div class="ch"><span class="ct">Official bulletins</span><button class="ghost" id="offRefresh" style="min-height:30px;font-size:11px">Check now</button></div>
         <div style="display:flex;gap:5px;flex-wrap:wrap" id="offChips"></div>
@@ -337,11 +370,11 @@
       </div>
       <div class="card">
         <div class="ch"><span class="ct">Live feed</span><span class="badge" id="feedStatus">connecting…</span></div>
-        <div style="display:flex;gap:5px;flex-wrap:wrap" id="feedCh"></div>
-        <div class="note">Refreshes every 3 minutes while this page is open. Official = IMD bulletins and advisories as they are published, plus GDACS. News is indexed within ~15 min of publication; social posts within a minute or two. Tap a red source to see why it failed.</div>
+        <div class="flt" id="flt"><button data-f="all" class="on">All</button><button data-f="official">Official</button><button data-f="mv">Maldives</button><button data-f="world">World</button><button data-f="social">Social</button><button data-f="dv" lang="dv">ދިވެހި</button></div>
+        <div class="list feed" id="feedList" style="margin-top:9px"><div class="note">Connecting to live sources…</div></div>
+        <div style="display:flex;gap:7px;margin-top:10px"><button class="go" id="feedOpen" style="flex:1">Open full feed ⤢</button><button class="ghost" id="feedRefresh">Refresh</button></div>
+        <div class="note" id="feedAuto">Refreshes automatically every 3 minutes.</div>
       </div>
-      <div class="flt" id="flt"><button data-f="all" class="on">All</button><button data-f="official">Official</button><button data-f="news">News</button><button data-f="social">Social</button><button id="feedRefresh">↻ Refresh</button></div>
-      <div class="list feed" id="feedList"><div class="note">Connecting to live sources…</div></div>
       <details class="card"><summary class="ct" style="cursor:pointer">Advanced · your own CORS proxy</summary>
         <div class="note">IMD bulletins, Google News and SunOnline are read through free public CORS proxies (allorigins, codetabs, corsproxy.io), which can be slow or down. For a dependable feed, put your own proxy prefix here, for example a free Cloudflare Worker. Use <span class="mono">{url}</span> where the encoded feed URL goes, or leave it off to append.</div>
         <div style="display:flex;gap:6px;margin-top:8px"><input class="inp" id="proxyIn" type="url" placeholder="https://your-worker.workers.dev/?url=" /><button class="go" id="proxySave">Save</button></div>
@@ -405,6 +438,7 @@
         <div class="ch"><span class="ct">Satellite &amp; overlays</span></div>
         <div class="list">
           <label class="tg"><span><b>Storm track, cone &amp; radii</b><small>Bulletin track and live centre</small></span><input type="checkbox" class="sw r" id="lyStorm" checked /></label>
+          <label class="tg"><span><b>Align model storm to official centre</b><small id="alignNote">Shifts the model fields so their low sits under the IMD position</small></span><input type="checkbox" class="sw" id="lyAlign" checked /></label>
           <label class="tg"><span><b>Storm cameras (kaani.io)</b><small>Camera pins · tap one to watch live on kaani.io</small></span><input type="checkbox" class="sw" id="lyCams" checked /></label>
           <label class="tg"><span><b>All active cyclones (GDACS)</b><small>Bertrand and any other system: position, track, cone</small></span><input type="checkbox" class="sw r" id="lyCyc" checked /></label>
           <label class="tg"><span><b>NASA IMERG rain rate</b><small>GIBS · ~6 h behind real time</small></span><input type="checkbox" class="sw" id="lyImerg" /></label>
@@ -439,5 +473,6 @@
 <script src="js/06-history.js"></script>
 <script src="js/07-modes.js"></script>
 <script src="js/08-ui.js"></script>
+<script src="js/09-replay.js"></script>
 </body>
 </html>

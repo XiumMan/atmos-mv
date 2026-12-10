@@ -49,7 +49,44 @@ function blendIn(v, F, lon, lat, key, m) {
   if (!F) return v; const w = edgeW(F, lon, lat, m); if (w <= 0) return v;
   const d = samp(F, lon, lat, key); if (isNaN(d)) return v; return isNaN(v) ? d : v * (1 - w) + d * w;
 }
+/* Model storms often sit away from the official centre (model track error, coarse grid). With "align" on,
+   the model fields are shifted locally so their low lies under the official IMD position: full shift within
+   350 km of the storm, fading to none at 1,000 km. A display aid, like the vortex relocation that forecast
+   centres apply when they start their models; it does not change the model's intensity. */
+let RELOC = null;
+st.align = store.get('atmos_align', true);
+function modelLowNear(lat, lon) {
+  const F = (OV.dh === 0 && NF) || RF || WF; if (!F) return null;
+  let b = -1;
+  for (let i = 0; i < F.p.length; i++) { const la = F.lat0 + Math.floor(i / F.nx) * F.d, lo = F.lon0 + (i % F.nx) * F.d; if (!isNaN(F.p[i]) && hav(la, lo, lat, lon) < 650 && (b < 0 || F.p[i] < F.p[b])) b = i; }
+  if (b < 0) return null;
+  const x = b % F.nx, y = Math.floor(b / F.nx), P = (i, j) => (i < 0 || j < 0 || i >= F.nx || j >= F.ny) ? NaN : F.p[j * F.nx + i];
+  const sub = (m, c, q) => { const d = m - 2 * c + q; return isNaN(d) || d <= 0 ? 0 : clamp((m - q) / (2 * d), -.5, .5); };   // parabolic refinement between grid points
+  return { lat: F.lat0 + (y + sub(P(x, y - 1), P(x, y), P(x, y + 1))) * F.d, lon: F.lon0 + (x + sub(P(x - 1, y), P(x, y), P(x + 1, y))) * F.d, p: F.p[b] };
+}
+function updateReloc() {
+  RELOC = null;
+  if (!st.align || !st.storm_layers) return renderAlign();
+  const t = selT() * 1000, o = OV.dh === 0 ? eye : (useTrack() ? trackAt(t) : dest(eye.lat, eye.lon, eye.hdg, eye.spd * (t - Date.now()) / 3600e3));
+  const m = modelLowNear(o.lat, o.lon);
+  if (m) { const km = hav(m.lat, m.lon, o.lat, o.lon); if (km > 20 && km < 650) RELOC = { olat: o.lat, olon: o.lon, dlat: o.lat - m.lat, dlon: o.lon - m.lon, km, brg: brg(o.lat, o.lon, m.lat, m.lon), p: m.p }; else if (km <= 20) RELOC = { olat: o.lat, olon: o.lon, dlat: 0, dlon: 0, km, brg: 0, p: m.p, none: true }; }
+  renderAlign();
+}
+function relocQ(lon, lat) {
+  if (!RELOC || RELOC.none) return [lon, lat];
+  const dx = (lon - RELOC.olon) * 111.32 * Math.cos(lat * Math.PI / 180), dy = (lat - RELOC.olat) * 110.57, r = Math.sqrt(dx * dx + dy * dy);
+  const w = r <= 350 ? 1 : r >= 1000 ? 0 : .5 + .5 * Math.cos(Math.PI * (r - 350) / 650);
+  return w ? [lon - RELOC.dlon * w, lat - RELOC.dlat * w] : [lon, lat];
+}
+function renderAlign() {
+  const el = $('alignNote'); if (!el) return;
+  el.textContent = !st.align ? 'Off: particles and layers show the model storm where the model puts it.'
+    : !RELOC ? 'Waiting for model data near the storm.'
+    : RELOC.none ? 'Model low already lies on the official centre (within 20 km); nothing shifted.'
+    : `Model low (${RELOC.p.toFixed(0)} hPa) was ${Math.round(RELOC.km)} km ${compass(RELOC.brg)} of the official centre; fields are shifted onto it.`;
+}
 function sampleRegional(lon, lat, key) {
+  [lon, lat] = relocQ(lon, lat);
   let v = WF ? samp(WF, lon, lat, key) : NaN;
   v = blendIn(v, RF, lon, lat, key, 3);
   if (OV.dh === 0) v = blendIn(v, NF, lon, lat, key, 1.5);
@@ -144,13 +181,13 @@ function setDh(dh) {
   if (!FG && !FW) return;
   OV.dh = clamp(Math.round(dh), 0, maxDh());
   const T = selT(); RF = FG ? windAt(FG, T) : null; WF = FW ? windAt(FW, T) : null;
-  eyeStats(); drawIsobars(); drawWx(); ghost();
+  updateReloc(); eyeStats(); drawIsobars(); drawWx(); ghost();
   if (LOOP.src === 'fcst') fcstLabel();
   if (st.radar) safe(radarUpdate, 'radar');
 }
 function ghost() {
   if (!mapOK || (!FG && !FW)) return;
-  if (!markers.ghost) { const el = document.createElement('div'); el.className = 'ghost'; markers.ghost = new maplibregl.Marker({ element: el }).setLngLat([0, 0]).addTo(map); }
+  if (!markers.ghost) { const el = document.createElement('div'); el.className = 'ghostmk'; markers.ghost = new maplibregl.Marker({ element: el }).setLngLat([0, 0]).addTo(map); }
   const el = markers.ghost.getElement(), dh = OV.dh, show = dh > 0 && st.storm_layers;
   el.style.display = show ? '' : 'none'; if (!show) return;
   const t = selT() * 1000, p = useTrack() ? trackAt(t) : dest(eye.lat, eye.lon, eye.hdg, eye.spd * (t - Date.now()) / 3600e3);
@@ -279,8 +316,9 @@ function drawWx() {
     const lat = lats[py];
     for (let px = 0; px < W; px++) {
       const lon = lons[px], o = (py * W + px) * 4;
-      let v = Sw ? sampCubic(Sw, Dw.G, lon, lat) : NaN;
-      if (Sd) { const w = edgeW(Dd.G, lon, lat, 3); if (w > 0) { const q = sampCubic(Sd, Dd.G, lon, lat); if (!isNaN(q)) v = isNaN(v) ? q : v * (1 - w) + q * w; } }
+      const [qx, qy] = relocQ(lon, lat);
+      let v = Sw ? sampCubic(Sw, Dw.G, qx, qy) : NaN;
+      if (Sd) { const w = edgeW(Dd.G, qx, qy, 3); if (w > 0) { const q = sampCubic(Sd, Dd.G, qx, qy); if (!isNaN(q)) v = isNaN(v) ? q : v * (1 - w) + q * w; } }
       if (L.conv && !isNaN(v)) v = L.conv(v);
       if (isNaN(v)) { D[o + 3] = 0; continue; }
       const edge = clamp(Math.min(lon - lonW, lonE - lon, lat - latS, latN - lat) / 2.5, 0, 1);
@@ -332,6 +370,7 @@ async function loadCyclones() {
     const sv = await getData('gdacs.json', 3 * 3600e3);
     const j = sv && sv.list ? sv.list : await getJSONany('https://www.gdacs.org/gdacsapi/api/events/geteventlist/SEARCH?eventlist=TC'), now = Date.now();
     loadCyclones.geo = sv && sv.geo ? sv.geo : null;
+    loadCyclones.at = Date.now();
     CYC = (j.features || []).filter(f => {
       const p = f.properties || {}, c = f.geometry && f.geometry.coordinates; if (!c) return false;
       const cur = p.iscurrent === true || p.iscurrent === 'true' || Date.parse(p.todate || '') > now - 36 * 3600e3;

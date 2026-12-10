@@ -1,7 +1,7 @@
 // ATMOS // MV service worker: keeps the app shell available offline.
 // Live data (forecasts, bulletins, tiles, data/*.json) always comes from the network and is never cached here.
 const C = 'atmos-mv-__BUILD__';
-const SHELL = ['./', 'index.html', 'css/app.css', 'js/imd-parse.js', 'js/01-core.js', 'js/02-map.js', 'js/03-weather.js', 'js/04-panels.js', 'js/05-loop-feed.js', 'js/06-history.js', 'js/07-modes.js', 'js/08-ui.js', 'manifest.webmanifest', 'icon.svg', 'icon-192.png', 'icon-512.png'];
+const SHELL = ['./', 'index.html', 'css/app.css', 'js/imd-parse.js', 'js/01-core.js', 'js/02-map.js', 'js/03-weather.js', 'js/04-panels.js', 'js/05-loop-feed.js', 'js/06-history.js', 'js/07-modes.js', 'js/08-ui.js', 'js/09-replay.js', 'manifest.webmanifest', 'icon.svg', 'icon-192.png', 'icon-512.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(C).then(c => c.addAll(SHELL))); self.skipWaiting(); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => x !== C).map(x => caches.delete(x))))); self.clients.claim(); });
 self.addEventListener('fetch', e => {

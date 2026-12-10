@@ -292,7 +292,7 @@ function trackScan() {
 }
 let IMP = null;
 function refreshStorm() {
-  computeEye();
+  computeEye(); if (typeof updateReloc === 'function' && (RF || WF)) updateReloc();
   IMP = impact();
   const d = hav(eye.lat, eye.lon, MALE.lat, MALE.lon), b = brg(MALE.lat, MALE.lon, eye.lat, eye.lon);
   $('stStage').textContent = `${eye.cat} KAANI`.toUpperCase();

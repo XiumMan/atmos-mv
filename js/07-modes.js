@@ -113,6 +113,7 @@ function wireExtras() {
   $('offRefresh').onclick = () => loadOfficial(true);
   $('lyFch').checked = st.fch = store.get('atmos_fch', false);
   $('lyFch').onchange = e => { st.fch = e.target.checked; store.set('atmos_fch', st.fch); drawStorm(); if (st.fch && mapOK && isMobile()) setSheet('peek'); };
+  $('lyAlign').checked = st.align; $('lyAlign').onchange = e => { st.align = e.target.checked; store.set('atmos_align', st.align); updateReloc(); drawIsobars(); drawWx(); toast(st.align ? 'Model storm aligned to the official centre' : 'Showing the model storm where the model puts it'); };
   $('lyCams').checked = st.cams; $('lyCams').onchange = e => { st.cams = e.target.checked; store.set('atmos_cams', st.cams); drawCams(); };
   $('camEmbedBox').addEventListener('toggle', () => { const w = $('camFrameWrap'); if ($('camEmbedBox').open && !w.firstChild) w.innerHTML = `<iframe src="${CAM_URL}" title="kaani.io live storm cameras" style="width:100%;height:min(70dvh,560px);border:1px solid var(--line);border-radius:12px;background:#000" loading="lazy" referrerpolicy="strict-origin-when-cross-origin" sandbox="allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox" allow="fullscreen; autoplay"></iframe>`; });
   $('fxOn').onchange = e => { if (e.target.checked) { setLoopSrc('fx'); playLoop(true); } else setLoopSrc('fcst'); };
@@ -199,6 +200,7 @@ function rdSampler(key, marine) {
   const Dd = marine ? WG : FG, Dw = marine ? WW : FW; if (!Dd && !Dw) return null;
   const T = selT(), Sd = Dd ? scalarAt(Dd, key, T) : null, Sw = Dw ? scalarAt(Dw, key, T) : null;
   return (lon, lat) => {
+    [lon, lat] = relocQ(lon, lat);
     let v = Sw ? sampCubic(Sw, Dw.G, lon, lat) : NaN;
     if (Sd) { const w = edgeW(Dd.G, lon, lat, 3); if (w > 0) { const q = sampCubic(Sd, Dd.G, lon, lat); if (!isNaN(q)) v = isNaN(v) ? q : v * (1 - w) + q * w; } }
     return v;

@@ -296,8 +296,8 @@ async function loadOfficial(manual) {
         const nb = fresh.filter(b => b.obs.t > newest).sort((a, c) => c.obs.t - a.obs.t)[0]; if (nb && newest) toast(`New official bulletin: ${nb.label}`);
       }
       if ((sv.bulletins || []).length) OFF.pdf = true;
-      if (manual) toast(`Bulletins from this site's data · updated ${fmtMVT(sv.at, false)}`);
-      return;
+      // fresh enough: done. If GitHub's 30-minute job has stalled, also check IMD directly below.
+      if (Date.now() - sv.at < 50 * 60e3) { if (manual) toast(`Bulletins checked · site copy from ${fmtMVT(sv.at, false)}`); return; }
     }
     OFF.src = 'proxy';
     const isArch = x => /cyclone_pdf|\.pdf/i.test(x);
