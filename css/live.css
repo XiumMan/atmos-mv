@@ -473,7 +473,7 @@ body.held #cPause{color:var(--amb)}
 .ir span{font-size:calc(var(--v)*1.75);line-height:1.3}
 .ir.hi b{color:#7dd3fc}.ir.lo b{color:#fbbf24}
 .inote{margin-top:calc(var(--v)*1.6);font-size:calc(var(--v)*1.25);color:var(--mut);line-height:1.4}
-.sw-list{display:grid;gap:calc(var(--v)*.8);margin-top:calc(var(--v)*1)}
+.sw-list{display:grid;grid-template-columns:1fr 1fr;gap:calc(var(--v)*.8);margin-top:calc(var(--v)*1)}
 .sw{padding:calc(var(--v)*.9) calc(var(--v)*1.3);background:var(--panel);border:1px solid var(--line);border-left:calc(var(--v)*.5) solid var(--c,var(--sky));border-radius:calc(var(--v)*.9)}
 .sw b{display:block;font-size:calc(var(--v)*1.45);color:var(--mut)}
 .sv2{font-size:calc(var(--v)*3.2);font-weight:800;line-height:1.1}
@@ -510,6 +510,7 @@ body.held #cPause{color:var(--amb)}
   .il{margin-top:calc(var(--v)*1.2)}
   .il .ir:nth-child(n+4){display:none}
   .ir{grid-template-columns:calc(var(--v)*12) 1fr}
+  .sw-list{grid-template-columns:1fr}
   .sw .mono{display:none}
   .sv2{font-size:calc(var(--v)*2.6)}
   .sp-wheel svg{width:auto;height:96%}
