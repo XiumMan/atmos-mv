@@ -12,11 +12,11 @@ function buildIR() {
   cldProtocol();
   // Storm FX: the same 4 hours as real cloud (visible by day, infrared shown as grey cloud by night)
   LOOP.frames.cld = [...Array(13)].map((_, i) => cloudFrame(end - (12 - i) * 20 * 60e3, eye.lat, eye.lon));
-  LOOP.frames.ir = [...Array(13)].map((_, i) => { const t = end - (12 - i) * 20 * 60e3; return { t, max: 6, url: `https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/Himawari_AHI_Band13_Clean_Infrared/default/${new Date(t).toISOString().slice(0, 19)}Z/GoogleMapsCompatible_Level6/{z}/{y}/{x}.png` }; });
+  LOOP.frames.ir = [...Array(13)].map((_, i) => { const t = end - (12 - i) * 20 * 60e3; return { t, max: 6, url: CSET('sources.gibs_himawari_ir', '').replace('{time}', new Date(t).toISOString().slice(0, 19)) }; });
 }
 async function loadRadar() {
   try {
-    const j = await getJSON('https://api.rainviewer.com/public/weather-maps.json'), host = j.host || 'https://tilecache.rainviewer.com';
+    const j = await getJSON(CSET('sources.rainviewer', '')), host = j.host;
     LOOP.frames.radar = ((j.radar && j.radar.past) || []).slice(-6).map(f => ({ t: f.time * 1000, max: 7, url: `${host}${f.path}/256/{z}/{x}/{y}/2/1_1.png` }));
   } catch (e) { LOOP.frames.radar = []; }
 }
@@ -90,12 +90,14 @@ async function refreshLoop() {   // new frames; a live view moves on to the newe
 let FEED = [], feedFilter = 'all', feedNew = 0, feedQuery = '', SRV = null;
 const feedSeen = new Set();
 const CH = { site: { name: 'Site feed (Maldivian outlets, Google News)' }, imd: { name: 'IMD bulletins' }, gdacs: { name: 'GDACS' }, gdelt: { name: 'GDELT news' }, reddit: { name: 'Reddit' }, bsky: { name: 'Bluesky' }, masto: { name: 'Mastodon' }, mvnews: { name: 'Maldivian sites via proxy' }, gnews: { name: 'Google News via proxy' } };
-const FEED_KW = /kaani|cyclon|depression|storm|met office|meteorolog|weather|rain|wind|swell|flood|alert|evacuat|tidal|surge|ndma|thunder|gust|rough sea/i;
-const FEED_KW_DV = /ކާނީ|ތޫފާނ|ސައިކްލޯނ|ވާރޭ|މޫސުނ|މޫސުމ|ފެންބޮޑު|ރާޅު|އެލަރޓ|ގުގުރ|ވިލާގަނޑ/;
+const NEWS = CSET('news', {}), NB = NEWS.browser || {};
+const reOf = (src, fl) => { try { return new RegExp(src, fl); } catch (_) { return /$^/; } };
+const FEED_KW = reOf(NEWS.browser_keywords_en || NEWS.keywords_en || 'weather', 'i');
+const FEED_KW_DV = reOf(NEWS.browser_keywords_dv || NEWS.keywords_dv || '$^', '');
 const isDv = x => /[ހ-޿]/.test(x || '');
-const QUERY = '(Kaani OR cyclone OR "deep depression" OR "Met Office") Maldives';
-const MVQ = '(Kaani OR cyclone OR "white alert" OR "yellow alert" OR "orange alert" OR "red alert" OR NDMA OR swell) (site:psmnews.mv OR site:edition.mv OR site:sun.mv OR site:avas.mv OR site:atolltimes.mv OR site:corporatemaldives.com OR site:plus.mv OR site:mihaaru.com OR site:presidency.gov.mv OR site:ndma.gov.mv OR site:meteorology.gov.mv)';
-const XLINKS = [['𝕏', '@MetMaldives', 'https://x.com/MetMaldives'], ['𝕏', '@NDMAmv', 'https://x.com/NDMAmv'], ['𝕏', '@MNDF_Official', 'https://x.com/MNDF_Official'], ['𝕏', '@psmnewsmv', 'https://x.com/psmnewsmv'], ['𝕏', 'Live: Kaani', 'https://x.com/search?q=Kaani%20Maldives&f=live'], ['𝕏', 'Live: Maldives weather', 'https://x.com/search?q=Maldives%20(weather%20OR%20cyclone%20OR%20alert)&f=live'], ['r/', 'r/maldives', 'https://www.reddit.com/r/maldives/new/']];
+const QUERY = NEWS.gdelt_query || '';
+const MVQ = NEWS.google_mv_query || '';
+const XLINKS = (NEWS.links || []).map(l => [l.icon || '', l.name, (l.urls || [])[0]]).filter(l => l[2]);
 const CATCOL = { official: '#fda4af', mv: '#93bbff', world: '#a5b4fc', social: '#c4b5fd' };
 const okUrl = u => /^https?:\/\//i.test(u || '') ? u : '#';
 const escRe = x => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -108,7 +110,7 @@ async function fetchText(url, ms = 15000) {
 async function viaProxy(u) {
   const enc = encodeURIComponent(u), own = store.get('atmos_proxy', ''), list = [];
   if (own) list.push(own.includes('{url}') ? own.replace('{url}', enc) : own + enc);
-  list.push(`https://api.allorigins.win/raw?url=${enc}`, `https://api.codetabs.com/v1/proxy/?quest=${enc}`);
+  CSET('sources.cors_proxies', []).slice(0, 2).forEach(t => list.push(t.replace('{url}', enc)));
   let err;
   for (const p of list) { try { const t = await fetchText(p); if (/<(rss|feed|channel)[\s>]/i.test(t)) return t; err = new Error('not RSS'); } catch (e) { err = e; } }
   throw err || new Error('all proxies failed');
@@ -120,7 +122,7 @@ function parseRSS(xml) {
 function gdeltDate(x) { const m = /^(\d{4})(\d\d)(\d\d)T(\d\d)(\d\d)(\d\d)Z$/.exec(x || ''); return m ? Date.UTC(+m[1], m[2] - 1, +m[3], +m[4], +m[5], +m[6]) : null; }
 const gnClean = i => i.src ? i.title.replace(new RegExp('\\s+-\\s+' + escRe(i.src) + '$'), '') : i.title;
 const LOADERS = {
-  // collected by the GitHub Action every 30 min: Maldivian outlets, Google News, President's Office
+  // collected by the Supabase refresh function every 15 min: the news sources in the table atmos_news_sources
   site: async () => {
     const j = await getData('feeds.json', 4 * 3600e3);
     if (!j) { SRV = null; throw new Error(sameOrigin() ? 'site feed missing or older than 4 h' : 'available on the published site'); }
@@ -133,33 +135,34 @@ const LOADERS = {
       ...OFF.adv.slice(0, 12).map(x => ({ title: `RSMC New Delhi tropical cyclone advisory No. ${x.n ?? '?'}${x.vt ? ' · based on ' + new Date(x.vt).toISOString().slice(11, 16) + ' UTC ' + new Date(x.vt).getUTCDate() + ' ' + MON[new Date(x.vt).getUTCMonth()] : ''}`, url: x.url, t: x.pub || x.vt, src: 'RSMC New Delhi', cat: 'official', ch: 'imd' }))];
   },
   gdelt: async () => {
-    const j = await getJSON(`https://api.gdeltproject.org/api/v2/doc/doc?query=${encodeURIComponent(QUERY)}&mode=artlist&format=json&maxrecords=50&sort=datedesc&timespan=4d`);
+    const j = await getJSON(`${CSET('sources.gdelt_doc', '')}?query=${encodeURIComponent(QUERY)}&mode=artlist&format=json&maxrecords=50&sort=datedesc&timespan=4d`);
     return (j.articles || []).map(a => ({ title: a.title, url: a.url, t: gdeltDate(a.seendate), src: a.domain, img: /^https:/.test(a.socialimage || '') ? a.socialimage : '', cat: /\.mv$/.test(a.domain || '') ? 'mv' : 'world', ch: 'gdelt' }));
   },
   reddit: async () => {
-    const rs = await Promise.allSettled(['https://www.reddit.com/r/maldives/new.json?limit=50&raw_json=1', 'https://www.reddit.com/search.json?q=Kaani%20Maldives&sort=new&limit=25&raw_json=1'].map(u => getJSON(u, 12000)));
+    const rs = await Promise.allSettled((NB.reddit_json || []).map(u => getJSON(u, 12000)));
     if (rs.every(r => r.status === 'rejected')) throw rs[0].reason;
     return rs.flatMap(r => r.status === 'fulfilled' ? ((r.value.data && r.value.data.children) || []) : []).map(c => c.data || {})
       .filter(d => FEED_KW.test((d.title || '') + ' ' + (d.selftext || '')) || FEED_KW_DV.test(d.title || ''))
       .map(d => ({ title: d.title, url: 'https://www.reddit.com' + (d.permalink || ''), t: (d.created_utc || 0) * 1000 || null, src: 'r/' + (d.subreddit || 'reddit'), snip: (d.selftext || '').slice(0, 260), cat: 'social', ch: 'reddit' }));
   },
   bsky: async () => {
-    const rs = await Promise.allSettled(['Kaani', 'Maldives cyclone', 'Maldives weather'].map(q => getJSON(`https://api.bsky.app/xrpc/app.bsky.feed.searchPosts?q=${encodeURIComponent(q)}&sort=latest&limit=25`)));
+    const rs = await Promise.allSettled((NB.bsky_queries || []).map(q => getJSON(`${CSET('sources.bsky_search', '')}?q=${encodeURIComponent(q)}&sort=latest&limit=25`)));
     if (rs.every(r => r.status === 'rejected')) throw rs[0].reason;
     return rs.flatMap(r => r.status === 'fulfilled' ? (r.value.posts || []) : []).filter(p => FEED_KW.test(p.record?.text || '')).map(p => ({ title: (p.record.text || '').slice(0, 280), url: `https://bsky.app/profile/${p.author.handle}/post/${(p.uri || '').split('/').pop()}`, t: Date.parse(p.indexedAt || p.record.createdAt) || null, src: '@' + p.author.handle, cat: 'social', ch: 'bsky' }));
   },
   masto: async () => {
-    const rs = await Promise.allSettled(['Kaani', 'Maldives', 'CycloneKaani'].map(tag => getJSON(`https://mastodon.social/api/v1/timelines/tag/${tag}?limit=30`)));
+    const rs = await Promise.allSettled((NB.mastodon_tags || []).map(tag => getJSON(`${CSET('sources.mastodon_tag', '')}${encodeURIComponent(tag)}?limit=30`)));
     if (rs.every(r => r.status === 'rejected')) throw rs[0].reason;
     return rs.flatMap(r => r.status === 'fulfilled' && Array.isArray(r.value) ? r.value : []).map(x => ({ x, txt: strip(x.content) })).filter(o => FEED_KW.test(o.txt)).map(({ x, txt }) => ({ title: txt.slice(0, 280), url: x.url, t: Date.parse(x.created_at) || null, src: '@' + (x.account?.acct || 'mastodon'), cat: 'social', ch: 'masto' }));
   },
   gdacs: async () => {
-    const sv = await getData('gdacs.json', 3 * 3600e3), j = sv && sv.list ? sv.list : await getJSONany('https://www.gdacs.org/gdacsapi/api/events/geteventlist/SEARCH?eventlist=TC');
-    return (j.features || []).filter(f => { const c = f.geometry && f.geometry.coordinates; return /indian|kaani|maldives|bengal|arabian|sri lanka/i.test(JSON.stringify(f.properties || {})) || (c && c[0] > 35 && c[0] < 115 && c[1] > -35 && c[1] < 28); }).map(f => { const p = f.properties || {}; return { title: `${p.name || p.eventname || 'Tropical cyclone'} · ${p.alertlevel || ''} alert${p.severitydata && p.severitydata.severitytext ? ' · ' + p.severitydata.severitytext : ''}`, url: (p.url && p.url.report) || 'https://www.gdacs.org/', t: Date.parse(p.datemodified || p.todate || p.fromdate || '') || null, src: 'GDACS', cat: 'official', ch: 'gdacs' }; });
+    const sv = await getData('gdacs.json', 3 * 3600e3), j = sv && sv.list ? sv.list : await getJSONany(CSET('sources.gdacs_events', ''));
+    const GM_RE = reOf(NB.gdacs_match || '$^', 'i'), GB = NB.gdacs_box || [35, -35, 115, 28];
+    return (j.features || []).filter(f => { const c = f.geometry && f.geometry.coordinates; return GM_RE.test(JSON.stringify(f.properties || {})) || (c && c[0] > GB[0] && c[0] < GB[2] && c[1] > GB[1] && c[1] < GB[3]); }).map(f => { const p = f.properties || {}; return { title: `${p.name || p.eventname || 'Tropical cyclone'} · ${p.alertlevel || ''} alert${p.severitydata && p.severitydata.severitytext ? ' · ' + p.severitydata.severitytext : ''}`, url: (p.url && p.url.report) || 'https://www.gdacs.org/', t: Date.parse(p.datemodified || p.todate || p.fromdate || '') || null, src: 'GDACS', cat: 'official', ch: 'gdacs' }; });
   },
   // fall-backs when the site feed is not available (local preview): through public CORS proxies
-  mvnews: async () => parseRSS(await viaProxy('https://news.google.com/rss/search?q=' + encodeURIComponent(MVQ + ' when:4d') + '&hl=en-US&gl=US&ceid=US:en')).map(i => ({ ...i, title: gnClean(i), cat: 'mv', ch: 'mvnews' })),
-  gnews: async () => parseRSS(await viaProxy('https://news.google.com/rss/search?q=' + encodeURIComponent(QUERY + ' when:3d') + '&hl=en-US&gl=US&ceid=US:en')).map(i => ({ ...i, title: gnClean(i), cat: 'world', ch: 'gnews' }))
+  mvnews: async () => parseRSS(await viaProxy(CSET('sources.google_news_rss', '') + '?q=' + encodeURIComponent(MVQ + ' when:4d') + '&hl=en-US&gl=US&ceid=US:en')).map(i => ({ ...i, title: gnClean(i), cat: 'mv', ch: 'mvnews' })),
+  gnews: async () => parseRSS(await viaProxy(CSET('sources.google_news_rss', '') + '?q=' + encodeURIComponent(QUERY + ' when:3d') + '&hl=en-US&gl=US&ceid=US:en')).map(i => ({ ...i, title: gnClean(i), cat: 'world', ch: 'gnews' }))
 };
 const FEED_EVERY = 3 * 60e3;
 async function loadFeeds(manual) {

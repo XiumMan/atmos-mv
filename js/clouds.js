@@ -9,7 +9,7 @@
 /* =====================================================================
    14a. REAL CLOUDS
    ===================================================================== */
-const GIBS_B = 'https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/';
+const GIBS_B = CSET('sources.gibs_base', '');
 const isoZ = t => new Date(t).toISOString().slice(0, 19) + 'Z';
 const CLD = { lut: new Map(), near: new Map(), cells: [], mask: null, box: null, at: 0, frameT: 0, busy: false, ok: false };
 // The GIBS colour scale for the clean infrared band (Clean_Longwave_Infrared_Window_Band): [r, g, b, kelvin]
@@ -137,7 +137,7 @@ async function cldCells(t) {
 }
 function renderFxNote() {
   const el = $('fxData'); if (!el) return;
-  el.textContent = !CLD.at ? 'Cloud-top data: loading…' : CLD.cells.length ? `Glow placed on cloud tops colder than −58 °C · Himawari-9 infrared ${fmtMVT(CLD.frameT, false)} MVT` : `No cloud tops colder than −58 °C near the storm in the ${fmtMVT(CLD.frameT, false)} MVT image, so no glow`;
+  el.textContent = !CLD.at ? 'Cloud-top data: loading…' : CLD.cells.length ? `Glow placed on cloud tops colder than −58 °C · Himawari-9 infrared ${fmtMVT(CLD.frameT, false)} ${TZ_LABEL}` : `No cloud tops colder than −58 °C near the storm in the ${fmtMVT(CLD.frameT, false)} ${TZ_LABEL} image, so no glow`;
 }
 // mask pixel position of a point (fractional, in the 768 × 768 mosaic)
 const cldMaskXY = (lon, lat) => [(lon2tx(lon) - CLD.box.x0) * 256, (lat2ty(lat) - CLD.box.y0) * 256];

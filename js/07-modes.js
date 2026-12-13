@@ -344,7 +344,7 @@ function radarUpdate() {
   safe(() => map.getSource('rd-storm').setData(RD.labels ? rdStormLabels() : FC()), 'radar storm');
   document.querySelectorAll('#rdVars button').forEach(b => b.classList.toggle('on', b.dataset.rv === RD.v));
   $('rdSweep').classList.toggle('on', RD.sweep); $('rdLabels').classList.toggle('on', RD.labels);
-  $('rdTime').textContent = OV.dh ? `forecast +${OV.dh} h · ${fmtMVT(selT() * 1000)} MVT` : `now · model ${fmtMVT(selT() * 1000, false)} MVT`;
+  $('rdTime').textContent = OV.dh ? `forecast +${OV.dh} h · ${fmtMVT(selT() * 1000)} ${TZ_LABEL}` : `now · model ${fmtMVT(selT() * 1000, false)} ${TZ_LABEL}`;
   $('rdHud').classList.toggle('nodata', !(FG || FW));
 }
 function radarRead(lon, lat) {

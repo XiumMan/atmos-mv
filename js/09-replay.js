@@ -74,7 +74,7 @@ function rpDraw() {
   rpShowSat();
   // panel
   const ph = t > RP.tNow ? 'FORECAST' : 'OBSERVED';
-  $('rpTime').textContent = `${fmtMVT(t)} MVT`;
+  $('rpTime').textContent = `${fmtMVT(t)} ${TZ_LABEL}`;
   $('rpPhase').textContent = ph; $('rpPhase').className = 'rp-ph ' + (t > RP.tNow ? 'fc' : 'ob');
   $('rpCat').innerHTML = `<span class="cb" style="background:${col}">${catOf(c.cat).c}</span> ${esc(catOf(c.cat).name)}${c.w ? ` · ${c.w[0]}–${c.w[1]} km/h${c.g ? ' g ' + c.g : ''}` : ''}`;
   const d = Math.round(hav(MALE.lat, MALE.lon, p.lat, p.lon));

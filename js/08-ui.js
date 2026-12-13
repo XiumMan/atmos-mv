@@ -194,7 +194,16 @@ function boot() {
   if (location.protocol === 'file:' || window.self !== window.top) setTimeout(() => { if (!RF && !MD.cur) notice('<b>No live data is reaching this page.</b> If it is open inside a preview pane, open the .html file directly in your browser. Storm maths still runs from the bulletin track.'); }, 12000);
 }
 // start once every script (09-replay.js included) has loaded
-addEventListener("DOMContentLoaded", boot);
+// footer: the warning note, official links and emergency numbers come from the settings
+function renderFooter() {
+  const src = CSET('sources', {}), em = CSET('emergency', []);
+  const link = (u, t) => u ? `<a href="${esc(u)}" target="_blank" rel="noopener noreferrer">${esc(t)}</a>` : esc(t);
+  if ($('footNote')) $('footNote').innerHTML = `Not a warning service. For alerts and safety advice follow the ${link(src.met_service, 'Maldives Meteorological Service')} and ${link(src.ndma, 'NDMA')}.`;
+  if ($('footEmergency')) $('footEmergency').innerHTML = em.length ? 'Emergency: ' + em.map(e => `<b>${esc(e.number)}</b> ${esc(e.label.toLowerCase())}`).join(' · ') + '.' : '';
+}
+// the app is loaded after the settings, so the page may already be ready
+function start() { safe(renderFooter, 'footer'); boot(); }
+if (document.readyState === 'loading') addEventListener('DOMContentLoaded', start); else start();
 
 /* =====================================================================
    20. AUTO-REFRESH — one place to refresh everything, status, new-version check

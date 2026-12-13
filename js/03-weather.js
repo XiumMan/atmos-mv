@@ -8,9 +8,9 @@
 /* Two-tier forecast grids: a wide 2.5° grid over the central Indian Ocean and a finer 1.5° grid over
    both storms (Kaani north of the equator, Bertrand south of it). Particles, isobars and colour layers
    blend the two, so nothing is cut off when you zoom out. */
-const WIDE_G = { lon0: 40, lat0: -30, d: 3, nx: 24, ny: 19 };     // 40–109°E, 30°S–24°N   (456 points)
-const DET_G = { lon0: 64, lat0: -15, d: 1.5, nx: 21, ny: 20 };    // 64–94°E, 15°S–13.5°N  (420 points)
-const FVARS = ['wind_speed_10m', 'wind_direction_10m', 'wind_gusts_10m', 'pressure_msl', 'precipitation', 'temperature_2m', 'cloud_cover', 'relative_humidity_2m', 'cape'];
+// forecast grids (settings → grids): wide and detailed, with the variables the map draws
+const WIDE_G = CSET('grids.fw', {}), DET_G = CSET('grids.fd', {});
+const FVARS = CSET('grids.vars', []);
 let FG = null, FW = null, WG = null, WW = null;  // forecast detail / wide, waves detail / wide
 let WF = null;                                    // wide wind field at the selected time
 const hourNow = () => Math.floor(Date.now() / 3600e3) * 3600;
@@ -360,7 +360,7 @@ async function getJSONany(url) {
   catch (e) {
     const enc = encodeURIComponent(url), own = store.get('atmos_proxy', ''), list = [];
     if (own) list.push(own.includes('{url}') ? own.replace('{url}', enc) : own + enc);
-    list.push(`https://api.allorigins.win/raw?url=${enc}`, `https://api.codetabs.com/v1/proxy/?quest=${enc}`);
+    CSET('sources.cors_proxies', []).slice(0, 2).forEach(t => list.push(t.replace('{url}', enc)));
     for (const p of list) { try { return JSON.parse(await fetchText(p)); } catch (_) {} }
     throw e;
   }
@@ -368,7 +368,7 @@ async function getJSONany(url) {
 async function loadCyclones() {
   try {
     const sv = await getData('gdacs.json', 3 * 3600e3);
-    const j = sv && sv.list ? sv.list : await getJSONany('https://www.gdacs.org/gdacsapi/api/events/geteventlist/SEARCH?eventlist=TC'), now = Date.now();
+    const j = sv && sv.list ? sv.list : await getJSONany(CSET('sources.gdacs_events', '')), now = Date.now();
     loadCyclones.geo = sv && sv.geo ? sv.geo : null;
     loadCyclones.at = Date.now();
     CYC = (j.features || []).filter(f => {
@@ -378,7 +378,7 @@ async function loadCyclones() {
     }).map(f => {
       const p = f.properties, sd = p.severitydata || {};
       return { name: String(p.eventname || p.name || 'Cyclone').replace(/-\d+$/, ''), alert: String(p.alertlevel || '').toLowerCase(), lon: +f.geometry.coordinates[0], lat: +f.geometry.coordinates[1],
-        wind: num(+sd.severity), unit: sd.severityunit || 'km/h', wtxt: sd.severitytext || '', geo: (p.url && p.url.geometry) || null, report: okUrl((p.url && p.url.report) || 'https://www.gdacs.org/'), to: p.todate || '' };
+        wind: num(+sd.severity), unit: sd.severityunit || 'km/h', wtxt: sd.severitytext || '', geo: (p.url && p.url.geometry) || null, report: okUrl((p.url && p.url.report) || CSET('sources.gdacs_site', '')), to: p.todate || '' };
     });
     const kk = CYC.find(c => /kaani/i.test(c.name));
     if (kk) pushAuto({ t: Date.parse(kk.to) || Date.now(), type: 'gdacs', title: `GDACS: ${kk.name}${kk.wind == null ? '' : ' · ' + Math.round(kk.wind) + ' ' + kk.unit} · ${kk.alert || '?'} alert`, detail: `${llTxt(kk)} · ${Math.round(hav(kk.lat, kk.lon, MALE.lat, MALE.lon))} km from Malé` }, `gdacs:${kk.lat}:${kk.lon}:${kk.wind}:${kk.alert}`);

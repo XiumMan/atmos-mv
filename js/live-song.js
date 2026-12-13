@@ -1,5 +1,5 @@
-/* ATMOS // MV LIVE — the background song: audio/envaguvee_loop.mp3 (Envaguvee, Zero Degree Atoll), looped.
-   Supplied by the site owner. If the file can't play, the page falls back to the built-in tune (js/live-music.js).
+/* ATMOS // MV LIVE — the background song, looped. Which file plays comes from the configuration (music.song.src in
+   atmos_settings), supplied by the site owner. If the file can't play, the page falls back to the built-in tune (js/live-music.js).
    API: LiveSong.failed     true if the file can't play here
         LiveSong.play()     call inside the tap that starts the channel (browsers only allow sound after a tap)
         LiveSong.setOn(b)   play or pause
@@ -7,8 +7,8 @@
    ?song=off on the page address uses the built-in tune instead. */
 'use strict';
 const LiveSong = (() => {
-  const SONG = { src: 'audio/envaguvee_loop.mp3', title: 'Envaguvee', by: 'Zero Degree Atoll' };
-  const off = new URLSearchParams(location.search).get('song') === 'off';
+  const SONG = Object.assign({ src: '' }, ((window.ATMOS_CFG || {}).music || {}).song);
+  const off = !SONG.src || new URLSearchParams(location.search).get('song') === 'off';
   let failed = off, state = off ? 'error: off' : 'loading', want = false, a = null;
   const set = s => { state = s; try { window.dispatchEvent(new CustomEvent('livesong', { detail: s })); } catch (_) {} };
   const fail = why => { failed = true; set('error: ' + why); };

@@ -1,4 +1,4 @@
-/* ATMOS // MV — IMD bulletin reader, shared by the web app and the GitHub Action (Node).
+/* ATMOS // MV — IMD bulletin reader, shared by the web app and the Supabase refresh function (Deno).
    Reads India Meteorological Department / RSMC New Delhi archive pages and bulletin text.
    No dependencies, no DOM: plain string parsing so it runs in browsers and in Node. */
 (function (root) {

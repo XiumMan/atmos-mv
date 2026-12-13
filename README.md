@@ -1,82 +1,85 @@
 # ATMOS // MV
 
-**Live site: https://xiumman.github.io/atmos-mv/**
+**Live site: https://atmos-mv.vercel.app** (backup copy: https://xiumman.github.io/atmos-mv/)
 
 **Unofficial** keyless OSINT dashboard for Cyclone Kaani and Maldives weather: official IMD bulletin history, storm track and ETA to Malé, forecast layers (rain, wind, gusts, pressure, waves…), a Malé-centred radar scope, an animated infrared loop, 3D Greater Malé wind, storm cameras and a live news feed.
 
-> Not a warning service. Alerts and safety advice come from the Maldives Meteorological Service, NDMA and island councils. Emergency: 119 police · 102 ambulance · 118 fire · 191 coast guard.
+> Not a warning service. Alerts and safety advice come from the Maldives Meteorological Service, NDMA and island councils. The emergency numbers the app shows are kept in Supabase (`atmos_emergency`).
 
 ## ATMOS MV LIVE (weather channel)
 
-**https://xiumman.github.io/atmos-mv/live.html** (also `#live` or `?live` on the main link, the **LIVE TV** button on desktop and **LIVE** in the phone map tools)
+**https://atmos-mv.vercel.app/live.html** (also the **LIVE TV** button on the dashboard)
 
-A full-screen, auto-cycling weather channel for phones, laptops and TVs: Malé now, across the atolls (10 stations, Haa Alif to Addu), a 6-hour Himawari-9 infrared loop, wind and sea, the next 24 hours, the 7-day outlook and a tropical watch (GDACS and IMD). A lower third names each scene, and a ticker carries alerts worked out from the forecast (gusts, heavy rain, rough seas, tropical systems), Maldivian headlines from `data/feeds.json` and the unofficial notice.
+A full-screen, auto-cycling weather channel for phones, laptops and TVs. The screens, their order and how long each
+one stays are set in Supabase (`atmos_tv_scenes`), see [docs/CONFIG.md](docs/CONFIG.md). Out of the box it shows the
+home island now, a fly-over of the islands, the atolls, wind, swell, tide, airport reports, the Himawari infrared
+loop, sea state, the next 24 hours, the 7-day outlook, the nakaiy and the tropical watch. Wind, swell, tide and nakaiy
+are split screens: an animation or chart on one side, readable figures on the other.
 
-- **Controls:** ← → scenes, Space pause, M music, F full screen. `?scene=sat` (or `now`, `atolls`, `sea`, `h24`, `week`, `trop`) pins one scene; `?autoplay` starts without the tune-in screen (music still needs a tap or key press, browsers require it).
-- **Data:** `data/live.json` (Open-Meteo forecast for 10 stations and marine for 3 areas, refreshed by the Action every 30 min, so visitors behind a shared mobile IP do not each use up Open-Meteo's free limit; the page asks Open-Meteo directly only if that file is missing or over 75 minutes old), GIBS imagery every 20 min, GDACS, IMD and news from the other data files every 15 min.
-- **Song:** `js/live-song.js` loops `audio/envaguvee_loop.mp3` (Envaguvee, Zero Degree Atoll, supplied by the site owner) from the moment you tap Start the channel. `?song=off` uses the built-in tune (`js/live-music.js`), which also plays if the file can't.
+- **Tide** is a model estimate from Open-Meteo Marine (`sea_level_height_msl`), not official tide tables.
+- **Controls:** ← → screens, Space pause, M music, F full screen. `?scene=wind` (or any screen id) pins one screen;
+  `?autoplay` starts without the tune-in screen (music still needs a tap or key press, browsers require it).
+- **Song:** the file named in the `music` setting (`audio/envaguvee_loop.mp3`, Envaguvee, Zero Degree Atoll, supplied by the
+  site owner). The song name is not shown on screen. `?song=off` uses the built-in tune (`js/live-music.js`, made in the
+  browser, CC0), which also plays if the file can't.
 - **Dhivehi font:** Mv Eamaan XP (Aminath Eamaan), `fonts/MvEamaanXP.otf`, supplied by the site owner; Noto Sans Thaana is the fallback.
-- **Built-in music:** `js/live-music.js` composes an original smooth-jazz loop in the browser with the Web Audio API. There are no audio files or samples, so there is nothing to license; the code and its output are dedicated to the public domain (CC0 1.0).
-- **Files:** `live.html`, `css/live.css`, `js/live-src.js` (stations and requests, shared with the Action), `js/live.js`, `js/live-music.js`.
 
 ## How it works
 
-The page is static (GitHub Pages). A GitHub Action prepares the data on GitHub's servers every 30 minutes and deploys it next to the app:
+```
+Vercel (static site)  ──reads──▶  Supabase Storage, public bucket "atmos"
+                                    ▲
+                                    │ writes
+Supabase pg_cron ──calls──▶  Edge Function "refresh"  ──reads──▶  Supabase tables (settings)
+                                                      ──fetches─▶ IMD, GDACS, Open-Meteo, NASA, news
+```
 
-| File | What | Refresh |
+| File in the bucket | What | Refresh |
 |---|---|---|
-| `data/bulletins.json` | IMD national bulletins + RSMC New Delhi advisories for the storm, PDFs parsed (centre, intensity, forecast table) | every 30 min |
-| `data/gdacs.json` | GDACS active cyclones and their geometry | every 30 min |
-| `data/live.json` | ATMOS MV LIVE: Open-Meteo forecast for 10 stations and sea state for 3 areas | every 30 min |
-| `data/grid.json` | Open-Meteo forecast grids (wind, gusts, pressure, rain, temperature, cloud, humidity, CAPE, waves) | every ~6 h |
+| `config.json` | every setting and list the app uses, built from the Supabase tables | on every table change, and every 15 min |
+| `live.json`, `latest.json` | Open-Meteo forecast for the stations and hubs, sea state, marine and tide, METARs | every 5 min (each source keeps its own interval from `models.refresh_minutes`) |
+| `gdacs.json` | GDACS active cyclones and their geometry | every 5 min |
+| `feeds.json` | Maldivian news and social posts | every 15 min |
+| `bulletins.json` | IMD national bulletins and RSMC New Delhi advisories, PDFs parsed | every 15 min |
+| `grid.json` | Open-Meteo forecast grids for the map layers | kept 6 h |
+| `islands.json` | island outlines for the map | kept for days |
 
-Every visitor then reads the same prepared files: no CORS proxies, no per-visitor load on IMD or Open-Meteo. If a file is missing or stale, the app falls back to live requests, paced under Open-Meteo's free limits (600 location-calls a minute, 10,000 a day per network).
+Every visitor reads the same prepared files, so there is no per-visitor load on IMD or Open-Meteo. If a file is
+missing or stale, the app asks the source directly, paced under Open-Meteo's free limits.
+
+GitHub only holds the code. The old GitHub data job is retired: nothing in the app reads data from GitHub Pages.
+`.github/workflows/deploy.yml` still builds a backup copy of the site to GitHub Pages on every push, and that copy
+reads the same Supabase files.
 
 ## Layout
 
 ```
-index.html            markup
-css/app.css           styles
-js/imd-parse.js       IMD archive + bulletin parser (shared by the browser and the Action)
-js/01-core.js         helpers, places, storm data, state, ETA maths
-js/02-map.js          MapLibre map, storm layers, model tracks
-js/03-weather.js      forecast grids, colour layers, cyclones, wind particles
-js/04-panels.js       Greater Malé, charts, atoll forecast, rain detector, watchlist
-js/05-loop-feed.js    satellite / radar loop player, live feed
-js/06-history.js      track, audit log, official bulletins, cameras
-js/07-modes.js        storm FX, storm / 3D modes, radar scope
-js/08-ui.js           tabs, bottom sheet, calculator, boot
-scripts/build.cjs     builds _site/ and refreshes data/
-scripts/serve.cjs     local preview server
-.github/workflows/deploy.yml
-```
-
-The `js/` files are still classic scripts that share top-level names. For production, Vite joins them in order into one module per page (`vite.config.ts`, `src/dashboard.ts`, `src/live.ts`), hashes the assets and loads the map library (`src/maplibre.ts`) only when the map starts. `src/data.ts` reads the data files from Supabase Storage first (`VITE_DATA_URL`), then `data/`, then the GitHub Pages copy (`VITE_DATA_MIRROR`). The classic build (`npm run build:static`) still works and is the fallback in the Action.
-
-```
-src/                  Vite entries, data client, types
-vite.config.ts        joins the classic scripts per page, copies icons, manifest and sw.js
-vercel.json           Vercel: static Vite build into _site/, cache headers
-supabase/             Edge Function `refresh`, pg_cron migration (data every 5 and 15 minutes)
+index.html, live.html   markup
+css/                    styles
+src/config.ts           loads config.json (Supabase, then the last copy, then the built-in copy)
+src/data.ts             reads the data files from Supabase Storage
+src/dashboard.ts, src/live.ts   page entries
+js/01-core.js … 09-replay.js     dashboard (classic scripts, joined per page by vite.config.ts)
+js/live-src.js, latest-src.js, imd-parse.js   shared by the browser and the Edge Function
+js/live.js, live-song.js, live-music.js        TV channel
+supabase/functions/refresh/   Edge Function (data and config.json)
+supabase/functions/_shared/   copies of the shared js/ files for the function
+supabase/migrations/          tables, schedule
+supabase/seed/atmos-config.json   starting settings
+docs/CONFIG.md          what each setting does and how to change it
+vercel.json             Vercel build and cache headers
 ```
 
 ## Run locally
 
 ```
 npm install
-npm run dev           # Vite dev server (data from the GitHub Pages mirror)
-npm run build:web     # Vite build into _site/ (what Vercel runs)
-npm run build         # classic build that also fetches data into _site/data (~4 min: grid requests are paced)
+npm run dev           # Vite dev server, data from Supabase
+npm run build:web     # build into _site/ (what Vercel runs)
 npm run serve
 ```
 
-Open it over `http://localhost`, not as a file: browsers block the service worker and some data when a page is opened from disk.
-
-## Deploy (GitHub Pages)
-
-1. Settings › Pages › Build and deployment › Source: **GitHub Actions**.
-2. Push to `main` (or run the workflow by hand under Actions). The site appears at `https://<user>.github.io/atmos-mv/`.
-3. Scheduled runs keep the data fresh. GitHub pauses scheduled workflows after 60 days without commits to the repository.
+`.env` holds `VITE_DATA_URL`, the public bucket address. It is not a secret.
 
 ## Sources and credits
 
@@ -91,27 +94,22 @@ The radar scope is *simulated* from forecast-model rain and wind (Marshall–Pal
 Before any commercial use (ads, subscriptions, a paid app), get a paid Open-Meteo plan, check EOX and Esri tile licences, and get written permission from kaani.io / Dhiraagu for camera embeds.
 
 
-## Hosting on Vercel with data from Supabase
+## Hosting
 
-The site can run on Vercel (static Vite build) with the frequently changing data made by Supabase. GitHub Pages keeps working the whole time and stays the data mirror.
-
-**Supabase** (`supabase/`): the Edge Function `refresh` writes `live.json` and `gdacs.json` every 5 minutes and `feeds.json` every 15 minutes to the public Storage bucket `atmos`; `pg_cron` calls it (`supabase/migrations/`). The heavier files (bulletins, forecast grids, islands) still come from the GitHub Action, which also uploads them to the same bucket when the `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` repository secrets exist.
+**Supabase** project `atmos-mv` (ref `prtoreekxhmvtqpycynu`, Singapore, free plan) has the public bucket `atmos`, the
+`refresh` function, the vault entry `atmos_project_url` and two `pg_cron` jobs that call `public.atmos_refresh(part)`:
+`fast` every 5 minutes and `news` every 15 minutes (news also rebuilds `config.json`, bulletins, grids and islands when they
+are due).
 
 ```
-supabase login
-supabase link --project-ref YOUR-PROJECT-REF
+supabase link --project-ref prtoreekxhmvtqpycynu
 supabase functions deploy refresh --no-verify-jwt
 supabase db push
-# then in the SQL editor:
-select vault.create_secret('https://YOUR-PROJECT-REF.supabase.co', 'atmos_project_url');
 ```
 
-**Set up (Dec 2026):** Supabase project `atmos-mv` (ref `prtoreekxhmvtqpycynu`, Singapore) has the bucket, the schedule, the
-vault entry and the `refresh` function. Vercel project `atmos-mv` (https://atmos-mv.vercel.app) builds every push to `main`
-and has `VITE_DATA_URL` (the bucket) and `VITE_DATA_MIRROR` (`https://xiumman.github.io/atmos-mv/data/`, for the files only the
-Action makes). After changing `js/live-src.js` or `js/latest-src.js`, copy them to `supabase/functions/_shared/` and redeploy `refresh`.
+After changing `js/live-src.js`, `js/latest-src.js` or `js/imd-parse.js`, copy them to `supabase/functions/_shared/`
+and redeploy `refresh`; the GitHub workflow warns when they differ.
 
-**Vercel:** import the repository (settings come from `vercel.json`) and add the environment variable
-`VITE_DATA_URL = https://YOUR-PROJECT-REF.supabase.co/storage/v1/object/public/atmos/`. Add the same value as a GitHub repository variable `VITE_DATA_URL` if the GitHub Pages copy should read from Supabase too.
-
-`supabase/functions/_shared/live-src.js` is a copy of `js/live-src.js`; the Action warns when they differ.
+**Vercel** project `atmos-mv` builds every push to `main` (settings in `vercel.json`) with one environment variable,
+`VITE_DATA_URL = https://prtoreekxhmvtqpycynu.supabase.co/storage/v1/object/public/atmos/`. No Supabase key is needed:
+the site only reads public files.

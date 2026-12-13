@@ -1,14 +1,12 @@
-/* ATMOS // MV — where the app reads its prepared data (live.json, gdacs.json, feeds.json, bulletins.json, grids.json, islands.json).
-   1. the Supabase Storage bucket, refreshed every few minutes by the Edge Function (VITE_DATA_URL)
-   2. the site's own data/ folder (present on the GitHub Pages build)
-   3. a mirror, by default the GitHub Pages site's data/ folder (VITE_DATA_MIRROR)
-   If none answers, the app's own direct requests to Open-Meteo, IMD and GDACS take over, as before. */
+/* ATMOS // MV — where the app reads its prepared data (latest.json, live.json, gdacs.json, feeds.json, bulletins.json,
+   grid.json, islands.json): the Supabase Storage bucket the refresh function writes every few minutes (VITE_DATA_URL).
+   Nothing comes from GitHub. In local development without VITE_DATA_URL, a data/ folder next to the page is tried.
+   If no copy answers, the app's own direct requests to Open-Meteo, IMD and GDACS take over, as before. */
 
 type Data = Record<string, unknown> & { at?: number };
 
 const clean = (u?: string) => (u && u.trim() ? u.trim().replace(/\/?$/, '/') : '');
-const SOURCES = [clean(import.meta.env.VITE_DATA_URL), 'data/', clean(import.meta.env.VITE_DATA_MIRROR)]
-  .filter((u, i, a) => u && a.indexOf(u) === i);
+const SOURCES = [clean(import.meta.env.VITE_DATA_URL) || 'data/'];
 const FRESH = 45 * 60e3;          // a copy this new is used without asking the next source
 const missing = new Set<string>(); // source+name pairs that answered 404 this session
 

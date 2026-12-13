@@ -197,7 +197,7 @@ async function loadRain() {
     }).join('');
     const [ti, su, co] = heavy ? ['HEAVY RAIN / SQUALLS ACTIVE', 'Strong convection or gusts at one or more atolls', '#fda4af'] : any ? ['SHOWERS DETECTED', 'Light to moderate rain at one or more atolls', '#fde68a'] : ['DRY / PRE-STORM LULL', 'No rain at the 5 monitored atolls', '#6ee7b7'];
     $('rainTitle').textContent = ti; $('rainTitle').style.color = co; $('rainSub').textContent = su;
-    $('rainChecked').textContent = `Checked ${fmtMVT(Date.now(), false)} MVT · refreshes every 10 min. Gusts in kt.`;
+    $('rainChecked').textContent = `Checked ${fmtMVT(Date.now(), false)} ${TZ_LABEL} · refreshes every 10 min. Gusts in kt.`;
     MD.rainAny = any;
   } catch (e) { $('rainTitle').textContent = 'RAIN FEED UNAVAILABLE'; $('rainSub').textContent = 'Open-Meteo did not respond'; }
 }

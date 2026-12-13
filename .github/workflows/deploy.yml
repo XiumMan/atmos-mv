@@ -1,26 +1,28 @@
-name: Build, refresh data and deploy
+name: Build and deploy the GitHub Pages copy
+
+# The main site is on Vercel (https://atmos-mv.vercel.app), which builds every push to main by itself.
+# This workflow keeps the GitHub Pages copy (https://xiumman.github.io/atmos-mv/) as a backup of the same app.
+# It only builds the app: all weather data, bulletins, map grids, islands, news and the app's settings are made by the
+# Supabase refresh function and read from Supabase Storage (VITE_DATA_URL in .env), so nothing runs on a schedule here.
 
 on:
   push:
     branches: [main]
   workflow_dispatch:
-  # The 15-minute data refresh (.github/workflows/update-weather.yml) runs this same build and deploy
-  workflow_call:
 
 permissions:
   contents: read
   pages: write
   id-token: write
 
-# One build and one deploy at a time. Set on the jobs, not the workflow, because update-weather.yml calls this
-# workflow and a group shared by caller and callee would wait on itself.
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
 jobs:
   build:
     runs-on: ubuntu-latest
-    concurrency:
-      group: pages-build
-      cancel-in-progress: false
-    timeout-minutes: 20
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -30,33 +32,17 @@ jobs:
       - run: npm install --no-audit --no-fund
       - id: pages
         uses: actions/configure-pages@v5
-      # 1. The classic build: copies the app and refreshes every data file into _site/data.
-      #    If the Vite step below fails, this is what gets deployed, so the site never goes down.
-      - name: Build site and refresh data
-        run: node scripts/build.cjs
-        env:
-          SITE_URL: ${{ steps.pages.outputs.base_url }}
-          ATMOS_DEBUG: '1'
-          ATMOS_BUILD: ${{ github.run_id }}${{ github.run_attempt }}
-          # Optional: also upload every data file to Supabase Storage (bucket "atmos") for the Vercel site
-          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
-          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+      - name: Check the Supabase function's shared copies
+        run: |
+          for f in live-src.js latest-src.js imd-parse.js; do cmp js/$f supabase/functions/_shared/$f || echo "::warning::supabase/functions/_shared/$f differs from js/$f; copy it over and redeploy the refresh function"; done
       - name: Type check
         continue-on-error: true
-        run: |
-          npx tsc --noEmit
-          for f in live-src.js latest-src.js; do cmp js/$f supabase/functions/_shared/$f || echo "::warning::supabase/functions/_shared/$f differs from js/$f; copy it over and redeploy the refresh function"; done
-      # 2. The Vite build (bundled, hashed, map library loaded on demand) replaces the classic pages on top
-      - name: Build with Vite and put it in place
-        continue-on-error: true
-        run: |
-          VITE_OUT=_vite npx vite build
-          cp -r _vite/. _site/
-          echo "Vite build in place"
+        run: npx tsc --noEmit
+      - name: Build with Vite
+        run: npx vite build
         env:
           SITE_URL: ${{ steps.pages.outputs.base_url }}
           ATMOS_BUILD: ${{ github.run_id }}${{ github.run_attempt }}
-          VITE_DATA_URL: ${{ vars.VITE_DATA_URL }}
       - uses: actions/upload-pages-artifact@v3
         with:
           path: _site
@@ -64,9 +50,6 @@ jobs:
   deploy:
     needs: build
     runs-on: ubuntu-latest
-    concurrency:
-      group: pages
-      cancel-in-progress: false
     timeout-minutes: 10
     environment:
       name: github-pages

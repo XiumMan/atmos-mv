@@ -2,19 +2,16 @@
   "name": "atmos-mv",
   "version": "7.0.0",
   "private": true,
-  "description": "Unofficial keyless OSINT dashboard for Cyclone Kaani and Maldives weather (not a warning service)",
+  "description": "Unofficial Maldives weather dashboard and live TV channel (not a warning service)",
   "scripts": {
     "dev": "vite",
-    "build": "node scripts/build.cjs",
-    "build:static": "node scripts/build.cjs --no-data",
+    "build": "vite build",
     "build:web": "vite build",
-    "build:data": "node scripts/build.cjs --data-only",
     "typecheck": "tsc --noEmit",
     "serve": "node scripts/serve.cjs"
   },
   "dependencies": {
-    "maplibre-gl": "4.7.1",
-    "pdfjs-dist": "3.11.174"
+    "maplibre-gl": "4.7.1"
   },
   "engines": {
     "node": ">=20"

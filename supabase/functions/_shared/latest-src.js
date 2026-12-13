@@ -1,11 +1,12 @@
 /* ATMOS // MV LIVE — builds data/latest.json, the one file the live channel reads.
-   Shared, unchanged, by the GitHub Action (scripts/build.cjs, Node) and the Supabase Edge Function (Deno), so the
-   file has the same shape wherever it comes from. Needs js/live-src.js loaded first (globalThis.ATMOS_LIVE_SRC).
+   Run by the Supabase Edge Function (Deno). Every place and address comes from the configuration (opts.cfg, the same
+   config.json the app reads), turned into request builders by js/live-src.js (globalThis.ATMOS_LIVE_SRC.make).
 
    latest.json:
      at, by                 when and where it was made
-     wx / sea / tour / hubs Open-Meteo answers (12 stations, 4 sea points, 20 atoll capitals, 4 regional hubs),
+     wx / sea / tour / hubs Open-Meteo answers (stations, sea points, tour islands, regional hubs from the config),
                             each with its own *At time; a source that fails keeps the previous copy
+     marine, marineAt       hourly sea series at the sea points (sea level, waves, swells), yesterday to two days ahead
      metar, metarAt         latest METAR per airport from aviationweather.gov (NOAA), decoded
      trop                   { at, systems (GDACS, Indian Ocean), jtwc (JTWC feed, Indian Ocean lines), imd (latest
                             RSMC New Delhi bulletin position read from bulletins.json, if any) }              */
@@ -24,11 +25,12 @@
     return '';
   }
 
-  function gdacsSystems(list, now) {
+  function gdacsSystems(list, now, box) {
+    const B = box || [25, -45, 140, 35];
     return ((list && list.features) || []).map(f => {
       const p = f.properties || {}, c = f.geometry && f.geometry.coordinates, sd = p.severitydata || {};
       if (!c || !(p.iscurrent === true || p.iscurrent === 'true' || Date.parse(p.todate || '') > now - 12 * 3600e3)) return null;
-      const lon = +c[0], lat = +c[1]; if (!(lon > 25 && lon < 140 && lat > -45 && lat < 35)) return null;
+      const lon = +c[0], lat = +c[1]; if (!(lon > B[0] && lon < B[2] && lat > B[1] && lat < B[3])) return null;
       return { name: String(p.eventname || p.name || 'Tropical cyclone').replace(/^Tropical Cyclone\s+/i, ''), lat, lon, alert: p.alertlevel || '',
         wind: num(+sd.severity), unit: sd.severityunit || 'km/h', wtxt: sd.severitytext || '', basin: basin(lat, lon), to: Date.parse(p.todate || '') || now, src: 'GDACS' };
     }).filter(Boolean);
@@ -59,22 +61,25 @@
   }
 
   /* opts: get(url, {type, tries}) → Promise; prev: the previous latest.json or null; by: 'github' | 'supabase';
-     gdacs: GDACS event list if the caller already has it; bulletins: bulletins.json if available; log */
+     cfg: config.json; gdacs: GDACS event list if the caller already has it; bulletins: bulletins.json if available; log */
   async function build(opts) {
-    const S = root.ATMOS_LIVE_SRC, get = opts.get, prev = opts.prev || {}, log = opts.log || (() => {}), now = Date.now();
-    const out = { v: 1, at: now, by: opts.by || '' };
+    const cfg = opts.cfg || {}, SRC = cfg.sources || {}, S = root.ATMOS_LIVE_SRC.make(cfg), get = opts.get, prev = opts.prev || {}, log = opts.log || (() => {}), now = Date.now();
+    const out = { v: 2, at: now, by: opts.by || '' };
+    // how often each set is asked for again (models.refresh_minutes): Open-Meteo's free daily limit is shared by every request from here
+    const every = (cfg.models && cfg.models.refresh_minutes) || {};
     const one = async (key, url) => {
+      if (prev[key] && every[key] && now - (prev[key + 'At'] || 0) < every[key] * 60e3) { out[key] = prev[key]; out[key + 'At'] = prev[key + 'At']; return; }
       try { const j = await get(url, { tries: 2 }); out[key] = Array.isArray(j) ? j : [j]; out[key + 'At'] = Date.now(); }
       catch (e) { log(key + ' failed: ' + (e && e.message || e)); if (prev[key]) { out[key] = prev[key]; out[key + 'At'] = prev[key + 'At'] || prev.at; } }
     };
-    await Promise.all([one('wx', S.wxURL()), one('sea', S.seaURL()), one('tour', S.tourURL()), one('hubs', S.hubURL())]);
+    await Promise.all([one('wx', S.wxURL()), one('sea', S.seaURL()), one('tour', S.tourURL()), one('hubs', S.hubURL()), one('marine', S.marineURL())]);
     try { out.metar = metars(await get(S.metarURL(), { tries: 2 }), S.AIRPORTS); out.metarAt = Date.now(); }
     catch (e) { log('metar failed: ' + (e && e.message || e)); if (prev.metar) { out.metar = prev.metar; out.metarAt = prev.metarAt; } }
 
     const trop = { at: now, systems: [], jtwc: null, imd: null };
-    try { trop.systems = gdacsSystems(opts.gdacs || await get('https://www.gdacs.org/gdacsapi/api/events/geteventlist/SEARCH?eventlist=TC', { tries: 2 }), now); trop.gdacsOk = true; }
+    try { trop.systems = gdacsSystems(opts.gdacs || await get(SRC.gdacs_events, { tries: 2 }), now, (cfg.storm || {}).watch_box); trop.gdacsOk = true; }
     catch (e) { log('gdacs failed: ' + (e && e.message || e)); if (prev.trop) { trop.systems = prev.trop.systems || []; trop.gdacsOk = false; } }
-    try { trop.jtwc = { ok: true, at: now, items: jtwcItems(await get('https://www.metoc.navy.mil/jtwc/rss/jtwc.rss', { type: 'text', tries: 1 })) }; }
+    try { trop.jtwc = { ok: true, at: now, items: jtwcItems(await get(SRC.jtwc_rss, { type: 'text', tries: 1 })) }; }
     catch (e) { log('jtwc failed: ' + (e && e.message || e)); trop.jtwc = prev.trop && prev.trop.jtwc && prev.trop.jtwc.ok ? Object.assign({}, prev.trop.jtwc, { stale: true }) : { ok: false, items: [] }; }
     const b = opts.bulletins, last = b && (b.bulletins || []).slice(-1)[0];
     if (last && last.obs) trop.imd = { obs: last.obs, end: !!last.end || (b.nat || []).some(x => x.end && (x.pub || 0) > last.obs.t), pub: last.pub || null };

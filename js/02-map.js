@@ -13,11 +13,11 @@ const isLine = ['match', ['geometry-type'], ['LineString', 'MultiLineString'], t
 // OpenFreeMap vector tiles: no key, no limits. EOX Sentinel-2 cloudless: no key, attribution, non-commercial.
 const STYLE = {
   version: 8,
-  glyphs: 'https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf',
+  glyphs: CSET('sources.map_glyphs', ''),
   sources: {
-    omt: { type: 'vector', url: 'https://tiles.openfreemap.org/planet', attribution: '<a href="https://openfreemap.org" target="_blank">OpenFreeMap</a> © <a href="https://www.openmaptiles.org/" target="_blank">OpenMapTiles</a> Data from <a href="https://www.openstreetmap.org/copyright" target="_blank">OpenStreetMap</a>' },
-    s2: rsrc(['https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless-2024_3857/default/g/{z}/{y}/{x}.jpg'], '<a href="https://s2maps.eu" target="_blank">Sentinel-2 cloudless 2024</a> by EOX IT Services GmbH (contains modified Copernicus Sentinel data 2024)', 14),
-    esri: rsrc(['https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'], 'Imagery © Esri, Maxar, Earthstar Geographics', 19)
+    omt: { type: 'vector', url: CSET('sources.map_vector', ''), attribution: '<a href="https://openfreemap.org" target="_blank">OpenFreeMap</a> © <a href="https://www.openmaptiles.org/" target="_blank">OpenMapTiles</a> Data from <a href="https://www.openstreetmap.org/copyright" target="_blank">OpenStreetMap</a>' },
+    s2: rsrc([CSET('sources.eox_s2', '')], '<a href="https://s2maps.eu" target="_blank">Sentinel-2 cloudless 2024</a> by EOX IT Services GmbH (contains modified Copernicus Sentinel data 2024)', 14),
+    esri: rsrc([CSET('sources.esri_imagery', '')], 'Imagery © Esri, Maxar, Earthstar Geographics', 19)
   },
   layers: [
     { id: 'bg', type: 'background', paint: { 'background-color': '#08111f' } },
@@ -125,9 +125,9 @@ function addBaseOverlays() {
   };
   const day = n => new Date(Date.now() - n * 86400e3).toISOString().slice(0, 10);
   const imergT = new Date(Math.floor((Date.now() - 6 * 3600e3) / 1800e3) * 1800e3).toISOString().slice(0, 19) + 'Z';
-  g('gibs-sst', `https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/GHRSST_L4_MUR_Sea_Surface_Temperature/default/${day(2)}/GoogleMapsCompatible_Level7/{z}/{y}/{x}.png`, 7);
-  g('gibs-viirs', `https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/VIIRS_SNPP_CorrectedReflectance_TrueColor/default/${day(1)}/GoogleMapsCompatible_Level9/{z}/{y}/{x}.jpg`, 9);
-  g('gibs-imerg', `https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/IMERG_Precipitation_Rate/default/${imergT}/GoogleMapsCompatible_Level6/{z}/{y}/{x}.png`, 6);
+  g('gibs-sst', `${CSET('sources.gibs_base', '')}GHRSST_L4_MUR_Sea_Surface_Temperature/default/${day(2)}/GoogleMapsCompatible_Level7/{z}/{y}/{x}.png`, 7);
+  g('gibs-viirs', `${CSET('sources.gibs_base', '')}VIIRS_SNPP_CorrectedReflectance_TrueColor/default/${day(1)}/GoogleMapsCompatible_Level9/{z}/{y}/{x}.jpg`, 9);
+  g('gibs-imerg', `${CSET('sources.gibs_base', '')}IMERG_Precipitation_Rate/default/${imergT}/GoogleMapsCompatible_Level6/{z}/{y}/{x}.png`, 6);
   map.addSource('wx', { type: 'image', url: BLANK, coordinates: [[40, 25], [110, 25], [110, -30], [40, -30]] });
   map.addLayer({ id: 'wx', type: 'raster', source: 'wx', layout: { visibility: 'none' }, paint: { 'raster-opacity': OV.op, 'raster-fade-duration': 0, 'raster-resampling': 'linear' } });
   map.addSource('anchor', { type: 'geojson', data: FC() });
@@ -167,7 +167,7 @@ function addStormLayers() {
   map.on('click', 'trk-pts', e => {
     const f = e.features[0], p = f.properties, [lon, lat] = f.geometry.coordinates;
     new maplibregl.Popup({ offset: 12 }).setLngLat([lon, lat]).setHTML(
-      `<div class="mono" style="font-size:10px;font-weight:700;color:${esc(p.c)}">${esc(p.cat).toUpperCase()}</div><div style="font-weight:800;margin-top:2px">${esc(p.lbl)} MVT · ${p.kind === 'obs' ? 'observed' : 'forecast'}</div><div class="mono mut" style="font-size:10px;margin-top:4px">${esc(p.wind)} · ${esc(p.src)}</div><div class="mono" style="font-size:10px;color:#7dd3fc;margin-top:4px">${Math.round(hav(lat, lon, MALE.lat, MALE.lon))} km from Malé</div>`).addTo(map);
+      `<div class="mono" style="font-size:10px;font-weight:700;color:${esc(p.c)}">${esc(p.cat).toUpperCase()}</div><div style="font-weight:800;margin-top:2px">${esc(p.lbl)} ${TZ_LABEL} · ${p.kind === 'obs' ? 'observed' : 'forecast'}</div><div class="mono mut" style="font-size:10px;margin-top:4px">${esc(p.wind)} · ${esc(p.src)}</div><div class="mono" style="font-size:10px;color:#7dd3fc;margin-top:4px">${Math.round(hav(lat, lon, MALE.lat, MALE.lon))} km from Malé</div>`).addTo(map);
   });
   map.on('mouseenter', 'trk-pts', () => map.getCanvas().style.cursor = 'pointer');
   map.on('mouseleave', 'trk-pts', () => map.getCanvas().style.cursor = '');
@@ -269,7 +269,7 @@ async function loadModelTracks(force) {
 function drawModelTracks() {
   const tbl = $('mtTable');
   if (!MT) { tbl.innerHTML = ''; if (mapOK && map.getSource('mtl')) { map.getSource('mtl').setData(FC()); map.getSource('mtp').setData(FC()); } return; }
-  $('mtStatus').textContent = `run ${fmtMVT(MT.at, false)} MVT`; $('mtStatus').className = 'badge grn';
+  $('mtStatus').textContent = `run ${fmtMVT(MT.at, false)} ${TZ_LABEL}`; $('mtStatus').className = 'badge grn';
   const sets = [['e', 'ECMWF', '#38bdf8'], ['g', 'GFS', '#fbbf24']].filter(([k]) => st.mt[k]);
   if (mapOK && map.getSource('mtl')) {
     map.getSource('mtl').setData(FC(sets.filter(([k]) => MT[k].length > 1).map(([k, , c]) => ({ type: 'Feature', properties: { c }, geometry: { type: 'LineString', coordinates: MT[k].map(p => [p.lon, p.lat]) } }))));

@@ -29,7 +29,6 @@ if (/[?&]perf\b/.test(location.search)) { window.__perf = { fcp: 0, lt: 0, ln: 0
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Plus+Jakarta+Sans:wght@400;600;700;800&family=Noto+Sans+Thaana:wght@400;700&display=swap" rel="stylesheet" />
-<!--vite:remove--><link rel="stylesheet" href="css/live.css?v=__BUILD__" /><!--/vite:remove-->
 </head>
 <body class="tv">
 <div id="bg" aria-hidden="true"><canvas id="bgSky"></canvas></div>
@@ -73,6 +72,32 @@ if (/[?&]perf\b/.test(location.search)) { window.__perf = { fcp: 0, lt: 0, ln: 0
   <!-- 2. Across the atolls -->
   <section class="scene" data-scene="atolls" data-title="Across the atolls" data-sub="North to south, right now">
     <div class="atl-grid" id="atlGrid"><div class="atl sk-card"></div><div class="atl sk-card"></div><div class="atl sk-card"></div><div class="atl sk-card"></div><div class="atl sk-card"></div><div class="atl sk-card"></div><div class="atl sk-card"></div><div class="atl sk-card"></div><div class="atl sk-card"></div><div class="atl sk-card"></div></div>
+  </section>
+
+  <!-- Split scenes: animation on one side, words on the other. Order, timing and titles come from the atmos_tv_scenes table. -->
+  <section class="scene" data-scene="wind" data-title="Wind" data-sub="Speed, gusts and direction">
+    <div class="split">
+      <div class="sp-viz"><canvas id="windCv" aria-hidden="true"></canvas><div class="sp-leg mono" id="windLeg"></div></div>
+      <div class="sp-info" id="windInfo"><div class="ik"><i class="sk sk-w6"></i></div><div class="ib"><i class="sk sk-w4"></i></div><div class="is"><i class="sk sk-w10"></i></div></div>
+    </div>
+  </section>
+  <section class="scene" data-scene="swell" data-title="Swell" data-sub="Height, period and direction">
+    <div class="split">
+      <div class="sp-viz sp-col"><canvas id="swellCv" aria-hidden="true"></canvas><svg id="swellChart" class="sp-chart" aria-label="Swell height, next 48 hours"></svg></div>
+      <div class="sp-info" id="swellInfo"><div class="ik"><i class="sk sk-w6"></i></div><div class="ib"><i class="sk sk-w4"></i></div><div class="is"><i class="sk sk-w10"></i></div></div>
+    </div>
+  </section>
+  <section class="scene" data-scene="tide" data-title="Tide" data-sub="Sea level, model estimate">
+    <div class="split">
+      <div class="sp-viz"><svg id="tideChart" class="sp-chart" aria-label="Sea level, yesterday to two days ahead"></svg></div>
+      <div class="sp-info" id="tideInfo"><div class="ik"><i class="sk sk-w6"></i></div><div class="ib"><i class="sk sk-w4"></i></div><div class="is"><i class="sk sk-w10"></i></div></div>
+    </div>
+  </section>
+  <section class="scene" data-scene="nakaiy" data-title="Nakaiy" data-sub="The traditional Maldivian weather calendar">
+    <div class="split">
+      <div class="sp-viz sp-wheel"><svg id="nakWheel" viewBox="0 0 400 400" aria-label="The 27 nakaiy"></svg></div>
+      <div class="sp-info" id="nakInfo"><div class="ik"><i class="sk sk-w6"></i></div><div class="ib"><i class="sk sk-w4"></i></div><div class="is"><i class="sk sk-w10"></i></div></div>
+    </div>
   </section>
 
   <!-- 2b. Airports: METAR observations -->
@@ -153,22 +178,15 @@ if (/[?&]perf\b/.test(location.search)) { window.__perf = { fcp: 0, lt: 0, ln: 0
   <div class="ti-card">
     <div class="ti-logo"><span class="onair big"><i></i>LIVE</span></div>
     <p class="ti-hi" id="tiHi">Welcome</p>
-    <h1>ATMOS <b>MV</b> LIVE</h1>
-    <p>Welcome to the Maldives weather channel. Live conditions, an island-by-island tour of every atoll, satellite, sea state and tropical watch, on a loop.</p>
+    <h1 id="tiTitle">ATMOS <b>MV</b> LIVE</h1>
+    <p id="tiText"></p>
     <p class="ti-load mono" id="tiLoad"><i></i><span>Getting the latest weather…</span></p>
-    <p class="ti-song" id="tiSong">♪ With music: <b class="ytTitle">Envaguvee</b> · <span class="ytBy">Zero Degree Atoll</span></p>
     <button id="tiGo" class="ti-go"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>Start the channel</button>
     <button id="tiQuiet" class="ti-q">Watch without sound</button>
-    <p class="ti-note"><b>Unofficial.</b> Not a warning service. For alerts follow the Maldives Meteorological Service and NDMA. Emergency <b>911</b> · police 119 · fire 118 · ambulance 100 · coast guard 191.</p>
+    <p class="ti-note" id="tiNote"></p>
   </div>
 </div>
 
-<!--vite:remove-->
-<script src="js/live-src.js?v=__BUILD__"></script>
-<script src="js/live-music.js?v=__BUILD__"></script>
-<script src="js/live-song.js?v=__BUILD__"></script>
-<script src="js/live.js?v=__BUILD__"></script>
-<!--/vite:remove-->
 <!--vite:entry /src/live.ts-->
 </body>
 </html>

@@ -1,0 +1,2471 @@
+{
+ "v": 1,
+ "app": {
+  "name": "ATMOS MV",
+  "tz": "Indian/Maldives",
+  "tz_offset_h": 5,
+  "tz_label": "MVT",
+  "country": "Maldives"
+ },
+ "home": {
+  "code": "male",
+  "name": "Malé",
+  "lat": 4.1755,
+  "lon": 73.5093
+ },
+ "marine": {
+  "lat": 4.2,
+  "lon": 73.6,
+  "name": "Off Hulhumalé"
+ },
+ "places": {
+  "station": [
+   {
+    "code": "dhidhdhoo",
+    "name": "Dhidhdhoo",
+    "atoll": "Haa Alif",
+    "lat": 6.887,
+    "lon": 73.114
+   },
+   {
+    "code": "funadhoo",
+    "name": "Funadhoo",
+    "atoll": "Shaviyani",
+    "lat": 6.15,
+    "lon": 73.29
+   },
+   {
+    "code": "eydhafushi",
+    "name": "Eydhafushi",
+    "atoll": "Baa",
+    "lat": 5.103,
+    "lon": 73.07
+   },
+   {
+    "code": "male",
+    "name": "Malé",
+    "atoll": "Kaafu",
+    "lat": 4.1755,
+    "lon": 73.5093
+   },
+   {
+    "code": "felidhoo",
+    "name": "Felidhoo",
+    "atoll": "Vaavu",
+    "lat": 3.472,
+    "lon": 73.546
+   },
+   {
+    "code": "kudahuvadhoo",
+    "name": "Kudahuvadhoo",
+    "atoll": "Dhaalu",
+    "lat": 2.671,
+    "lon": 72.894
+   },
+   {
+    "code": "fonadhoo",
+    "name": "Fonadhoo",
+    "atoll": "Laamu",
+    "lat": 1.833,
+    "lon": 73.502
+   },
+   {
+    "code": "thinadhoo",
+    "name": "Thinadhoo",
+    "atoll": "Gaafu Dhaalu",
+    "lat": 0.53,
+    "lon": 72.996
+   },
+   {
+    "code": "fuvahmulah",
+    "name": "Fuvahmulah",
+    "atoll": "Gnaviyani",
+    "lat": -0.298,
+    "lon": 73.424
+   },
+   {
+    "code": "addu-city",
+    "name": "Addu City",
+    "atoll": "Seenu",
+    "lat": -0.693,
+    "lon": 73.155
+   }
+  ],
+  "sea": [
+   {
+    "code": "north",
+    "name": "North · off Hanimaadhoo",
+    "lat": 6.75,
+    "lon": 73.36
+   },
+   {
+    "code": "central",
+    "name": "Central · off Malé",
+    "lat": 4.1,
+    "lon": 73.62
+   },
+   {
+    "code": "south-central",
+    "name": "South-central · off Kadhdhoo",
+    "lat": 1.86,
+    "lon": 73.66
+   },
+   {
+    "code": "south",
+    "name": "South · off Gan",
+    "lat": -0.76,
+    "lon": 73.3
+   }
+  ],
+  "hub": [
+   {
+    "code": "hanimaadhoo",
+    "name": "Hanimaadhoo",
+    "region": "North",
+    "lat": 6.748,
+    "lon": 73.17,
+    "icao": "VRMH",
+    "sea": 0
+   },
+   {
+    "code": "male",
+    "name": "Malé",
+    "region": "Central",
+    "lat": 4.1755,
+    "lon": 73.5093,
+    "icao": "VRMM",
+    "sea": 1
+   },
+   {
+    "code": "kadhdhoo",
+    "name": "Kadhdhoo",
+    "region": "South-central",
+    "lat": 1.859,
+    "lon": 73.521,
+    "icao": "VRMK",
+    "sea": 2
+   },
+   {
+    "code": "gan",
+    "name": "Gan",
+    "region": "South",
+    "lat": -0.693,
+    "lon": 73.156,
+    "icao": "VRMG",
+    "sea": 3
+   }
+  ],
+  "airport": [
+   {
+    "code": "vrmh",
+    "icao": "VRMH",
+    "name": "Hanimaadhoo",
+    "lat": 6.744,
+    "lon": 73.17
+   },
+   {
+    "code": "vrmm",
+    "icao": "VRMM",
+    "name": "Velana (Malé)",
+    "lat": 4.192,
+    "lon": 73.529
+   },
+   {
+    "code": "vrmt",
+    "icao": "VRMT",
+    "name": "Kaadedhdhoo",
+    "lat": 0.489,
+    "lon": 72.996
+   },
+   {
+    "code": "vrmk",
+    "icao": "VRMK",
+    "name": "Kadhdhoo",
+    "lat": 1.859,
+    "lon": 73.521
+   },
+   {
+    "code": "vrmg",
+    "icao": "VRMG",
+    "name": "Gan (Addu)",
+    "lat": -0.693,
+    "lon": 73.156
+   }
+  ],
+  "tour": [
+   {
+    "code": "dhidhdhoo",
+    "name": "Dhidhdhoo",
+    "atoll": "Haa Alif",
+    "lat": 6.887,
+    "lon": 73.114
+   },
+   {
+    "code": "kulhudhuffushi",
+    "name": "Kulhudhuffushi",
+    "atoll": "Haa Dhaalu",
+    "lat": 6.622,
+    "lon": 73.07
+   },
+   {
+    "code": "funadhoo",
+    "name": "Funadhoo",
+    "atoll": "Shaviyani",
+    "lat": 6.15,
+    "lon": 73.29
+   },
+   {
+    "code": "manadhoo",
+    "name": "Manadhoo",
+    "atoll": "Noonu",
+    "lat": 5.767,
+    "lon": 73.41
+   },
+   {
+    "code": "ungoofaaru",
+    "name": "Ungoofaaru",
+    "atoll": "Raa",
+    "lat": 5.668,
+    "lon": 73.03
+   },
+   {
+    "code": "naifaru",
+    "name": "Naifaru",
+    "atoll": "Lhaviyani",
+    "lat": 5.443,
+    "lon": 73.365
+   },
+   {
+    "code": "eydhafushi",
+    "name": "Eydhafushi",
+    "atoll": "Baa",
+    "lat": 5.103,
+    "lon": 73.07
+   },
+   {
+    "code": "male",
+    "name": "Malé",
+    "atoll": "Kaafu",
+    "lat": 4.1755,
+    "lon": 73.5093
+   },
+   {
+    "code": "rasdhoo",
+    "name": "Rasdhoo",
+    "atoll": "Alif Alif",
+    "lat": 4.263,
+    "lon": 72.991
+   },
+   {
+    "code": "mahibadhoo",
+    "name": "Mahibadhoo",
+    "atoll": "Alif Dhaal",
+    "lat": 3.783,
+    "lon": 72.968
+   },
+   {
+    "code": "felidhoo",
+    "name": "Felidhoo",
+    "atoll": "Vaavu",
+    "lat": 3.472,
+    "lon": 73.546
+   },
+   {
+    "code": "nilandhoo",
+    "name": "Nilandhoo",
+    "atoll": "Faafu",
+    "lat": 3.057,
+    "lon": 72.89
+   },
+   {
+    "code": "muli",
+    "name": "Muli",
+    "atoll": "Meemu",
+    "lat": 2.917,
+    "lon": 73.567
+   },
+   {
+    "code": "kudahuvadhoo",
+    "name": "Kudahuvadhoo",
+    "atoll": "Dhaalu",
+    "lat": 2.671,
+    "lon": 72.894
+   },
+   {
+    "code": "veymandoo",
+    "name": "Veymandoo",
+    "atoll": "Thaa",
+    "lat": 2.188,
+    "lon": 73.095
+   },
+   {
+    "code": "fonadhoo",
+    "name": "Fonadhoo",
+    "atoll": "Laamu",
+    "lat": 1.833,
+    "lon": 73.502
+   },
+   {
+    "code": "villingili",
+    "name": "Villingili",
+    "atoll": "Gaafu Alif",
+    "lat": 0.757,
+    "lon": 73.435
+   },
+   {
+    "code": "thinadhoo",
+    "name": "Thinadhoo",
+    "atoll": "Gaafu Dhaalu",
+    "lat": 0.53,
+    "lon": 72.996
+   },
+   {
+    "code": "fuvahmulah",
+    "name": "Fuvahmulah",
+    "atoll": "Gnaviyani",
+    "lat": -0.298,
+    "lon": 73.424
+   },
+   {
+    "code": "addu-city",
+    "name": "Addu City",
+    "atoll": "Seenu",
+    "lat": -0.693,
+    "lon": 73.155
+   }
+  ],
+  "atoll": [
+   {
+    "id": "ha",
+    "name": "Haa Alif",
+    "label": "Haa Alif · Dhidhdhoo",
+    "capital": "Dhidhdhoo",
+    "lat": 6.887,
+    "lon": 73.114
+   },
+   {
+    "id": "hd",
+    "name": "Haa Dhaalu",
+    "label": "Haa Dhaalu · Kulhudhuffushi",
+    "capital": "Kulhudhuffushi",
+    "lat": 6.622,
+    "lon": 73.07
+   },
+   {
+    "id": "sh",
+    "name": "Shaviyani",
+    "label": "Shaviyani · Funadhoo",
+    "capital": "Funadhoo",
+    "lat": 6.15,
+    "lon": 73.29
+   },
+   {
+    "id": "n",
+    "name": "Noonu",
+    "label": "Noonu · Manadhoo",
+    "capital": "Manadhoo",
+    "lat": 5.767,
+    "lon": 73.41
+   },
+   {
+    "id": "r",
+    "name": "Raa",
+    "label": "Raa · Ungoofaaru",
+    "capital": "Ungoofaaru",
+    "lat": 5.668,
+    "lon": 73.03
+   },
+   {
+    "id": "lh",
+    "name": "Lhaviyani",
+    "label": "Lhaviyani · Naifaru",
+    "capital": "Naifaru",
+    "lat": 5.443,
+    "lon": 73.365
+   },
+   {
+    "id": "b",
+    "name": "Baa",
+    "label": "Baa · Eydhafushi",
+    "capital": "Eydhafushi",
+    "lat": 5.103,
+    "lon": 73.07
+   },
+   {
+    "id": "k",
+    "name": "Kaafu",
+    "label": "Malé / Kaafu",
+    "capital": "Malé",
+    "lat": 4.1755,
+    "lon": 73.5093
+   },
+   {
+    "id": "aa",
+    "name": "Alif Alif",
+    "label": "Alif Alif · Rasdhoo",
+    "capital": "Rasdhoo",
+    "lat": 4.263,
+    "lon": 72.991
+   },
+   {
+    "id": "adh",
+    "name": "Alif Dhaal",
+    "label": "Alif Dhaal · Mahibadhoo",
+    "capital": "Mahibadhoo",
+    "lat": 3.783,
+    "lon": 72.968
+   },
+   {
+    "id": "v",
+    "name": "Vaavu",
+    "label": "Vaavu · Felidhoo",
+    "capital": "Felidhoo",
+    "lat": 3.472,
+    "lon": 73.546
+   },
+   {
+    "id": "f",
+    "name": "Faafu",
+    "label": "Faafu · Nilandhoo",
+    "capital": "Nilandhoo",
+    "lat": 3.057,
+    "lon": 72.89
+   },
+   {
+    "id": "m",
+    "name": "Meemu",
+    "label": "Meemu · Muli",
+    "capital": "Muli",
+    "lat": 2.917,
+    "lon": 73.567
+   },
+   {
+    "id": "dh",
+    "name": "Dhaalu",
+    "label": "Dhaalu · Kudahuvadhoo",
+    "capital": "Kudahuvadhoo",
+    "lat": 2.671,
+    "lon": 72.894
+   },
+   {
+    "id": "th",
+    "name": "Thaa",
+    "label": "Thaa · Veymandoo",
+    "capital": "Veymandoo",
+    "lat": 2.188,
+    "lon": 73.095
+   },
+   {
+    "id": "l",
+    "name": "Laamu",
+    "label": "Laamu · Fonadhoo",
+    "capital": "Fonadhoo",
+    "lat": 1.833,
+    "lon": 73.502
+   },
+   {
+    "id": "ga",
+    "name": "Gaafu Alif",
+    "label": "Gaafu Alif · Villingili",
+    "capital": "Villingili",
+    "lat": 0.757,
+    "lon": 73.435
+   },
+   {
+    "id": "gdh",
+    "name": "Gaafu Dhaalu",
+    "label": "Gaafu Dhaalu · Thinadhoo",
+    "capital": "Thinadhoo",
+    "lat": 0.53,
+    "lon": 72.996
+   },
+   {
+    "id": "gn",
+    "name": "Gnaviyani",
+    "label": "Gnaviyani · Fuvahmulah",
+    "capital": "Fuvahmulah",
+    "lat": -0.298,
+    "lon": 73.424
+   },
+   {
+    "id": "s",
+    "name": "Seenu",
+    "label": "Seenu · Addu City (Gan)",
+    "capital": "Gan (Addu City)",
+    "lat": -0.693,
+    "lon": 73.155
+   }
+  ],
+  "rain": [
+   {
+    "code": "hdh",
+    "id": "hdh",
+    "name": "Hanimaadhoo (HDh.)",
+    "lat": 6.744,
+    "lon": 73.17
+   },
+   {
+    "code": "mle",
+    "id": "mle",
+    "name": "Malé (K.)",
+    "lat": 4.1755,
+    "lon": 73.5093
+   },
+   {
+    "code": "vav",
+    "id": "vav",
+    "name": "Felidhoo (V.)",
+    "lat": 3.472,
+    "lon": 73.546
+   },
+   {
+    "code": "laa",
+    "id": "laa",
+    "name": "Kadhdhoo (L.)",
+    "lat": 1.859,
+    "lon": 73.522
+   },
+   {
+    "code": "add",
+    "id": "add",
+    "name": "Gan (S.)",
+    "lat": -0.693,
+    "lon": 73.155
+   }
+  ],
+  "greater_male": [
+   {
+    "code": "mle",
+    "id": "mle",
+    "name": "Malé City",
+    "lat": 4.1755,
+    "lon": 73.5093
+   },
+   {
+    "code": "vil",
+    "id": "vil",
+    "name": "Villimalé",
+    "lat": 4.1726,
+    "lon": 73.4855
+   },
+   {
+    "code": "brg",
+    "id": "brg",
+    "name": "Sinamalé Bridge",
+    "lat": 4.1792,
+    "lon": 73.5235
+   },
+   {
+    "code": "apt",
+    "id": "apt",
+    "name": "Velana Airport",
+    "lat": 4.1918,
+    "lon": 73.529
+   },
+   {
+    "code": "hm1",
+    "id": "hm1",
+    "name": "Hulhumalé Phase 1",
+    "lat": 4.2125,
+    "lon": 73.5405
+   },
+   {
+    "code": "hm2",
+    "id": "hm2",
+    "name": "Hulhumalé Phase 2",
+    "lat": 4.2345,
+    "lon": 73.5535
+   },
+   {
+    "code": "thl",
+    "id": "thl",
+    "name": "Thilafushi",
+    "lat": 4.183,
+    "lon": 73.442
+   }
+  ],
+  "camera": [
+   {
+    "code": "full",
+    "name": "full",
+    "lat": 4.198,
+    "lon": 73.515,
+    "zoom": 13.1,
+    "pitch": 63,
+    "bearing": -28
+   },
+   {
+    "code": "male",
+    "name": "male",
+    "lat": 4.1755,
+    "lon": 73.5093,
+    "zoom": 15.1,
+    "pitch": 65,
+    "bearing": -20
+   },
+   {
+    "code": "bridge",
+    "name": "bridge",
+    "lat": 4.1792,
+    "lon": 73.5235,
+    "zoom": 15.7,
+    "pitch": 66,
+    "bearing": 62
+   },
+   {
+    "code": "airport",
+    "name": "airport",
+    "lat": 4.1918,
+    "lon": 73.529,
+    "zoom": 14.7,
+    "pitch": 62,
+    "bearing": -12
+   },
+   {
+    "code": "hulhumale",
+    "name": "hulhumale",
+    "lat": 4.223,
+    "lon": 73.546,
+    "zoom": 14.6,
+    "pitch": 63,
+    "bearing": 24
+   }
+  ],
+  "webcam": [
+   {
+    "code": "hulhumale",
+    "name": "Hulhumalé",
+    "label": "K. Hulhumalé",
+    "lat": 4.2125,
+    "lon": 73.5405
+   },
+   {
+    "code": "male",
+    "name": "Malé",
+    "label": "K. Male'",
+    "lat": 4.1755,
+    "lon": 73.5093
+   },
+   {
+    "code": "eydhafushi",
+    "name": "Eydhafushi",
+    "label": "B. Eydhafushi",
+    "lat": 5.1033,
+    "lon": 73.0706
+   },
+   {
+    "code": "dhangethi",
+    "name": "Dhangethi",
+    "label": "Adh. Dhangethi",
+    "lat": 3.6076,
+    "lon": 72.9556
+   },
+   {
+    "code": "gan",
+    "name": "Gan",
+    "label": "L. Gan",
+    "lat": 1.931,
+    "lon": 73.544
+   }
+  ]
+ },
+ "storm": {
+  "name": "Kaani",
+  "id": "BOB/11/2026",
+  "basin_scale": "IMD",
+  "categories": [
+   {
+    "c": "D",
+    "name": "Depression",
+    "min": 31,
+    "color": "#60a5fa"
+   },
+   {
+    "c": "DD",
+    "name": "Deep Depression",
+    "min": 50,
+    "color": "#22d3ee"
+   },
+   {
+    "c": "CS",
+    "name": "Cyclonic Storm",
+    "min": 62,
+    "color": "#facc15"
+   },
+   {
+    "c": "SCS",
+    "name": "Severe Cyclonic Storm",
+    "min": 89,
+    "color": "#f97316"
+   },
+   {
+    "c": "VSCS",
+    "name": "Very Severe Cyclonic Storm",
+    "min": 118,
+    "color": "#ef4444"
+   },
+   {
+    "c": "ESCS",
+    "name": "Extremely Severe Cyclonic Storm",
+    "min": 167,
+    "color": "#d946ef"
+   },
+   {
+    "c": "SUCS",
+    "name": "Super Cyclonic Storm",
+    "min": 222,
+    "color": "#a855f7"
+   }
+  ],
+  "fresh_hours": 12,
+  "near_km": 2500,
+  "custom_fix_hours": 24,
+  "outer_km": 320,
+  "core_km": 110,
+  "imd_since": "2026-12-05",
+  "imd_max_pdfs": 2,
+  "seed_bulletins": [
+   {
+    "id": "imd2",
+    "label": "IMD No. 2",
+    "obs": {
+     "t": "2026-12-07T03:00:00Z",
+     "lat": 4.3,
+     "lon": 82.9,
+     "cat": "D",
+     "w": null,
+     "g": null,
+     "note": "Depression formed (valid time approximate)"
+    }
+   },
+   {
+    "id": "imd3",
+    "label": "IMD No. 3",
+    "obs": {
+     "t": "2026-12-07T06:00:00Z",
+     "lat": 4.2,
+     "lon": 82.9,
+     "cat": "D",
+     "w": [
+      45,
+      55
+     ],
+     "g": 65,
+     "p": 1003,
+     "mv": "WSW 7 km/h"
+    }
+   },
+   {
+    "id": "imd5",
+    "label": "IMD No. 5",
+    "obs": {
+     "t": "2026-12-07T18:00:00Z",
+     "lat": 3.8,
+     "lon": 82.5,
+     "cat": "D",
+     "w": [
+      45,
+      55
+     ],
+     "g": 65,
+     "mv": "WSW 3 km/h, slowed"
+    }
+   },
+   {
+    "id": "imd6",
+    "label": "IMD 05:30 IST",
+    "obs": {
+     "t": "2026-12-08T00:00:00Z",
+     "lat": 3.5,
+     "lon": 82.2,
+     "cat": "DD",
+     "w": null,
+     "g": null,
+     "mv": "SW 8 km/h"
+    }
+   },
+   {
+    "id": "imd7",
+    "label": "IMD No. 7",
+    "obs": {
+     "t": "2026-12-08T03:00:00Z",
+     "lat": 3.3,
+     "lon": 82,
+     "cat": "DD",
+     "w": [
+      50,
+      60
+     ],
+     "g": 70,
+     "mv": "SW 5 km/h"
+    }
+   },
+   {
+    "id": "imd8",
+    "label": "IMD No. 8",
+    "obs": {
+     "t": "2026-12-08T06:00:00Z",
+     "lat": 3.3,
+     "lon": 81.5,
+     "cat": "DD",
+     "w": [
+      50,
+      60
+     ],
+     "g": 70,
+     "mv": "WSW 13 km/h"
+    },
+    "fc": [
+     {
+      "t": "2026-12-08T12:00:00Z",
+      "lat": 2.9,
+      "lon": 80.9,
+      "cat": "DD",
+      "w": [
+       50,
+       60
+      ],
+      "g": 70
+     },
+     {
+      "t": "2026-12-08T18:00:00Z",
+      "lat": 2.5,
+      "lon": 80.4,
+      "cat": "DD",
+      "w": [
+       55,
+       65
+      ],
+      "g": 75
+     },
+     {
+      "t": "2026-12-09T00:00:00Z",
+      "lat": 2.1,
+      "lon": 79.9,
+      "cat": "DD",
+      "w": [
+       55,
+       65
+      ],
+      "g": 75
+     },
+     {
+      "t": "2026-12-09T06:00:00Z",
+      "lat": 1.9,
+      "lon": 79.3,
+      "cat": "CS",
+      "w": [
+       60,
+       70
+      ],
+      "g": 80
+     },
+     {
+      "t": "2026-12-09T18:00:00Z",
+      "lat": 1.8,
+      "lon": 78.3,
+      "cat": "CS",
+      "w": [
+       70,
+       80
+      ],
+      "g": 90
+     },
+     {
+      "t": "2026-12-10T06:00:00Z",
+      "lat": 1.9,
+      "lon": 77.1,
+      "cat": "CS",
+      "w": [
+       80,
+       90
+      ],
+      "g": 100
+     },
+     {
+      "t": "2026-12-10T18:00:00Z",
+      "lat": 2.3,
+      "lon": 75.9,
+      "cat": "SCS",
+      "w": [
+       90,
+       100
+      ],
+      "g": 110
+     },
+     {
+      "t": "2026-12-11T06:00:00Z",
+      "lat": 2.7,
+      "lon": 74.8,
+      "cat": "SCS",
+      "w": [
+       90,
+       100
+      ],
+      "g": 110
+     },
+     {
+      "t": "2026-12-11T18:00:00Z",
+      "lat": 3.3,
+      "lon": 73.9,
+      "cat": "CS",
+      "w": [
+       80,
+       90
+      ],
+      "g": 100
+     },
+     {
+      "t": "2026-12-12T06:00:00Z",
+      "lat": 3.9,
+      "lon": 73.1,
+      "cat": "CS",
+      "w": [
+       70,
+       80
+      ],
+      "g": 90
+     }
+    ]
+   },
+   {
+    "id": "imd9",
+    "label": "IMD No. 9",
+    "note": "forecast table as entered in your original file",
+    "obs": {
+     "t": "2026-12-08T12:00:00Z",
+     "lat": 3.3,
+     "lon": 80.5,
+     "cat": "CS",
+     "w": [
+      65,
+      75
+     ],
+     "g": 85,
+     "mv": "W 19 km/h",
+     "note": "Named Kaani"
+    },
+    "fc": [
+     {
+      "t": "2026-12-09T00:00:00Z",
+      "lat": 2.8,
+      "lon": 79.3,
+      "cat": "CS",
+      "w": [
+       70,
+       80
+      ],
+      "g": 90
+     },
+     {
+      "t": "2026-12-09T12:00:00Z",
+      "lat": 2.3,
+      "lon": 78,
+      "cat": "SCS",
+      "w": [
+       85,
+       95
+      ],
+      "g": 105
+     },
+     {
+      "t": "2026-12-10T12:00:00Z",
+      "lat": 2.6,
+      "lon": 75.8,
+      "cat": "SCS",
+      "w": [
+       90,
+       100
+      ],
+      "g": 110
+     },
+     {
+      "t": "2026-12-11T12:00:00Z",
+      "lat": 3.4,
+      "lon": 73.7,
+      "cat": "SCS",
+      "w": [
+       85,
+       95
+      ],
+      "g": 110
+     },
+     {
+      "t": "2026-12-12T06:00:00Z",
+      "lat": 4,
+      "lon": 72.6,
+      "cat": "CS",
+      "w": [
+       70,
+       80
+      ],
+      "g": 90
+     }
+    ]
+   },
+   {
+    "id": "imd10",
+    "label": "IMD No. 10",
+    "obs": {
+     "t": "2026-12-08T15:00:00Z",
+     "lat": 3.3,
+     "lon": 80.1,
+     "cat": "CS",
+     "w": [
+      60,
+      70
+     ],
+     "g": 80,
+     "mv": "W 17 km/h"
+    }
+   },
+   {
+    "id": "imd11",
+    "label": "IMD No. 11",
+    "obs": {
+     "t": "2026-12-08T18:00:00Z",
+     "lat": 3.2,
+     "lon": 79.7,
+     "cat": "CS",
+     "w": [
+      70,
+      80
+     ],
+     "g": 90,
+     "mv": "W–WSW 13–15 km/h",
+     "note": "Crossing forecast: 2.0–3.5°N, evening of Dec 11"
+    }
+   },
+   {
+    "id": "imd12",
+    "label": "IMD No. 12",
+    "obs": {
+     "t": "2026-12-08T21:00:00Z",
+     "lat": 3.2,
+     "lon": 79.4,
+     "cat": "CS",
+     "w": [
+      70,
+      80
+     ],
+     "g": 90,
+     "mv": "W 13 km/h"
+    }
+   },
+   {
+    "id": "imd14",
+    "label": "IMD No. 14",
+    "obs": {
+     "t": "2026-12-09T03:00:00Z",
+     "lat": 2.8,
+     "lon": 78.8,
+     "cat": "CS",
+     "w": [
+      80,
+      90
+     ],
+     "g": 100,
+     "mv": "WSW 13 km/h",
+     "note": "Crossing forecast: 2.0–3.5°N, morning to noon of Dec 11, as SCS 110–120 km/h gusting 130"
+    }
+   },
+   {
+    "id": "imd15",
+    "label": "IMD No. 15",
+    "obs": {
+     "t": "2026-12-09T06:00:00Z",
+     "lat": 2.5,
+     "lon": 78.6,
+     "cat": "CS",
+     "w": null,
+     "g": null
+    }
+   },
+   {
+    "id": "imd16",
+    "label": "IMD No. 16",
+    "obs": {
+     "t": "2026-12-09T09:00:00Z",
+     "lat": 2.3,
+     "lon": 78.5,
+     "cat": "CS",
+     "w": [
+      85,
+      95
+     ],
+     "g": 105,
+     "mv": "SW 10 km/h"
+    }
+   },
+   {
+    "id": "imd17",
+    "label": "IMD No. 17",
+    "obs": {
+     "t": "2026-12-09T12:00:00Z",
+     "lat": 1.7,
+     "lon": 78.1,
+     "cat": "SCS",
+     "w": null,
+     "g": null,
+     "mv": "SW 17 km/h",
+     "note": "Upgraded to Severe Cyclonic Storm"
+    }
+   },
+   {
+    "id": "imd18",
+    "label": "IMD No. 18",
+    "note": "forecast rows as reported by news live blogs; Dec 10 night to Dec 11 rows not captured, so that stretch is a straight line",
+    "obs": {
+     "t": "2026-12-09T15:00:00Z",
+     "lat": 1.4,
+     "lon": 77.8,
+     "cat": "SCS",
+     "w": [
+      90,
+      100
+     ],
+     "g": 110,
+     "est": true,
+     "note": "Centre not captured here: estimated from No. 17 motion. Crossing forecast: 1.5–3.0°N, morning to noon of Dec 11, as SCS 110–120 km/h gusting 130"
+    },
+    "fc": [
+     {
+      "t": "2026-12-10T06:00:00Z",
+      "lat": 1.4,
+      "lon": 76,
+      "cat": "SCS",
+      "w": [
+       105,
+       115
+      ],
+      "g": 125
+     },
+     {
+      "t": "2026-12-10T12:00:00Z",
+      "lat": 1.6,
+      "lon": 75.2,
+      "cat": "SCS",
+      "w": [
+       110,
+       120
+      ],
+      "g": 130
+     },
+     {
+      "t": "2026-12-12T00:00:00Z",
+      "lat": 2.5,
+      "lon": 70.8,
+      "cat": "CS",
+      "w": [
+       80,
+       90
+      ],
+      "g": 100
+     },
+     {
+      "t": "2026-12-12T12:00:00Z",
+      "lat": 2.8,
+      "lon": 69.3,
+      "cat": "CS",
+      "w": [
+       65,
+       75
+      ],
+      "g": 85
+     }
+    ]
+   }
+  ],
+  "webcam_url": "https://kaani.io/",
+  "webcam_credit": "kaani.io (Dhiraagu)",
+  "watch_box": [
+   25,
+   -45,
+   140,
+   35
+  ],
+  "geometry_box": [
+   15,
+   -45,
+   145,
+   35
+  ],
+  "trop_map_box": [
+   46,
+   -24,
+   108,
+   26
+  ]
+ },
+ "alerts": {
+  "rules": [
+   {
+    "id": "g25",
+    "label": "Malé gust",
+    "metric": "gust",
+    "op": ">=",
+    "val": 25,
+    "unit": "kt",
+    "lvl": "amb"
+   },
+   {
+    "id": "g35",
+    "label": "Malé gust",
+    "metric": "gust",
+    "op": ">=",
+    "val": 35,
+    "unit": "kt",
+    "lvl": "red"
+   },
+   {
+    "id": "p",
+    "label": "Malé pressure",
+    "metric": "pres",
+    "op": "<",
+    "val": 1004,
+    "unit": "hPa",
+    "lvl": "amb"
+   },
+   {
+    "id": "r",
+    "label": "Malé rain rate",
+    "metric": "rain",
+    "op": ">=",
+    "val": 4,
+    "unit": "mm/h",
+    "lvl": "amb"
+   },
+   {
+    "id": "w",
+    "label": "Waves off Hulhumalé",
+    "metric": "wave",
+    "op": ">=",
+    "val": 2.5,
+    "unit": "m",
+    "lvl": "amb"
+   },
+   {
+    "id": "d",
+    "label": "Storm centre distance",
+    "metric": "dist",
+    "op": "<=",
+    "val": 320,
+    "unit": "km",
+    "lvl": "red"
+   }
+  ],
+  "tv": {
+   "cyclone_red_km": 1000,
+   "cyclone_amber_km": 2500,
+   "imd_red_km": 1500,
+   "gust_red_kt": 48,
+   "gust_amber_kt": 34,
+   "rain_amber_mm": 50,
+   "wave_red_m": 4,
+   "wave_amber_m": 2.5,
+   "metar_gust_red_kt": 41,
+   "metar_fresh_hours": 3,
+   "ticker_gust_kt": 34,
+   "ticker_rain_mm": 40,
+   "ticker_wave_m": 2.5,
+   "trop_list_km": 4000
+  },
+  "sea_trip": {
+   "rough_m": 2.5,
+   "rough_kt": 25,
+   "moderate_m": 1.25,
+   "moderate_kt": 17
+  }
+ },
+ "models": {
+  "meta": [
+   {
+    "name": "ECMWF",
+    "color": "#38bdf8"
+   },
+   {
+    "name": "GFS",
+    "color": "#fbbf24"
+   },
+   {
+    "name": "ICON",
+    "color": "#34d399"
+   }
+  ],
+  "ids": [
+   "ecmwf_ifs025",
+   "gfs_seamless",
+   "icon_seamless"
+  ],
+  "ecmwf_fallback": "ecmwf_ifs",
+  "open_meteo_cap_per_min": 580,
+  "refresh_minutes": {
+   "wx": 10,
+   "hubs": 10,
+   "sea": 15,
+   "tour": 20,
+   "marine": 30
+  }
+ },
+ "grids": {
+  "fd": {
+   "lon0": 64,
+   "lat0": -15,
+   "d": 1.5,
+   "nx": 21,
+   "ny": 20
+  },
+  "fw": {
+   "lon0": 40,
+   "lat0": -30,
+   "d": 3,
+   "nx": 24,
+   "ny": 19
+  },
+  "vars": [
+   "wind_speed_10m",
+   "wind_direction_10m",
+   "wind_gusts_10m",
+   "pressure_msl",
+   "precipitation",
+   "temperature_2m",
+   "cloud_cover",
+   "relative_humidity_2m",
+   "cape"
+  ],
+  "marine_vars": [
+   "wave_height"
+  ],
+  "fresh_hours": 6
+ },
+ "sources": {
+  "open_meteo": "https://api.open-meteo.com/v1/forecast",
+  "open_meteo_marine": "https://marine-api.open-meteo.com/v1/marine",
+  "metar": "https://aviationweather.gov/api/data/metar",
+  "gdacs_events": "https://www.gdacs.org/gdacsapi/api/events/geteventlist/SEARCH?eventlist=TC",
+  "gdacs_site": "https://www.gdacs.org/",
+  "jtwc_rss": "https://www.metoc.navy.mil/jtwc/rss/jtwc.rss",
+  "imd_archive_nat": "https://mausam.imd.gov.in/responsive/cyclone_bulletin_archive.php?id=2",
+  "imd_archive_adv": "https://mausam.imd.gov.in/responsive/cyclone_bulletin_archive.php?id=1",
+  "gibs_himawari_ir": "https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/Himawari_AHI_Band13_Clean_Infrared/default/{time}Z/GoogleMapsCompatible_Level6/{z}/{y}/{x}.png",
+  "esri_imagery": "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
+  "esri_dark": "https://services.arcgisonline.com/arcgis/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}",
+  "overpass": [
+   "https://overpass-api.de/api/interpreter",
+   "https://overpass.kumi.systems/api/interpreter",
+   "https://overpass.private.coffee/api/interpreter"
+  ],
+  "met_service": "https://www.meteorology.gov.mv/",
+  "ndma": "https://ndma.gov.mv/",
+  "cors_proxies": [
+   "https://api.allorigins.win/raw?url={url}",
+   "https://api.codetabs.com/v1/proxy/?quest={url}",
+   "https://corsproxy.io/?url={url}"
+  ],
+  "pdfjs_base": "https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/",
+  "map_glyphs": "https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf",
+  "map_vector": "https://tiles.openfreemap.org/planet",
+  "eox_s2": "https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless-2024_3857/default/g/{z}/{y}/{x}.jpg",
+  "gibs_base": "https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/",
+  "rainviewer": "https://api.rainviewer.com/public/weather-maps.json",
+  "gdelt_doc": "https://api.gdeltproject.org/api/v2/doc/doc",
+  "google_news_rss": "https://news.google.com/rss/search",
+  "bsky_search": "https://api.bsky.app/xrpc/app.bsky.feed.searchPosts",
+  "mastodon_tag": "https://mastodon.social/api/v1/timelines/tag/"
+ },
+ "news": {
+  "outlets": [
+   {
+    "id": "psm",
+    "name": "PSM News",
+    "lang": "dv",
+    "kind": "outlet",
+    "category": "official",
+    "urls": [
+     "https://psmnews.mv/feed",
+     "https://psmnews.mv/rss"
+    ],
+    "take_all": false
+   },
+   {
+    "id": "psm-en",
+    "name": "PSM News English",
+    "lang": "en",
+    "kind": "outlet",
+    "category": "official",
+    "urls": [
+     "https://psmnews.mv/en/feed",
+     "https://psmnews.mv/en/rss"
+    ],
+    "take_all": false
+   },
+   {
+    "id": "presidency",
+    "name": "President's Office (re-posts official X updates)",
+    "lang": "mix",
+    "kind": "outlet",
+    "category": "official",
+    "urls": [
+     "https://blogs.presidency.gov.mv/feed",
+     "https://presidency.gov.mv/feed"
+    ],
+    "take_all": false
+   },
+   {
+    "id": "sun",
+    "name": "Sun Online",
+    "lang": "dv",
+    "kind": "outlet",
+    "category": "mv",
+    "urls": [
+     "https://sun.mv/feed",
+     "https://sun.mv/rss"
+    ],
+    "take_all": false
+   },
+   {
+    "id": "sun-en",
+    "name": "Sun Online English",
+    "lang": "en",
+    "kind": "outlet",
+    "category": "mv",
+    "urls": [
+     "https://english.sun.mv/feed",
+     "https://english.sun.mv/rss"
+    ],
+    "take_all": false
+   },
+   {
+    "id": "mihaaru",
+    "name": "Mihaaru",
+    "lang": "dv",
+    "kind": "outlet",
+    "category": "mv",
+    "urls": [
+     "https://mihaaru.com/rss",
+     "https://mihaaru.com/feed",
+     "https://mihaaru.com/rss.xml",
+     "https://mihaaru.com/feed.xml"
+    ],
+    "take_all": false
+   },
+   {
+    "id": "edition",
+    "name": "The Edition",
+    "lang": "en",
+    "kind": "outlet",
+    "category": "mv",
+    "urls": [
+     "https://edition.mv/feed",
+     "https://edition.mv/rss",
+     "https://edition.mv/rss.xml",
+     "https://edition.mv/feed.xml"
+    ],
+    "take_all": false
+   },
+   {
+    "id": "avas",
+    "name": "Avas",
+    "lang": "dv",
+    "kind": "outlet",
+    "category": "mv",
+    "urls": [
+     "https://avas.mv/feed",
+     "https://avas.mv/rss"
+    ],
+    "take_all": false
+   },
+   {
+    "id": "avas-en",
+    "name": "Avas English",
+    "lang": "en",
+    "kind": "outlet",
+    "category": "mv",
+    "urls": [
+     "https://avas.mv/en/feed",
+     "https://avas.mv/en/rss"
+    ],
+    "take_all": false
+   },
+   {
+    "id": "atolltimes",
+    "name": "Atoll Times",
+    "lang": "en",
+    "kind": "outlet",
+    "category": "mv",
+    "urls": [
+     "https://atolltimes.mv/feed",
+     "https://atolltimes.mv/rss"
+    ],
+    "take_all": false
+   },
+   {
+    "id": "corporate",
+    "name": "Corporate Maldives",
+    "lang": "en",
+    "kind": "outlet",
+    "category": "mv",
+    "urls": [
+     "https://corporatemaldives.com/feed/"
+    ],
+    "take_all": false
+   },
+   {
+    "id": "mvplus",
+    "name": "MV+",
+    "lang": "en",
+    "kind": "outlet",
+    "category": "mv",
+    "urls": [
+     "https://www.plus.mv/feed/",
+     "https://plus.mv/feed/"
+    ],
+    "take_all": false
+   },
+   {
+    "id": "voice",
+    "name": "Maldives Voice",
+    "lang": "en",
+    "kind": "outlet",
+    "category": "mv",
+    "urls": [
+     "https://maldivesvoice.mv/feed",
+     "https://maldivesvoice.mv/rss"
+    ],
+    "take_all": false
+   },
+   {
+    "id": "independent",
+    "name": "Maldives Independent",
+    "lang": "en",
+    "kind": "outlet",
+    "category": "mv",
+    "urls": [
+     "https://maldivesindependent.com/feed",
+     "https://maldivesindependent.com/rss",
+     "https://maldivesindependent.com/rss.xml",
+     "https://maldivesindependent.com/feed.xml"
+    ],
+    "take_all": false
+   },
+   {
+    "id": "today",
+    "name": "Maldives Today",
+    "lang": "en",
+    "kind": "outlet",
+    "category": "mv",
+    "urls": [
+     "https://today.mv/feed"
+    ],
+    "take_all": false
+   },
+   {
+    "id": "dhauru",
+    "name": "Dhauru",
+    "lang": "dv",
+    "kind": "outlet",
+    "category": "mv",
+    "urls": [
+     "https://dhauru.com/feed"
+    ],
+    "take_all": false
+   },
+   {
+    "id": "adhadhu",
+    "name": "Adhadhu",
+    "lang": "dv",
+    "kind": "outlet",
+    "category": "mv",
+    "urls": [
+     "https://adhadhu.com/feed",
+     "https://adhadhu.com/rss"
+    ],
+    "take_all": false
+   },
+   {
+    "id": "vaguthu",
+    "name": "Vaguthu",
+    "lang": "dv",
+    "kind": "outlet",
+    "category": "mv",
+    "urls": [
+     "https://vaguthu.mv/feed"
+    ],
+    "take_all": false
+   },
+   {
+    "id": "raajje",
+    "name": "Raajje.mv",
+    "lang": "dv",
+    "kind": "outlet",
+    "category": "mv",
+    "urls": [
+     "https://raajje.mv/feed",
+     "https://raajje.mv/rss",
+     "https://raajje.mv/rss.xml"
+    ],
+    "take_all": false
+   },
+   {
+    "id": "dhiyares",
+    "name": "Dhiyares",
+    "lang": "dv",
+    "kind": "outlet",
+    "category": "mv",
+    "urls": [
+     "https://dhiyares.com/feed"
+    ],
+    "take_all": false
+   },
+   {
+    "id": "vnews",
+    "name": "VNews",
+    "lang": "dv",
+    "kind": "outlet",
+    "category": "mv",
+    "urls": [
+     "https://vnews.mv/feed"
+    ],
+    "take_all": false
+   },
+   {
+    "id": "one",
+    "name": "One Online",
+    "lang": "dv",
+    "kind": "outlet",
+    "category": "mv",
+    "urls": [
+     "https://one.mv/feed"
+    ],
+    "take_all": false
+   },
+   {
+    "id": "dhidaily",
+    "name": "Dhidaily",
+    "lang": "dv",
+    "kind": "outlet",
+    "category": "mv",
+    "urls": [
+     "https://dhidaily.com/feed"
+    ],
+    "take_all": false
+   },
+   {
+    "id": "thiladhun",
+    "name": "Thiladhun",
+    "lang": "dv",
+    "kind": "outlet",
+    "category": "mv",
+    "urls": [
+     "https://thiladhun.com/feed"
+    ],
+    "take_all": false
+   }
+  ],
+  "social": [
+   {
+    "id": "reddit-mv",
+    "name": "Reddit r/maldives",
+    "lang": "en",
+    "kind": "social",
+    "category": "reddit",
+    "urls": [
+     "https://www.reddit.com/r/maldives/new/.rss",
+     "https://old.reddit.com/r/maldives/new/.rss"
+    ],
+    "take_all": false
+   },
+   {
+    "id": "reddit-q",
+    "name": "Reddit search",
+    "lang": "en",
+    "kind": "social",
+    "category": "reddit",
+    "urls": [
+     "https://www.reddit.com/search.rss?q=Kaani%20OR%20%22Maldives%20cyclone%22&sort=new",
+     "https://old.reddit.com/search.rss?q=Kaani%20OR%20%22Maldives%20cyclone%22&sort=new"
+    ],
+    "take_all": true
+   },
+   {
+    "id": "x-met",
+    "name": "X · @MetMaldives",
+    "lang": "mix",
+    "kind": "social",
+    "category": "x",
+    "urls": [
+     "https://nitter.net/MetMaldives/rss",
+     "https://nitter.poast.org/MetMaldives/rss"
+    ],
+    "take_all": true
+   },
+   {
+    "id": "x-ndma",
+    "name": "X · @NDMAmv",
+    "lang": "mix",
+    "kind": "social",
+    "category": "x",
+    "urls": [
+     "https://nitter.net/NDMAmv/rss",
+     "https://nitter.poast.org/NDMAmv/rss"
+    ],
+    "take_all": true
+   }
+  ],
+  "google": [
+   {
+    "id": "gn-world",
+    "name": "Google News (world)",
+    "lang": "en",
+    "kind": "google",
+    "category": "world",
+    "query": "(Kaani OR cyclone OR \"deep depression\") Maldives when:4d"
+   },
+   {
+    "id": "gn-mv",
+    "name": "Google News (Maldivian sites)",
+    "lang": "en",
+    "kind": "google",
+    "category": "mv",
+    "query": "(Kaani OR cyclone OR storm OR \"white alert\" OR \"yellow alert\" OR \"orange alert\" OR \"red alert\" OR NDMA OR swell OR flood) (site:psmnews.mv OR site:edition.mv OR site:sun.mv OR site:avas.mv OR site:atolltimes.mv OR site:corporatemaldives.com OR site:plus.mv OR site:maldivesvoice.mv OR site:mihaaru.com OR site:presidency.gov.mv OR site:ndma.gov.mv OR site:meteorology.gov.mv) when:4d"
+   }
+  ],
+  "links": [
+   {
+    "id": "metmaldives",
+    "name": "@MetMaldives",
+    "kind": "link",
+    "icon": "𝕏",
+    "urls": [
+     "https://x.com/MetMaldives"
+    ]
+   },
+   {
+    "id": "ndmamv",
+    "name": "@NDMAmv",
+    "kind": "link",
+    "icon": "𝕏",
+    "urls": [
+     "https://x.com/NDMAmv"
+    ]
+   },
+   {
+    "id": "mndf-official",
+    "name": "@MNDF_Official",
+    "kind": "link",
+    "icon": "𝕏",
+    "urls": [
+     "https://x.com/MNDF_Official"
+    ]
+   },
+   {
+    "id": "psmnewsmv",
+    "name": "@psmnewsmv",
+    "kind": "link",
+    "icon": "𝕏",
+    "urls": [
+     "https://x.com/psmnewsmv"
+    ]
+   },
+   {
+    "id": "live-kaani",
+    "name": "Live: Kaani",
+    "kind": "link",
+    "icon": "𝕏",
+    "urls": [
+     "https://x.com/search?q=Kaani%20Maldives&f=live"
+    ]
+   },
+   {
+    "id": "live-maldives-weather",
+    "name": "Live: Maldives weather",
+    "kind": "link",
+    "icon": "𝕏",
+    "urls": [
+     "https://x.com/search?q=Maldives%20(weather%20OR%20cyclone%20OR%20alert)&f=live"
+    ]
+   },
+   {
+    "id": "r-maldives",
+    "name": "r/maldives",
+    "kind": "link",
+    "icon": "r/",
+    "urls": [
+     "https://www.reddit.com/r/maldives/new/"
+    ]
+   }
+  ],
+  "keywords_en": "kaani|cyclon|depression|storm|met office|meteorolog|\\bmms\\b|weather|rain|wind|swell|flood|alert|evacuat|tidal|surge|ndma|rough sea|thunder|gust",
+  "keywords_dv": "ކާނީ|ތޫފާނ|ސައިކްލޯނ|ވާރޭ|މޫސުނ|މޫސުމ|ފެންބޮޑު|ރާޅު|އެލަރޓ|ގުގުރ|ވިލާގަނޑ",
+  "browser_keywords_en": "kaani|cyclon|depression|storm|met office|meteorolog|weather|rain|wind|swell|flood|alert|evacuat|tidal|surge|ndma|thunder|gust|rough sea",
+  "browser_keywords_dv": "ކާނީ|ތޫފާނ|ސައިކްލޯނ|ވާރޭ|މޫސުނ|މޫސުމ|ފެންބޮޑު|ރާޅު|އެލަރޓ|ގުގުރ|ވިލާގަނޑ",
+  "gdelt_query": "(Kaani OR cyclone OR \"deep depression\" OR \"Met Office\") Maldives",
+  "google_mv_query": "(Kaani OR cyclone OR \"white alert\" OR \"yellow alert\" OR \"orange alert\" OR \"red alert\" OR NDMA OR swell) (site:psmnews.mv OR site:edition.mv OR site:sun.mv OR site:avas.mv OR site:atolltimes.mv OR site:corporatemaldives.com OR site:plus.mv OR site:mihaaru.com OR site:presidency.gov.mv OR site:ndma.gov.mv OR site:meteorology.gov.mv)",
+  "max_age_days": 5,
+  "browser": {
+   "reddit_json": [
+    "https://www.reddit.com/r/maldives/new.json?limit=50&raw_json=1",
+    "https://www.reddit.com/search.json?q=Kaani%20Maldives&sort=new&limit=25&raw_json=1"
+   ],
+   "bsky_queries": [
+    "Kaani",
+    "Maldives cyclone",
+    "Maldives weather"
+   ],
+   "mastodon_tags": [
+    "Kaani",
+    "Maldives",
+    "CycloneKaani"
+   ],
+   "gdacs_match": "indian|kaani|maldives|bengal|arabian|sri lanka",
+   "gdacs_box": [
+    35,
+    -35,
+    115,
+    28
+   ]
+  }
+ },
+ "nakaiy": {
+  "note": "Traditional Maldivian calendar of 27 nakaiy (about 13 to 14 days each). Dates are approximate and the weather is traditional lore, not a forecast.",
+  "sources": [
+   {
+    "name": "Nakaiy Nevi list (Shahee Ilyas)",
+    "url": "https://shaheeilyas.com/nakaiynevi/list/"
+   },
+   {
+    "name": "Elysian Maldives, Nakaiy monsoon calendar",
+    "url": "https://elysianmaldives.com/nakaiy-monsoon-calendar/"
+   },
+   {
+    "name": "Laamu Dive & Surf, weather and nakaiy",
+    "url": "https://laamudiveandsurf.wordpress.com/and-what-about-the-weather/"
+   }
+  ],
+  "list": [
+   {
+    "n": 1,
+    "name": "Mula",
+    "name_dv": null,
+    "start": [
+     12,
+     10
+    ],
+    "end": [
+     12,
+     22
+    ],
+    "monsoon": "Iruvai",
+    "weather": "Strong winds and rough seas",
+    "source": "Nakaiy Nevi (Shahee Ilyas and Ayeshath Fadwa), checked against Elysian Maldives and Laamu Dive & Surf"
+   },
+   {
+    "n": 2,
+    "name": "Furahalha",
+    "name_dv": null,
+    "start": [
+     12,
+     23
+    ],
+    "end": [
+     1,
+     5
+    ],
+    "monsoon": "Iruvai",
+    "weather": "Strong north-east winds and rough seas",
+    "source": "Nakaiy Nevi (Shahee Ilyas and Ayeshath Fadwa), checked against Elysian Maldives and Laamu Dive & Surf"
+   },
+   {
+    "n": 3,
+    "name": "Uthurahalha",
+    "name_dv": null,
+    "start": [
+     1,
+     6
+    ],
+    "end": [
+     1,
+     18
+    ],
+    "monsoon": "Iruvai",
+    "weather": "Clear skies, but strong winds and rough seas",
+    "source": "Nakaiy Nevi (Shahee Ilyas and Ayeshath Fadwa), checked against Elysian Maldives and Laamu Dive & Surf"
+   },
+   {
+    "n": 4,
+    "name": "Huvan",
+    "name_dv": null,
+    "start": [
+     1,
+     19
+    ],
+    "end": [
+     1,
+     31
+    ],
+    "monsoon": "Iruvai",
+    "weather": "Calm seas and blue skies",
+    "source": "Nakaiy Nevi (Shahee Ilyas and Ayeshath Fadwa), checked against Elysian Maldives and Laamu Dive & Surf"
+   },
+   {
+    "n": 5,
+    "name": "Dhinasha",
+    "name_dv": null,
+    "start": [
+     2,
+     1
+    ],
+    "end": [
+     2,
+     13
+    ],
+    "monsoon": "Iruvai",
+    "weather": "Moderate north-east winds, sunny",
+    "source": "Nakaiy Nevi (Shahee Ilyas and Ayeshath Fadwa), checked against Elysian Maldives and Laamu Dive & Surf"
+   },
+   {
+    "n": 6,
+    "name": "Hiyavihaa",
+    "name_dv": null,
+    "start": [
+     2,
+     14
+    ],
+    "end": [
+     2,
+     26
+    ],
+    "monsoon": "Iruvai",
+    "weather": "Calm and hot",
+    "source": "Nakaiy Nevi (Shahee Ilyas and Ayeshath Fadwa), checked against Elysian Maldives and Laamu Dive & Surf"
+   },
+   {
+    "n": 7,
+    "name": "Furabadhuruva",
+    "name_dv": null,
+    "start": [
+     2,
+     27
+    ],
+    "end": [
+     3,
+     11
+    ],
+    "monsoon": "Iruvai",
+    "weather": "Mostly fair, with brief thunderstorms",
+    "source": "Nakaiy Nevi (Shahee Ilyas and Ayeshath Fadwa), checked against Elysian Maldives and Laamu Dive & Surf"
+   },
+   {
+    "n": 8,
+    "name": "Fasbadhuruva",
+    "name_dv": null,
+    "start": [
+     3,
+     12
+    ],
+    "end": [
+     3,
+     25
+    ],
+    "monsoon": "Iruvai",
+    "weather": "Mostly clear skies",
+    "source": "Nakaiy Nevi (Shahee Ilyas and Ayeshath Fadwa), checked against Elysian Maldives and Laamu Dive & Surf"
+   },
+   {
+    "n": 9,
+    "name": "Reyva",
+    "name_dv": null,
+    "start": [
+     3,
+     26
+    ],
+    "end": [
+     4,
+     7
+    ],
+    "monsoon": "Iruvai",
+    "weather": "Storms are rare but can be severe",
+    "source": "Nakaiy Nevi (Shahee Ilyas and Ayeshath Fadwa), checked against Elysian Maldives and Laamu Dive & Surf"
+   },
+   {
+    "n": 10,
+    "name": "Assidha",
+    "name_dv": null,
+    "start": [
+     4,
+     8
+    ],
+    "end": [
+     4,
+     21
+    ],
+    "monsoon": "Hulhangu",
+    "weather": "A storm at the start, then hot and dry",
+    "source": "Nakaiy Nevi (Shahee Ilyas and Ayeshath Fadwa), checked against Elysian Maldives and Laamu Dive & Surf"
+   },
+   {
+    "n": 11,
+    "name": "Burunu",
+    "name_dv": null,
+    "start": [
+     4,
+     22
+    ],
+    "end": [
+     5,
+     5
+    ],
+    "monsoon": "Hulhangu",
+    "weather": "An early storm, then calmer",
+    "source": "Nakaiy Nevi (Shahee Ilyas and Ayeshath Fadwa), checked against Elysian Maldives and Laamu Dive & Surf"
+   },
+   {
+    "n": 12,
+    "name": "Kethi",
+    "name_dv": null,
+    "start": [
+     5,
+     6
+    ],
+    "end": [
+     5,
+     19
+    ],
+    "monsoon": "Hulhangu",
+    "weather": "Dark clouds and frequent rain",
+    "source": "Nakaiy Nevi (Shahee Ilyas and Ayeshath Fadwa), checked against Elysian Maldives and Laamu Dive & Surf"
+   },
+   {
+    "n": 13,
+    "name": "Roanu",
+    "name_dv": null,
+    "start": [
+     5,
+     20
+    ],
+    "end": [
+     6,
+     2
+    ],
+    "monsoon": "Hulhangu",
+    "weather": "Storms, strong winds and rough seas",
+    "source": "Nakaiy Nevi (Shahee Ilyas and Ayeshath Fadwa), checked against Elysian Maldives and Laamu Dive & Surf"
+   },
+   {
+    "n": 14,
+    "name": "Miahelli",
+    "name_dv": null,
+    "start": [
+     6,
+     3
+    ],
+    "end": [
+     6,
+     16
+    ],
+    "monsoon": "Hulhangu",
+    "weather": "Storms, rough seas and strong westerly winds",
+    "source": "Nakaiy Nevi (Shahee Ilyas and Ayeshath Fadwa), checked against Elysian Maldives and Laamu Dive & Surf"
+   },
+   {
+    "n": 15,
+    "name": "Adha",
+    "name_dv": null,
+    "start": [
+     6,
+     17
+    ],
+    "end": [
+     6,
+     30
+    ],
+    "monsoon": "Hulhangu",
+    "weather": "South-west winds with light rain",
+    "source": "Nakaiy Nevi (Shahee Ilyas and Ayeshath Fadwa), checked against Elysian Maldives and Laamu Dive & Surf"
+   },
+   {
+    "n": 16,
+    "name": "Funoas",
+    "name_dv": null,
+    "start": [
+     7,
+     1
+    ],
+    "end": [
+     7,
+     14
+    ],
+    "monsoon": "Hulhangu",
+    "weather": "Storms and sudden gales",
+    "source": "Nakaiy Nevi (Shahee Ilyas and Ayeshath Fadwa), checked against Elysian Maldives and Laamu Dive & Surf"
+   },
+   {
+    "n": 17,
+    "name": "Fus",
+    "name_dv": null,
+    "start": [
+     7,
+     15
+    ],
+    "end": [
+     7,
+     28
+    ],
+    "monsoon": "Hulhangu",
+    "weather": "Wet and overcast",
+    "source": "Nakaiy Nevi (Shahee Ilyas and Ayeshath Fadwa), checked against Elysian Maldives and Laamu Dive & Surf"
+   },
+   {
+    "n": 18,
+    "name": "Ahuliha",
+    "name_dv": null,
+    "start": [
+     7,
+     29
+    ],
+    "end": [
+     8,
+     10
+    ],
+    "monsoon": "Hulhangu",
+    "weather": "Fewer storms, calmer",
+    "source": "Nakaiy Nevi (Shahee Ilyas and Ayeshath Fadwa), checked against Elysian Maldives and Laamu Dive & Surf"
+   },
+   {
+    "n": 19,
+    "name": "Maa",
+    "name_dv": null,
+    "start": [
+     8,
+     11
+    ],
+    "end": [
+     8,
+     23
+    ],
+    "monsoon": "Hulhangu",
+    "weather": "Generally calm",
+    "source": "Nakaiy Nevi (Shahee Ilyas and Ayeshath Fadwa), checked against Elysian Maldives and Laamu Dive & Surf"
+   },
+   {
+    "n": 20,
+    "name": "Fura",
+    "name_dv": null,
+    "start": [
+     8,
+     24
+    ],
+    "end": [
+     9,
+     6
+    ],
+    "monsoon": "Hulhangu",
+    "weather": "Mostly dry, isolated showers, light north-west winds",
+    "source": "Nakaiy Nevi (Shahee Ilyas and Ayeshath Fadwa), checked against Elysian Maldives and Laamu Dive & Surf"
+   },
+   {
+    "n": 21,
+    "name": "Uthura",
+    "name_dv": null,
+    "start": [
+     9,
+     7
+    ],
+    "end": [
+     9,
+     20
+    ],
+    "monsoon": "Hulhangu",
+    "weather": "Strong north-west winds, isolated showers",
+    "source": "Nakaiy Nevi (Shahee Ilyas and Ayeshath Fadwa), checked against Elysian Maldives and Laamu Dive & Surf"
+   },
+   {
+    "n": 22,
+    "name": "Atha",
+    "name_dv": null,
+    "start": [
+     9,
+     21
+    ],
+    "end": [
+     10,
+     3
+    ],
+    "monsoon": "Hulhangu",
+    "weather": "Clear and calm, isolated showers",
+    "source": "Nakaiy Nevi (Shahee Ilyas and Ayeshath Fadwa), checked against Elysian Maldives and Laamu Dive & Surf"
+   },
+   {
+    "n": 23,
+    "name": "Hitha",
+    "name_dv": null,
+    "start": [
+     10,
+     4
+    ],
+    "end": [
+     10,
+     17
+    ],
+    "monsoon": "Hulhangu",
+    "weather": "Light winds, isolated showers",
+    "source": "Nakaiy Nevi (Shahee Ilyas and Ayeshath Fadwa), checked against Elysian Maldives and Laamu Dive & Surf"
+   },
+   {
+    "n": 24,
+    "name": "Hei",
+    "name_dv": null,
+    "start": [
+     10,
+     18
+    ],
+    "end": [
+     10,
+     31
+    ],
+    "monsoon": "Hulhangu",
+    "weather": "Strong winds from all directions",
+    "source": "Nakaiy Nevi (Shahee Ilyas and Ayeshath Fadwa), checked against Elysian Maldives and Laamu Dive & Surf"
+   },
+   {
+    "n": 25,
+    "name": "Vihaa",
+    "name_dv": null,
+    "start": [
+     11,
+     1
+    ],
+    "end": [
+     11,
+     13
+    ],
+    "monsoon": "Hulhangu",
+    "weather": "Calm days",
+    "source": "Nakaiy Nevi (Shahee Ilyas and Ayeshath Fadwa), checked against Elysian Maldives and Laamu Dive & Surf"
+   },
+   {
+    "n": 26,
+    "name": "Nora",
+    "name_dv": null,
+    "start": [
+     11,
+     14
+    ],
+    "end": [
+     11,
+     26
+    ],
+    "monsoon": "Hulhangu",
+    "weather": "Light winds and sun showers",
+    "source": "Nakaiy Nevi (Shahee Ilyas and Ayeshath Fadwa), checked against Elysian Maldives and Laamu Dive & Surf"
+   },
+   {
+    "n": 27,
+    "name": "Dhosha",
+    "name_dv": null,
+    "start": [
+     11,
+     27
+    ],
+    "end": [
+     12,
+     9
+    ],
+    "monsoon": "Hulhangu",
+    "weather": "Light north-east winds",
+    "source": "Nakaiy Nevi (Shahee Ilyas and Ayeshath Fadwa), checked against Elysian Maldives and Laamu Dive & Surf"
+   }
+  ],
+  "monsoons": {
+   "Iruvai": "north-east monsoon, the drier season",
+   "Hulhangu": "south-west monsoon, the wetter season"
+  }
+ },
+ "tv": {
+  "default_seconds": 12,
+  "tour_hold_ms_phone": 10000,
+  "tour_hold_ms_tv": 8000,
+  "tour_intro_ms": 2600,
+  "data_fresh_minutes": 60,
+  "stale_after_minutes": 75,
+  "welcome_title": "ATMOS MV LIVE",
+  "welcome_text": "Welcome to the Maldives weather channel. Live conditions, an island-by-island tour of every atoll, wind, swell, tide, the nakaiy, satellite and tropical watch, on a loop.",
+  "greeting_place": "the Maldives",
+  "unofficial_note": "Unofficial. Not a warning service. For alerts follow the Maldives Meteorological Service and NDMA.",
+  "tide_note": "Model estimate from Open-Meteo, not official tide tables",
+  "satellite_frames": 13,
+  "satellite_step_minutes": 30,
+  "scenes": [
+   {
+    "id": "now",
+    "title": "Malé right now",
+    "sub": "Current conditions",
+    "tag": "NOW",
+    "seconds": 12,
+    "sort": 10,
+    "enabled": true
+   },
+   {
+    "id": "tour",
+    "title": "Island by island",
+    "sub": "Every atoll capital, north to south",
+    "tag": "ISLANDS",
+    "seconds": 0,
+    "sort": 20,
+    "enabled": true
+   },
+   {
+    "id": "atolls",
+    "title": "Across the atolls",
+    "sub": "North to south, right now",
+    "tag": "ATOLLS",
+    "seconds": 12,
+    "sort": 30,
+    "enabled": true
+   },
+   {
+    "id": "wind",
+    "title": "Wind",
+    "sub": "Speed, gusts and direction across the Maldives",
+    "tag": "WIND",
+    "seconds": 16,
+    "sort": 40,
+    "enabled": true
+   },
+   {
+    "id": "swell",
+    "title": "Swell",
+    "sub": "Height, period and direction around the atolls",
+    "tag": "SWELL",
+    "seconds": 16,
+    "sort": 50,
+    "enabled": true
+   },
+   {
+    "id": "tide",
+    "title": "Tide",
+    "sub": "Sea level off Malé, model estimate",
+    "tag": "TIDE",
+    "seconds": 15,
+    "sort": 60,
+    "enabled": true
+   },
+   {
+    "id": "metar",
+    "title": "At the airports",
+    "sub": "Observed now: airport weather reports (METAR)",
+    "tag": "AIRPORTS",
+    "seconds": 14,
+    "sort": 70,
+    "enabled": true
+   },
+   {
+    "id": "sat",
+    "title": "Satellite",
+    "sub": "Himawari-9 infrared, last 6 hours",
+    "tag": "SATELLITE",
+    "seconds": 18,
+    "sort": 80,
+    "enabled": true
+   },
+   {
+    "id": "sea",
+    "title": "Wind and sea",
+    "sub": "Malé and the open ocean",
+    "tag": "MARINE",
+    "seconds": 12,
+    "sort": 90,
+    "enabled": true
+   },
+   {
+    "id": "h24",
+    "title": "Next 24 hours",
+    "sub": "Malé hour by hour",
+    "tag": "24 HRS",
+    "seconds": 12,
+    "sort": 100,
+    "enabled": true
+   },
+   {
+    "id": "week",
+    "title": "7-day outlook",
+    "sub": "Malé",
+    "tag": "7 DAYS",
+    "seconds": 12,
+    "sort": 110,
+    "enabled": true
+   },
+   {
+    "id": "nakaiy",
+    "title": "Nakaiy",
+    "sub": "The traditional Maldivian weather calendar",
+    "tag": "NAKAIY",
+    "seconds": 15,
+    "sort": 120,
+    "enabled": true
+   },
+   {
+    "id": "trop",
+    "title": "Tropical watch",
+    "sub": "Arabian Sea, Bay of Bengal and the South Indian Ocean",
+    "tag": "TROPICS",
+    "seconds": 16,
+    "sort": 130,
+    "enabled": true
+   }
+  ],
+  "satellite_box": [
+   66.5,
+   -3.5,
+   80.5,
+   9.5
+  ],
+  "overview_box": [
+   72.6,
+   -1,
+   73.8,
+   7.3
+  ]
+ },
+ "ticker": [
+  {
+   "kind": "note",
+   "text": "Unofficial channel. For warnings follow the Maldives Meteorological Service and NDMA.",
+   "sort": 10
+  }
+ ],
+ "emergency": [
+  {
+   "label": "Emergency",
+   "number": "911",
+   "sort": 10
+  },
+  {
+   "label": "Police",
+   "number": "119",
+   "sort": 20
+  },
+  {
+   "label": "Fire",
+   "number": "118",
+   "sort": 30
+  },
+  {
+   "label": "Ambulance",
+   "number": "100",
+   "sort": 40
+  },
+  {
+   "label": "Coast guard",
+   "number": "191",
+   "sort": 50
+  }
+ ],
+ "music": {
+  "song": {
+   "src": "audio/envaguvee_loop.mp3",
+   "title": "Envaguvee",
+   "by": "Zero Degree Atoll"
+  }
+ }
+}

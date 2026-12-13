@@ -1,7 +1,7 @@
 /* ATMOS // MV — Vite build for the dashboard (index.html) and the TV page (live.html).
    The app is still the classic scripts in js/ (they share top-level names). For the build they are joined, in the
    same order index.html / live.html list them, into one module per page, so nothing about how they talk changes. */
-import { defineConfig, type Plugin } from 'vite';
+import { defineConfig, loadEnv, type Plugin } from 'vite';
 import fs from 'node:fs';
 import path from 'node:path';
 
@@ -44,6 +44,29 @@ function atmos(): Plugin {
     }
   };
 }
+// virtual:atmos-config: the settings copy built into the site, used only when Supabase's config.json can't be read.
+// Taken from Supabase at build time (VITE_DATA_URL + config.json), else from supabase/seed/atmos-config.json.
+function configCopy(env: Record<string, string>): Plugin {
+  const ID = 'virtual:atmos-config';
+  return {
+    name: 'atmos-config',
+    resolveId(id) { if (id === ID) return '\0' + ID; },
+    async load(id) {
+      if (id !== '\0' + ID) return;
+      const base = (env.VITE_DATA_URL || '').trim().replace(/\/?$/, '/');
+      let cfg: unknown = null;
+      if (base !== '/') {
+        try {
+          const r = await fetch(base + 'config.json?t=' + Date.now(), { signal: AbortSignal.timeout(15000) });
+          const j = r.ok ? await r.json() : null; if (j && j.places) cfg = j;
+        } catch { /* offline build */ }
+      }
+      if (!cfg) { const p = path.join(ROOT, 'supabase/seed/atmos-config.json'); this.addWatchFile(p); cfg = { ...JSON.parse(fs.readFileSync(p, 'utf8')), at: 0, src: 'seed' }; }
+      console.log('[atmos-config] built-in copy from', (cfg as { src?: string }).src || 'supabase');
+      return 'export default ' + JSON.stringify(cfg) + ';';
+    }
+  };
+}
 function keepNames(): Plugin {
   return { name: 'atmos-keep-names', transformIndexHtml: { order: 'post', handler: html => html.split(KEEP).join('') } };
 }
@@ -57,16 +80,18 @@ function statics(): Plugin {
         const text = /\.(js|xml|txt|webmanifest)$/.test(f);
         this.emitFile({ type: 'asset', fileName: f, source: text ? sub(fs.readFileSync(p, 'utf8')) : fs.readFileSync(p) });
       }
+      // the starting settings, read by the Supabase refresh function only while its tables are missing
+      this.emitFile({ type: 'asset', fileName: 'atmos-seed.json', source: JSON.stringify(JSON.parse(fs.readFileSync(path.join(ROOT, 'supabase/seed/atmos-config.json'), 'utf8'))) });
       this.emitFile({ type: 'asset', fileName: 'version.json', source: JSON.stringify({ build: BUILD, at: Date.now() }) });
       this.emitFile({ type: 'asset', fileName: '.nojekyll', source: '' });
     }
   };
 }
 
-export default defineConfig({
+export default defineConfig(({ mode }) => ({
   base: './',
   publicDir: false,
-  plugins: [atmos(), keepNames(), statics()],
+  plugins: [atmos(), configCopy(loadEnv(mode, ROOT, 'VITE_')), keepNames(), statics()],
   build: {
     outDir: process.env.VITE_OUT || '_site',
     emptyOutDir: true,
@@ -76,4 +101,4 @@ export default defineConfig({
     rollupOptions: { input: { index: path.join(ROOT, 'index.html'), live: path.join(ROOT, 'live.html') } }
   },
   server: { port: 5173 }
-});
+}));

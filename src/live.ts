@@ -1,4 +1,5 @@
-/* ATMOS MV LIVE (the TV page) entry. It never loads the dashboard's map library or scripts. */
+/* ATMOS MV LIVE (the TV page) entry. Settings first, then the channel. It never loads the dashboard's map library or scripts. */
 import './data';
 import '../css/live.css';
-import 'virtual:legacy/live';
+import { ready } from './config';
+ready.then(() => import('virtual:legacy/live'));

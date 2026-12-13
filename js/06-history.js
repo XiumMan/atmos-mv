@@ -89,7 +89,7 @@ function renderLog() {
   const row = e => `<div class="le${e.fut ? ' fut' : ''}" style="border-left-color:${e.color}"><div class="lt">${fmtMVT(e.t, false)}<small>${fmtDay(e.t)}</small>${e.fut ? `<small style="color:#7dd3fc">in ${fmtDur(e.t - now)}</small>` : ''}</div><div><div class="ty" style="color:${e.color}">${e.sub || TY[e.type]}${e.fut && e.type === 'category' ? ' · FORECAST' : ''}</div><b>${esc(e.title)}</b>${e.lines.length ? `<div class="ld">${e.lines.map(l => `<div>${esc(l)}</div>`).join('')}</div>` : ''}${e.del ? `<button data-delbul="${esc(e.del)}">Remove this bulletin</button>` : ''}</div></div>`;
   $('logList').innerHTML = (fut.length ? `<div class="lg-h">UPCOMING · ${esc(FCB.label).toUpperCase()} FORECAST</div>${fut.map(row).join('')}` : '') + (past.length ? `<div class="lg-h">HISTORY · NEWEST FIRST</div>${past.map(row).join('')}` : '') || '<div class="note">Nothing in this filter yet.</div>';
   $('logCount').textContent = `${E.length} entries`;
-  LOGTXT = [...fut, ...past].map(e => `${fmtDay(e.t)} ${fmtMVT(e.t, false)} MVT  [${e.sub || TY[e.type]}${e.fut ? ', upcoming' : ''}]  ${e.title}${e.lines.length ? '\n    ' + e.lines.join('\n    ') : ''}`).join('\n');
+  LOGTXT = [...fut, ...past].map(e => `${fmtDay(e.t)} ${fmtMVT(e.t, false)} ${TZ_LABEL}  [${e.sub || TY[e.type]}${e.fut ? ', upcoming' : ''}]  ${e.title}${e.lines.length ? '\n    ' + e.lines.join('\n    ') : ''}`).join('\n');
 }
 function renderTrack() {
   if (!FCB) return;
@@ -101,7 +101,7 @@ function renderTrack() {
     <div class="k"><div class="kl">Forecast peak</div><div class="kv" style="font-size:13px;color:${CAT_COLOR(pk.cat)}">${catOf(pk.cat).c} ${pk.w ? pk.w[0] + '–' + pk.w[1] + ' km/h' : ''}</div><div class="ks">${fmtMVT(pk.t)} MVT</div></div>
     <div class="k"><div class="kl">Age</div><div class="kv" style="font-size:13px">${fmtDur(now - first.t)}</div><div class="ks">formed ${fmtMVT(first.t)} as ${catOf(first.cat).c}</div></div>
     <div class="k"><div class="kl">Latest bulletin</div><div class="kv" style="font-size:13px">${esc(last.label)}</div><div class="ks">valid ${fmtMVT(last.obs.t)} MVT</div></div></div>
-    ${nx ? `<div class="nx"><span class="cb" style="background:${CAT_COLOR(nx.cat)}">${up ? '▲' : '▼'} ${catOf(nx.cat).c}</span><div>Next change: <b>${up ? 'strengthens to' : 'weakens to'} ${esc(nx.cat)}</b><div class="mono mut" style="font-size:10px">${fmtMVT(nx.t)} MVT · in ${fmtDur(nx.t - now)} · ${esc(FCB.label)}</div></div></div>` : `<div class="nx">No further category change in ${esc(FCB.label)}'s forecast.</div>`}`;
+    ${nx ? `<div class="nx"><span class="cb" style="background:${CAT_COLOR(nx.cat)}">${up ? '▲' : '▼'} ${catOf(nx.cat).c}</span><div>Next change: <b>${up ? 'strengthens to' : 'weakens to'} ${esc(nx.cat)}</b><div class="mono mut" style="font-size:10px">${fmtMVT(nx.t)} ${TZ_LABEL} · in ${fmtDur(nx.t - now)} · ${esc(FCB.label)}</div></div></div>` : `<div class="nx">No further category change in ${esc(FCB.label)}'s forecast.</div>`}`;
   const sh = l => l.replace(/^IMD\s*/, ''); $('trkSrc').textContent = PREV_FCB ? `${sh(FCB.label)} vs ${sh(PREV_FCB.label)}` : sh(FCB.label);
   const used = [...new Set([...BUL.map(b => catOf(b.obs.cat).c), ...T.map(p => catOf(p.cat).c)])];
   $('catKeys').innerHTML = CATS.filter(c => used.includes(c.c)).map(c => `<span><i class="dotc" style="background:${c.color}"></i>${c.c} ${esc(c.name)}</span>`).join('');
@@ -220,14 +220,14 @@ function wireTrack() {
    as PDFs. Pages and PDFs are fetched through CORS proxies, PDFs are read
    with pdf.js, and centre, intensity and forecast table are parsed out.
    ===================================================================== */
-const IMD_ARCH = { nat: 'https://mausam.imd.gov.in/responsive/cyclone_bulletin_archive.php?id=2', adv: 'https://mausam.imd.gov.in/responsive/cyclone_bulletin_archive.php?id=1' };
-const STORM_T0 = SEED_BUL[0].obs.t - 2 * 864e5;    // archive rows older than this belong to earlier storms
+const IMD_ARCH = { nat: CSET('sources.imd_archive_nat', ''), adv: CSET('sources.imd_archive_adv', '') };
+const STORM_T0 = Date.parse(CSET('storm.imd_since', '')) || (SEED_BUL.length ? SEED_BUL[0].obs.t - 2 * 864e5 : Date.now() - 30 * 864e5);    // archive rows older than this belong to earlier storms
 const OFF = Object.assign({ nat: [], adv: [], at: 0 }, store.get('atmos_off', {}), { list: null, pdf: null, err: '', parsed: 0, busy: false, next: 0 });
 const OFF_EVERY = 20 * 60e3;
 function proxList(u) {
   const enc = encodeURIComponent(u), own = store.get('atmos_proxy', ''), L = [];
   if (own) L.push(own.includes('{url}') ? own.replace('{url}', enc) : own + enc);
-  L.push(`https://api.allorigins.win/raw?url=${enc}`, `https://api.codetabs.com/v1/proxy/?quest=${enc}`, `https://corsproxy.io/?url=${enc}`);
+  CSET('sources.cors_proxies', []).forEach(t => L.push(t.replace('{url}', enc)));
   return L;
 }
 async function proxText(u, test) {
@@ -254,7 +254,7 @@ function loadPdfJs() {
   if (window.pdfjsLib) return Promise.resolve(window.pdfjsLib);
   if (PDFJS) return PDFJS;
   PDFJS = new Promise((res, rej) => {
-    const base = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/', s = document.createElement('script');
+    const base = CSET('sources.pdfjs_base', ''), s = document.createElement('script');
     s.src = base + 'pdf.min.js';
     s.onload = () => { const L = window.pdfjsLib; if (!L) { PDFJS = null; return rej(new Error('pdf.js missing')); } L.GlobalWorkerOptions.workerSrc = base + 'pdf.worker.min.js'; res(L); };
     s.onerror = () => { PDFJS = null; rej(new Error('pdf.js could not load')); };
@@ -268,7 +268,7 @@ async function pdfText(buf) {
   for (let i = 1; i <= Math.min(doc.numPages, 8); i++) { const pg = await doc.getPage(i), c = await pg.getTextContent(); t += IMD_JOIN(c.items) + '\n'; }
   return t;
 }
-// parsing lives in imd-parse.js (shared with the GitHub Action that prepares the site's data)
+// parsing lives in imd-parse.js (shared with the Supabase refresh function that prepares the site's data)
 const parseArchive = (html, kind) => ATMOS_IMD.parseArchive(html, kind, STORM_T0);
 const parseBulletinText = (text, kind, meta) => ATMOS_IMD.parseBulletinText(text, kind, meta);
 function addAuto(b) {
@@ -282,7 +282,7 @@ function addAuto(b) {
 async function loadOfficial(manual) {
   if (OFF.busy) return; OFF.busy = true; renderOfficial();
   try {
-    // 1) the site's own copy, refreshed by the GitHub Action every 30 min (no proxies, PDFs already parsed)
+    // 1) the site's own copy, refreshed by the Supabase function every 30 min (no proxies, PDFs already parsed)
     const sv = await getData('bulletins.json', 3 * 3600e3);
     if (sv && Array.isArray(sv.nat)) {
       OFF.nat = sv.nat; OFF.adv = sv.adv || []; OFF.at = sv.at; OFF.list = true; OFF.src = 'site';
@@ -296,7 +296,7 @@ async function loadOfficial(manual) {
         const nb = fresh.filter(b => b.obs.t > newest).sort((a, c) => c.obs.t - a.obs.t)[0]; if (nb && newest) toast(`New official bulletin: ${nb.label}`);
       }
       if ((sv.bulletins || []).length) OFF.pdf = true;
-      // fresh enough: done. If GitHub's 30-minute job has stalled, also check IMD directly below.
+      // fresh enough: done. If the Supabase job has stalled, also check IMD directly below.
       if (Date.now() - sv.at < 50 * 60e3) { if (manual) toast(`Bulletins checked · site copy from ${fmtMVT(sv.at, false)}`); return; }
     }
     OFF.src = 'proxy';
@@ -330,8 +330,8 @@ function renderOfficial() {
   // newest official item for the Storm tab and the Live tab pin
   const off = BUL.filter(b => !b.user), L = off[off.length - 1], d = Math.round(hav(L.obs.lat, L.obs.lon, MALE.lat, MALE.lon));
   const behind = latestNo && latestNo > (+String(L.id).replace(/\D/g, '') || 0) ? offRow(latestNo) : null;
-  $('stOff').innerHTML = `<span class="cb" style="background:${CAT_COLOR(L.obs.cat)}">${catOf(L.obs.cat).c}</span><div><b>Latest official: ${esc(L.label)}</b><div class="mono mut" style="font-size:10px">valid ${fmtMVT(L.obs.t)} MVT · ${L.auto ? 'read from IMD PDF' : 'built in'}${OFF.at ? ' · checked ' + fmtMVT(OFF.at, false) : ''}</div>${behind ? `<div style="font-size:11px;margin-top:3px;color:#fde68a">IMD No. ${behind.n} is out: <a href="${esc(behind.url)}" target="_blank" rel="noopener noreferrer">open PDF ↗</a></div>` : ''}</div>`;
-  $('pinImd').innerHTML = `<div class="m" style="color:#fda4af"><span>${esc(L.label.toUpperCase())} · OFFICIAL</span><span>valid ${fmtMVT(L.obs.t)} MVT</span></div><b>${esc(catOf(L.obs.cat).name)} Kaani</b> ${L.obs.est ? 'estimated ' : ''}near ${llTxt(L.obs)}, about ${d} km ${compass(brg(MALE.lat, MALE.lon, L.obs.lat, L.obs.lon))} of Malé${L.obs.w ? `, ${esc(windTxt(L.obs))}` : ''}${L.obs.mv ? `, moving ${esc(L.obs.mv)}` : ''}. ${L.obs.note ? esc(L.obs.note) + '. ' : ''}Full history in the History tab.`;
+  $('stOff').innerHTML = `<span class="cb" style="background:${CAT_COLOR(L.obs.cat)}">${catOf(L.obs.cat).c}</span><div><b>Latest official: ${esc(L.label)}</b><div class="mono mut" style="font-size:10px">valid ${fmtMVT(L.obs.t)} ${TZ_LABEL} · ${L.auto ? 'read from IMD PDF' : 'built in'}${OFF.at ? ' · checked ' + fmtMVT(OFF.at, false) : ''}</div>${behind ? `<div style="font-size:11px;margin-top:3px;color:#fde68a">IMD No. ${behind.n} is out: <a href="${esc(behind.url)}" target="_blank" rel="noopener noreferrer">open PDF ↗</a></div>` : ''}</div>`;
+  $('pinImd').innerHTML = `<div class="m" style="color:#fda4af"><span>${esc(L.label.toUpperCase())} · OFFICIAL</span><span>valid ${fmtMVT(L.obs.t)} ${TZ_LABEL}</span></div><b>${esc(catOf(L.obs.cat).name)} Kaani</b> ${L.obs.est ? 'estimated ' : ''}near ${llTxt(L.obs)}, about ${d} km ${compass(brg(MALE.lat, MALE.lon, L.obs.lat, L.obs.lon))} of Malé${L.obs.w ? `, ${esc(windTxt(L.obs))}` : ''}${L.obs.mv ? `, moving ${esc(L.obs.mv)}` : ''}. ${L.obs.note ? esc(L.obs.note) + '. ' : ''}Full history in the History tab.`;
   renderBulTable();
 }
 function renderBulTable() {
@@ -389,14 +389,8 @@ function renderPaths() {
 /* =====================================================================
    15d. STORM CAMERAS — kaani.io (by Dhiraagu), linked with credit
    ===================================================================== */
-const CAMS_K = [
-  { n: 'Hulhumalé', a: 'K. Hulhumalé', lat: 4.2125, lon: 73.5405 },
-  { n: "Malé", a: "K. Male'", lat: 4.1755, lon: 73.5093 },
-  { n: 'Eydhafushi', a: 'B. Eydhafushi', lat: 5.1033, lon: 73.0706 },
-  { n: 'Dhangethi', a: 'Adh. Dhangethi', lat: 3.6076, lon: 72.9556 },
-  { n: 'Gan', a: 'L. Gan', lat: 1.9310, lon: 73.5440 }
-];
-const CAM_URL = 'https://kaani.io/';
+const CAMS_K = CP('webcam').map(c => ({ n: c.name, a: c.label || c.name, lat: c.lat, lon: c.lon }));
+const CAM_URL = CSET('storm.webcam_url', '');
 const CAM_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 7l-7 5 7 5V7z"/><rect x="1" y="5" width="15" height="14" rx="2"/></svg>';
 st.cams = store.get('atmos_cams', true);
 function camPass(c) {   // closest pass of the forecast centre to a camera
