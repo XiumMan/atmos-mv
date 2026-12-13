@@ -442,3 +442,12 @@ body.held #cPause{color:var(--amb)}
   .hub .wxi{width:calc(var(--hb)*.6);height:calc(var(--hb)*.6)}
   .hn b{font-size:calc(var(--u)*1.5)}.ht{font-size:calc(var(--u)*2.1)}
 }
+/* satellite: image, then the scale and credit underneath it, never on top */
+.sat-wrap{flex-direction:column;gap:calc(var(--u)*.8)}
+#satCv{max-height:calc(100% - var(--u)*9.5);min-height:0}
+.sat-leg{position:static;transform:none;padding:.5em 1.2em 2.6em}
+.sl-bar{width:calc(var(--u)*46)}
+.sl-bar b em{white-space:normal;width:7.5em;margin-left:-3.75em;position:relative;left:50%}
+.sat-cr{position:static;align-self:center}
+.sat-time{top:calc(var(--u)*.8)}
+@media (orientation:portrait){#satCv{max-height:calc(100% - var(--u)*12)}.sl-bar{width:calc(100vw - var(--sx)*2 - var(--u)*6)}.sat-leg{padding:.5em .8em 3em}}
