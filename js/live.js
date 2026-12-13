@@ -311,6 +311,7 @@ function renderWeek() {
       <div class="wr mono">☂ ${r0(d.precipitation_probability_max[i])}% · ${r1(d.precipitation_sum[i])} mm</div><div class="wr mono">${compass(d.wind_direction_10m_dominant[i])} ${r0(d.wind_speed_10m_max[i])}–${r0(d.wind_gusts_10m_max[i])} kt</div></div>`;
   }).join('');
 }
+const jtBasin = x => ({ A: 'Arabian Sea', B: 'Bay of Bengal', S: 'South Indian Ocean' })[String(x.id || '').slice(-1)] || '';
 function renderTrop() {
   const near = D.cyc.filter(c => c.km < 4000), imd = D.imd, J = D.jtwc;
   const row = (cls, title, txt) => `<div class="tl ${cls}"><b>${title}</b><span>${txt}</span></div>`;
@@ -321,7 +322,7 @@ function renderTrop() {
     return L.slice(0, 2).map(c => row(String(c.alert).toLowerCase() || 'orange', `${n}: ${esc(c.name)}`, `${Math.round(c.km).toLocaleString()} km ${c.dir} of Malé${c.wind != null ? ' · ' + Math.round(c.wind) + ' ' + esc(c.unit) : ''}${c.alert ? ' · GDACS ' + esc(c.alert) : ''}`)).join('');
   }).join('');
   const imdRow = imd ? row('red', `IMD (RSMC New Delhi): ${esc(imdCat(imd.obs.cat))}`, `${r1(imd.obs.lat)}°N ${r1(imd.obs.lon)}°E · ${Math.round(hav(MALE.lat, MALE.lon, imd.obs.lat, imd.obs.lon)).toLocaleString()} km ${compass(brg(MALE.lat, MALE.lon, imd.obs.lat, imd.obs.lon))} of Malé · bulletin ${hhmm(imd.obs.t)} MVT`) : '';
-  const jt = J && J.ok ? (J.items.length ? J.items.slice(0, 3).map(x => row(x.kind === 'tcfa' ? 'orange' : 'red', x.kind === 'tcfa' ? 'JTWC formation alert' : 'JTWC warning', esc(x.text))).join('') : row('green', 'JTWC', 'No Indian Ocean warnings or formation alerts' + (J.stale ? ' (earlier check)' : ''))) : '';
+  const jt = J && J.ok ? (J.items.length ? J.items.slice(0, 3).map(x => row(x.kind === 'tcfa' || /S$/.test(x.id || '') ? 'orange' : 'red', (x.kind === 'tcfa' ? 'JTWC formation alert' : 'JTWC warning') + (jtBasin(x) ? ' · ' + jtBasin(x) : ''), esc(x.text))).join('') : row('green', 'JTWC', 'No Indian Ocean warnings or formation alerts' + (J.stale ? ' (earlier check)' : ''))) : '';
   const head = !near.length && !imd ? '<div class="tc-ok">ALL CLEAR NEAR THE MALDIVES</div>' : '<div class="tc-ok warn">ACTIVE SYSTEM IN THE REGION</div>';
   $('tropSide').innerHTML = head + '<div class="trop-list">' + imdRow + bas + jt + '</div><p class="mut trop-src">Sources: GDACS, JTWC and IMD / RSMC New Delhi, the official centre for the North Indian Ocean. Depressions can form before they are listed. Follow the Maldives Meteorological Service and NDMA for alerts.</p>';
   buildTropMap();
@@ -568,7 +569,7 @@ function tickerItems() {
   });
   if (D.sea) D.sea.forEach((s, i) => { const m = Math.max(...((s.daily && s.daily.wave_height_max) || []).filter(num)); if (m >= 2.5) it.push(['alert', `Rough seas: waves up to ${r1(m)} m ${SEA[i].name.split(' · ')[1] || ''} (${SEA[i].name.split(' · ')[0].toLowerCase()})`]); });
   const vm = metarOf('VRMM'); if (vm) it.push(['now', `Velana airport ${hhmm(vm.t)} MVT: wind ${vm.wspd === 0 ? 'calm' : (vm.wdir === 'VRB' ? 'variable' : compass(vm.wdir)) + ' ' + r0(vm.wspd) + ' kt'}${vm.wgst ? ', gusts ' + vm.wgst : ''}, QNH ${vm.qnh} hPa${vm.wx ? ', ' + wxWords(vm.wx) : ''}`]);
-  if (D.jtwc && D.jtwc.ok) D.jtwc.items.slice(0, 2).forEach(x => it.push(['alert', 'JTWC: ' + x.text]));
+  if (D.jtwc && D.jtwc.ok) D.jtwc.items.slice(0, 2).forEach(x => { const b = jtBasin(x); it.push([/S$/.test(x.id || '') ? 'note' : 'alert', `JTWC${b ? ', ' + b : ''}: ` + x.text]); });
   if (D.imd) it.push(['alert', `IMD: ${imdCat(D.imd.obs.cat).toLowerCase().replace(/^./, c => c.toUpperCase())} at ${r1(D.imd.obs.lat)}°N ${r1(D.imd.obs.lon)}°E, ${Math.round(hav(MALE.lat, MALE.lon, D.imd.obs.lat, D.imd.obs.lon)).toLocaleString()} km ${compass(brg(MALE.lat, MALE.lon, D.imd.obs.lat, D.imd.obs.lon))} of Malé (bulletin ${hhmm(D.imd.obs.t)} MVT)`]);
   D.cyc.filter(x => x.km < 2500).forEach(x => it.push(['alert', `Tropical cyclone ${x.name}: ${Math.round(x.km).toLocaleString()} km ${x.dir} of Malé`]));
   if (!D.imd && !D.cyc.some(x => x.km < 2500)) it.push(['ok', 'Tropical watch: no active cyclone near the Maldives']);
