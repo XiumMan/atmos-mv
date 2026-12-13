@@ -156,7 +156,7 @@ function renderNow() {
     tile('Humidity', `${r0(c.relative_humidity_2m)}%`, `cloud ${r0(c.cloud_cover)}%`),
     tile('Pressure', `${r0(c.pressure_msl)} hPa`, 'sea level'),
     tile('Rain today', `${r1((d.precipitation_sum || [])[0])} mm`, `chance ${r0((d.precipitation_probability_max || [])[0])}%`),
-    tile('Sun', `${hhmm((d.sunrise || [0])[0] * 1000)} · ${hhmm((d.sunset || [0])[0] * 1000)}`, `UV max ${r0((d.uv_index_max || [])[0])}`)
+    tile('Sunset', hhmm((d.sunset || [0])[0] * 1000), `sunrise ${hhmm((d.sunrise || [0])[0] * 1000)} · UV max ${r0((d.uv_index_max || [])[0])}`)
   ].join('');
 }
 function renderAtolls() {
@@ -165,7 +165,7 @@ function renderAtolls() {
     const c = cur(i); if (!c) return '';
     const [txt, k] = wmo(c.weather_code), d = D.wx[i].daily || {};
     return `<div class="atl${i === MI ? ' me' : ''}" style="--i:${i}"><div class="an"><b>${esc(s.name)}</b><span>${esc(s.atoll)}</span></div>${icon(k, !!c.is_day)}
-      <div class="at">${r0(c.temperature_2m)}°</div><div class="aw mono">${compass(c.wind_direction_10m)} ${r0(c.wind_speed_10m)} kt</div><div class="ar">${esc(txt)} · ${r0((d.precipitation_probability_max || [])[0])}% rain</div></div>`;
+      <div class="at">${r0(c.temperature_2m)}°</div><div class="aw mono">${compass(c.wind_direction_10m)} ${r0(c.wind_speed_10m)} kt</div><div class="ar">${esc(txt)} · ${r0((d.precipitation_probability_max || [])[0])}% rain today</div></div>`;
   }).join('');
 }
 function dial(dirFrom, kt, gust) {
@@ -234,7 +234,7 @@ const wy = (lat, z) => { const s = Math.sin(rad(lat)); return (0.5 - Math.log((1
 function img(url) { return new Promise(res => { const i = new Image(); i.crossOrigin = 'anonymous'; i.onload = () => res(i); i.onerror = () => res(null); i.src = url; }); }
 async function drawTiles(ctx, tpl, z, x0, y0, sc) {
   const tx0 = Math.floor(x0 / 256), ty0 = Math.floor(y0 / 256), tx1 = Math.floor((x0 + ctx.canvas.width / sc) / 256), ty1 = Math.floor((y0 + ctx.canvas.height / sc) / 256), jobs = [];
-  for (let x = tx0; x <= tx1; x++) for (let y = ty0; y <= ty1; y++) jobs.push(img(tpl.replace('{z}', z).replace('{x}', x).replace('{y}', y)).then(im => im && ctx.drawImage(im, (x * 256 - x0) * sc, (y * 256 - y0) * sc, 256 * sc, 256 * sc)));
+  for (let x = tx0; x <= tx1; x++) for (let y = ty0; y <= ty1; y++) jobs.push(img(tpl.replace('{z}', z).replace('{x}', x).replace('{y}', y)).then(im => { if (im) ctx.drawImage(im, (x * 256 - x0) * sc, (y * 256 - y0) * sc, 256 * sc, 256 * sc); return !!im; }));
   const ok = (await Promise.all(jobs)).filter(Boolean).length; return ok;
 }
 async function buildSat() {
