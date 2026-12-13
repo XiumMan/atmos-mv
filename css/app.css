@@ -34,6 +34,7 @@ a{color:inherit}
 .btn.storm.on{background:linear-gradient(135deg,#e11d48,#ea580c);box-shadow:0 0 26px rgba(244,63,94,.75),0 0 0 3px rgba(244,63,94,.25)}
 .btn.w3d.on{background:linear-gradient(135deg,rgba(14,165,233,.92),rgba(16,185,129,.9));border-color:rgba(255,255,255,.35);box-shadow:0 0 22px rgba(91,157,255,.45)}
 .btn.icon{padding:0 12px}
+.btn.tvlive{text-decoration:none;background:linear-gradient(135deg,rgba(37,99,235,.92),rgba(14,165,233,.9));border-color:rgba(147,197,253,.55);box-shadow:0 0 18px rgba(59,130,246,.4)}
 .pill{display:inline-flex;align-items:center;gap:6px;min-height:34px;padding:0 11px;border-radius:999px;font:700 11px var(--mono);border:1px solid var(--line);background:var(--glass)}
 .pill.red{background:rgba(244,63,94,.22);border-color:rgba(244,63,94,.55);color:#fecdd3;animation:pulse 1.6s infinite}
 .pill.amb{background:rgba(245,158,11,.2);border-color:rgba(245,158,11,.5);color:#fde68a}
@@ -126,11 +127,13 @@ body.radar #rail,body.radar .cam{display:none!important}
 #fab{display:none}
 @media (max-width:899px){
   #fab{position:fixed;right:8px;bottom:calc(var(--sheet-vis) + 10px);z-index:22;display:flex;flex-direction:column;gap:7px;transition:opacity .2s}
-  #fab button{width:44px;height:44px;border-radius:14px;display:grid;place-items:center;border:1px solid var(--line);background:var(--glass);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);color:#cbd5e1;position:relative}
-  #fab button svg{width:19px;height:19px}
+  #fab a{text-decoration:none}
+  .btn.tvlive{display:none}
+  #fab button,#fab a{width:44px;height:44px;border-radius:14px;display:grid;place-items:center;border:1px solid var(--line);background:var(--glass);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);color:#cbd5e1;position:relative}
+  #fab a svg,#fab button svg{width:19px;height:19px}
   #fab button.on{background:rgba(91,157,255,.24);border-color:rgba(91,157,255,.6);color:#fff}
   #fab button#fabFx.on{background:rgba(168,85,247,.28);border-color:rgba(192,132,252,.7)}
-  #fab button i{position:absolute;top:5px;right:5px;width:8px;height:8px;border-radius:50%;border:1.5px solid #050811}
+  #fab a i,#fab button i{position:absolute;top:5px;right:5px;width:8px;height:8px;border-radius:50%;border:1.5px solid #050811}
   #fab small{position:absolute;bottom:2px;left:0;right:0;font:800 7.5px var(--mono);letter-spacing:.03em;color:var(--mut);text-align:center}
   #fab button.on small{color:#e0f2fe}
   body.sheet-full #fab,body.clean #fab{opacity:0;pointer-events:none}

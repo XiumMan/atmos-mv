@@ -1,0 +1,397 @@
+/* ATMOS // MV LIVE — the Maldives weather channel.
+   A full-screen, auto-cycling broadcast of live data:
+     Open-Meteo forecast + marine (free tier, non-commercial), NASA GIBS Himawari-9 infrared + Esri imagery,
+     GDACS active cyclones and IMD bulletins (data/*.json prepared by the GitHub Action), and the site's news feed.
+   Music comes from js/live-music.js (generated in the browser).
+   Unofficial: not a warning service.                                                                          */
+'use strict';
+(() => {
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const num = v => (typeof v === 'number' && isFinite(v)) ? v : null;
+const r0 = v => num(v) == null ? '--' : Math.round(v);
+const r1 = v => num(v) == null ? '--' : (Math.round(v * 10) / 10).toFixed(1);
+const p2 = n => String(n).padStart(2, '0');
+const rad = d => d * Math.PI / 180, deg = r => r * 180 / Math.PI;
+const COMPASS = ['N', 'NNE', 'NE', 'ENE', 'E', 'ESE', 'SE', 'SSE', 'S', 'SSW', 'SW', 'WSW', 'W', 'WNW', 'NW', 'NNW'];
+const compass = d => num(d) == null ? '--' : COMPASS[Math.round(((d % 360) + 360) % 360 / 22.5) % 16];
+const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'], MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const mvt = ms => new Date(ms + 5 * 3600e3);                       // read with getUTC*: Maldives time is UTC+5, no DST
+const hhmm = ms => { const d = mvt(ms); return p2(d.getUTCHours()) + ':' + p2(d.getUTCMinutes()); };
+function hav(a, b, c, d) { const x = Math.sin(rad(c - a) / 2) ** 2 + Math.cos(rad(a)) * Math.cos(rad(c)) * Math.sin(rad(d - b) / 2) ** 2; return 6371 * 2 * Math.atan2(Math.sqrt(x), Math.sqrt(1 - x)); }
+function brg(a, b, c, d) { const y = Math.sin(rad(d - b)) * Math.cos(rad(c)), x = Math.cos(rad(a)) * Math.sin(rad(c)) - Math.sin(rad(a)) * Math.cos(rad(c)) * Math.cos(rad(d - b)); return (deg(Math.atan2(y, x)) + 360) % 360; }
+const Q = new URLSearchParams(location.search);
+const MOCK = Q.get('mock');            // tests only: ?mock=1 reads fixtures from the same paths (routes are faked by the test)
+
+/* ---------------- places ---------------- */
+const MALE = { lat: 4.1755, lon: 73.5093 };
+const ST = [
+  ['Dhidhdhoo', 'Haa Alif', 6.887, 73.114], ['Funadhoo', 'Shaviyani', 6.150, 73.290], ['Eydhafushi', 'Baa', 5.103, 73.070],
+  ['Malé', 'Kaafu', 4.1755, 73.5093], ['Felidhoo', 'Vaavu', 3.472, 73.546], ['Kudahuvadhoo', 'Dhaalu', 2.671, 72.894],
+  ['Fonadhoo', 'Laamu', 1.833, 73.502], ['Thinadhoo', 'Gaafu Dhaalu', 0.530, 72.996], ['Fuvahmulah', 'Gnaviyani', -0.298, 73.424], ['Addu City', 'Seenu', -0.693, 73.155]
+].map(([name, atoll, lat, lon]) => ({ name, atoll, lat, lon }));
+const MI = 3;   // Malé
+const SEA = [['Northern atolls', 6.40, 73.60], ['Off Malé', 4.10, 73.62], ['Southern atolls', 0.20, 73.60]].map(([name, lat, lon]) => ({ name, lat, lon }));
+
+/* ---------------- data ---------------- */
+const D = { wx: null, sea: null, cyc: [], imd: null, news: [], at: {}, err: {} };
+async function getJSON(url, ms = 20000) {
+  const c = new AbortController(), t = setTimeout(() => c.abort(), ms);
+  try { const r = await fetch(url, { signal: c.signal }); if (!r.ok) throw new Error('HTTP ' + r.status); const j = await r.json(); if (j && j.error) throw new Error(j.reason || 'error'); return j; }
+  finally { clearTimeout(t); }
+}
+async function getData(name, maxAge) {
+  if (!/^https?:$/.test(location.protocol)) return null;
+  try { const j = await getJSON('data/' + name + '?t=' + Math.floor(Date.now() / 300e3)); if (maxAge && (!j.at || Date.now() - j.at > maxAge)) return null; return j; } catch (_) { return null; }
+}
+const OM = 'https://api.open-meteo.com/v1/forecast', OMM = 'https://marine-api.open-meteo.com/v1/marine';
+const lats = L => L.map(p => p.lat).join(','), lons = L => L.map(p => p.lon).join(',');
+async function loadWx() {
+  const u = `${OM}?latitude=${lats(ST)}&longitude=${lons(ST)}&timezone=Indian%2FMaldives&wind_speed_unit=kn&forecast_days=7&forecast_hours=25&timeformat=unixtime` +
+    '&current=temperature_2m,apparent_temperature,relative_humidity_2m,precipitation,weather_code,cloud_cover,pressure_msl,wind_speed_10m,wind_direction_10m,wind_gusts_10m,is_day,uv_index' +
+    '&hourly=temperature_2m,precipitation_probability,precipitation,weather_code,wind_speed_10m,wind_direction_10m,wind_gusts_10m,is_day' +
+    '&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum,precipitation_probability_max,wind_speed_10m_max,wind_gusts_10m_max,wind_direction_10m_dominant,sunrise,sunset,uv_index_max';
+  try { const j = await getJSON(u); D.wx = Array.isArray(j) ? j : [j]; D.at.wx = Date.now(); delete D.err.wx; }
+  catch (e) { D.err.wx = e.message; console.warn('[LIVE] forecast', e); }
+}
+async function loadSea() {
+  const u = `${OMM}?latitude=${lats(SEA)}&longitude=${lons(SEA)}&timezone=Indian%2FMaldives&forecast_days=2&timeformat=unixtime` +
+    '&current=wave_height,wave_direction,wave_period,swell_wave_height,swell_wave_direction,swell_wave_period,sea_surface_temperature&daily=wave_height_max';
+  try { const j = await getJSON(u); D.sea = Array.isArray(j) ? j : [j]; D.at.sea = Date.now(); delete D.err.sea; }
+  catch (e) { D.err.sea = e.message; console.warn('[LIVE] marine', e); }
+}
+async function loadTropics() {
+  let list = null;
+  const sv = await getData('gdacs.json', 3 * 3600e3);
+  if (sv && sv.list) list = sv.list;
+  else { try { list = await getJSON('https://www.gdacs.org/gdacsapi/api/events/geteventlist/SEARCH?eventlist=TC', 15000); } catch (_) {} }
+  const now = Date.now();
+  if (list) {
+    D.cyc = (list.features || []).map(f => {
+      const p = f.properties || {}, c = f.geometry && f.geometry.coordinates, sd = p.severitydata || {};
+      if (!c || !(p.iscurrent === true || p.iscurrent === 'true' || Date.parse(p.todate || '') > now - 36 * 3600e3)) return null;
+      const lon = +c[0], lat = +c[1]; if (!(lon > 25 && lon < 140 && lat > -45 && lat < 35)) return null;   // Indian Ocean and neighbours
+      return { name: String(p.eventname || p.name || 'Tropical cyclone').replace(/^Tropical Cyclone\s+/i, ''), lat, lon, alert: p.alertlevel || '', wind: num(+sd.severity), unit: sd.severityunit || 'km/h', wtxt: sd.severitytext || '',
+        km: hav(MALE.lat, MALE.lon, lat, lon), dir: compass(brg(MALE.lat, MALE.lon, lat, lon)), to: Date.parse(p.todate || '') || now };
+    }).filter(Boolean).sort((a, b) => a.km - b.km);
+    D.at.cyc = now;
+  }
+  // The latest IMD bulletin about a system near the Maldives, if it is recent
+  const b = await getData('bulletins.json');
+  const last = b && (b.bulletins || []).slice(-1)[0];
+  D.imd = last && last.obs && now - last.obs.t < 36 * 3600e3 && !(b.nat || []).some(x => x.end && (x.pub || 0) > last.obs.t) ? last : null;
+}
+async function loadNews() {
+  const j = await getData('feeds.json', 8 * 3600e3); if (!j) return;
+  const since = Date.now() - 2 * 864e5, seen = new Set();
+  D.news = (j.items || []).filter(i => i.title && (!i.t || i.t > since)).sort((a, b) => (b.t || 0) - (a.t || 0))
+    .filter(i => { const k = i.title.toLowerCase().slice(0, 60); if (seen.has(k)) return false; seen.add(k); return true; }).slice(0, 14);
+}
+
+/* ---------------- weather words and icons ---------------- */
+function wmo(c) {
+  if (c == null) return ['--', 'cloud'];
+  if (c === 0) return ['Clear', 'clear'];
+  if (c === 1) return ['Mainly clear', 'clear'];
+  if (c === 2) return ['Partly cloudy', 'partly'];
+  if (c === 3) return ['Overcast', 'cloud'];
+  if (c === 45 || c === 48) return ['Mist', 'fog'];
+  if (c >= 51 && c <= 57) return ['Drizzle', 'drizzle'];
+  if (c === 61 || c === 66) return ['Light rain', 'drizzle'];
+  if (c === 63) return ['Rain', 'rain'];
+  if (c === 65 || c === 67) return ['Heavy rain', 'heavy'];
+  if (c === 80) return ['Showers', 'rain'];
+  if (c === 81) return ['Heavy showers', 'heavy'];
+  if (c === 82) return ['Torrential showers', 'heavy'];
+  if (c >= 95) return ['Thunderstorms', 'thunder'];
+  return ['Cloudy', 'cloud'];
+}
+const SUN = '<g class="i-sun"><circle cx="32" cy="32" r="11" fill="#fcd34d"/><g class="i-rays" stroke="#fcd34d" stroke-width="3.2" stroke-linecap="round">' +
+  [0, 45, 90, 135, 180, 225, 270, 315].map(a => { const x = Math.cos(rad(a)), y = Math.sin(rad(a)); return `<line x1="${32 + x * 16}" y1="${32 + y * 16}" x2="${32 + x * 22}" y2="${32 + y * 22}"/>`; }).join('') + '</g></g>';
+const MOON = '<path d="M40 14a17 17 0 1 0 12 28 14 14 0 0 1-12-28z" fill="#c7d2fe"/>';
+const CLOUD = (x = 0, y = 0, f = '#e2e8f0', s = 1) => `<path transform="translate(${x} ${y}) scale(${s})" d="M18 46h28a10 10 0 0 0 0-20 14 14 0 0 0-27-3 11 11 0 0 0-1 23z" fill="${f}"/>`;
+function icon(kind, day = true, cls = '') {
+  const orb = day ? SUN : MOON; let b = '';
+  if (kind === 'clear') b = orb;
+  else if (kind === 'partly') b = `<g transform="translate(-8 -8) scale(.8)">${orb}</g>` + CLOUD(4, 6, '#e2e8f0', .92);
+  else if (kind === 'cloud') b = CLOUD(-8, -4, '#94a3b8', .9) + CLOUD(2, 2, '#e2e8f0', .95);
+  else if (kind === 'fog') b = CLOUD(0, -6, '#cbd5e1') + '<g stroke="#94a3b8" stroke-width="3" stroke-linecap="round"><line x1="14" y1="50" x2="50" y2="50"/><line x1="18" y1="57" x2="46" y2="57"/></g>';
+  else {
+    const n = kind === 'drizzle' ? 3 : kind === 'rain' ? 4 : 6, col = kind === 'thunder' ? '#94a3b8' : '#cbd5e1';
+    b = CLOUD(0, -8, kind === 'heavy' || kind === 'thunder' ? '#64748b' : col);
+    b += '<g class="i-drops" stroke="#60a5fa" stroke-width="2.6" stroke-linecap="round">' + [...Array(n)].map((_, i) => { const x = 18 + i * (28 / Math.max(1, n - 1)); return `<line style="animation-delay:${(i * .17).toFixed(2)}s" x1="${x}" y1="44" x2="${x - 3}" y2="${kind === 'drizzle' ? 49 : 53}"/>`; }).join('') + '</g>';
+    if (kind === 'thunder') b += '<path class="i-bolt" d="M34 38l-8 12h7l-3 10 11-14h-7l4-8z" fill="#facc15"/>';
+  }
+  return `<svg class="wxi ${cls}" viewBox="0 0 64 64" aria-hidden="true">${b}</svg>`;
+}
+function seaState(h) {
+  if (num(h) == null) return '--';
+  return h < 0.1 ? 'Calm' : h < 0.5 ? 'Smooth' : h < 1.25 ? 'Slight' : h < 2.5 ? 'Moderate' : h < 4 ? 'Rough' : h < 6 ? 'Very rough' : 'High';
+}
+function beaufort(kt) {
+  if (num(kt) == null) return '';
+  const B = [1, 3, 6, 10, 16, 21, 27, 33, 40, 47, 55, 63], W = ['Calm', 'Light air', 'Light breeze', 'Gentle breeze', 'Moderate breeze', 'Fresh breeze', 'Strong breeze', 'Near gale', 'Gale', 'Strong gale', 'Storm', 'Violent storm', 'Hurricane force'];
+  let i = 0; while (i < B.length && kt >= B[i]) i++; return W[i];
+}
+const cur = i => D.wx && D.wx[i] && D.wx[i].current || null;
+
+/* ---------------- scene renderers ---------------- */
+function renderNow() {
+  const c = cur(MI), w = D.wx && D.wx[MI]; if (!c) { if (D.err.wx) $('nowC').textContent = 'Weather data is unavailable right now, retrying shortly'; return; }
+  const [txt, k] = wmo(c.weather_code), day = !!c.is_day;
+  $('nowIco').innerHTML = icon(k, day, 'big'); $('nowT').textContent = r0(c.temperature_2m); $('nowC').textContent = txt;
+  $('nowF').textContent = `Feels like ${r0(c.apparent_temperature)}°C · updated ${hhmm((c.time || Date.now() / 1000) * 1000)} MVT`;
+  const d = w.daily || {}, tile = (l, v, s = '') => `<div class="nk"><div class="nl">${l}</div><div class="nv">${v}</div><div class="ns">${s}</div></div>`;
+  $('nowGrid').innerHTML = [
+    tile('Wind', `${r0(c.wind_speed_10m)} kt`, `from ${compass(c.wind_direction_10m)} · ${beaufort(c.wind_speed_10m)}`),
+    tile('Gusts', `${r0(c.wind_gusts_10m)} kt`, 'peak today ' + r0((d.wind_gusts_10m_max || [])[0]) + ' kt'),
+    tile('Humidity', `${r0(c.relative_humidity_2m)}%`, `cloud ${r0(c.cloud_cover)}%`),
+    tile('Pressure', `${r0(c.pressure_msl)} hPa`, 'sea level'),
+    tile('Rain today', `${r1((d.precipitation_sum || [])[0])} mm`, `chance ${r0((d.precipitation_probability_max || [])[0])}%`),
+    tile('Sun', `${hhmm((d.sunrise || [0])[0] * 1000)} · ${hhmm((d.sunset || [0])[0] * 1000)}`, `UV max ${r0((d.uv_index_max || [])[0])}`)
+  ].join('');
+}
+function renderAtolls() {
+  if (!D.wx) return;
+  $('atlGrid').innerHTML = ST.map((s, i) => {
+    const c = cur(i); if (!c) return '';
+    const [txt, k] = wmo(c.weather_code), d = D.wx[i].daily || {};
+    return `<div class="atl${i === MI ? ' me' : ''}" style="--i:${i}"><div class="an"><b>${esc(s.name)}</b><span>${esc(s.atoll)}</span></div>${icon(k, !!c.is_day)}
+      <div class="at">${r0(c.temperature_2m)}°</div><div class="aw mono">${compass(c.wind_direction_10m)} ${r0(c.wind_speed_10m)} kt</div><div class="ar">${esc(txt)} · ${r0((d.precipitation_probability_max || [])[0])}% rain</div></div>`;
+  }).join('');
+}
+function dial(dirFrom, kt, gust) {
+  const ticks = [...Array(72)].map((_, i) => { const a = rad(i * 5 - 90), L = i % 18 === 0 ? 12 : i % 2 === 0 ? 7 : 4; return `<line x1="${100 + Math.cos(a) * 88}" y1="${100 + Math.sin(a) * 88}" x2="${100 + Math.cos(a) * (88 - L)}" y2="${100 + Math.sin(a) * (88 - L)}"/>`; }).join('');
+  const lab = ['N', 'E', 'S', 'W'].map((t, i) => { const a = rad(i * 90 - 90); return `<text x="${100 + Math.cos(a) * 66}" y="${100 + Math.sin(a) * 66 + 5}">${t}</text>`; }).join('');
+  const g = Math.min(1, (gust || 0) / 60), arc = 2 * Math.PI * 94 * g;
+  return `<circle cx="100" cy="100" r="94" class="d-gtrack"/><circle cx="100" cy="100" r="94" class="d-gust" stroke-dasharray="${arc} 999" transform="rotate(-90 100 100)"/>
+    <g class="d-ticks">${ticks}</g><g class="d-lab">${lab}</g>
+    <g class="d-arrow" style="transform:rotate(${(dirFrom || 0) + 180}deg)"><path d="M100 30l12 26h-8v52h-8V56h-8z"/></g>`;
+}
+function renderSea() {
+  const c = cur(MI);
+  if (c) { $('windDial').innerHTML = dial(c.wind_direction_10m, c.wind_speed_10m, c.wind_gusts_10m); $('windKt').textContent = r0(c.wind_speed_10m); $('windDir').textContent = `from ${compass(c.wind_direction_10m)} · gusts ${r0(c.wind_gusts_10m)} kt`; }
+  const cards = SEA.map((p, i) => {
+    const s = D.sea && D.sea[i] && D.sea[i].current, dmax = D.sea && D.sea[i] && D.sea[i].daily && D.sea[i].daily.wave_height_max;
+    if (!s) return `<div class="sc"><div class="sn">${esc(p.name)}</div><div class="sv">--</div><div class="ss">${D.err.sea ? 'marine data unavailable' : 'loading…'}</div></div>`;
+    const st = seaState(s.wave_height);
+    return `<div class="sc ${/Rough|Very|High/.test(st) ? 'warn' : ''}"><div class="sn">${esc(p.name)}</div><div class="sv">${r1(s.wave_height)} m <small>${st}</small></div>
+      <div class="ss mono">Swell ${r1(s.swell_wave_height)} m from ${compass(s.swell_wave_direction)} · ${r0(s.swell_wave_period)} s</div>
+      <div class="ss mono">Sea ${r1(s.sea_surface_temperature)}°C · up to ${r1(Math.max(...(dmax || [NaN]).filter(num)))} m in 48 h</div></div>`;
+  });
+  $('seaCards').innerHTML = cards.join('');
+}
+function render24() {
+  const w = D.wx && D.wx[MI], h = w && w.hourly; if (!h || !h.time) return;
+  const n = Math.min(25, h.time.length), T = h.temperature_2m.slice(0, n), P = h.precipitation_probability.slice(0, n), R = h.precipitation.slice(0, n);
+  const lo = Math.floor(Math.min(...T.filter(num)) - 1), hi = Math.ceil(Math.max(...T.filter(num)) + 1), W = 1200, H = 420, top = 60, bot = 340;
+  const X = i => 40 + i * (W - 80) / (n - 1), Y = t => bot - (t - lo) / Math.max(1, hi - lo) * (bot - top);
+  const line = T.map((t, i) => `${i ? 'L' : 'M'}${X(i).toFixed(1)} ${Y(t).toFixed(1)}`).join(' ');
+  const bars = P.map((p, i) => `<rect class="c-bar" x="${X(i) - 14}" y="${bot - (p || 0) * 1.6}" width="28" height="${(p || 0) * 1.6}" rx="4" style="--d:${i * 25}ms"/>`).join('');
+  const labs = T.map((t, i) => i % 3 ? '' : `<text class="c-t" x="${X(i)}" y="${Y(t) - 16}">${r0(t)}°</text><text class="c-h" x="${X(i)}" y="${H - 30}">${hhmm(h.time[i] * 1000)}</text>${R[i] >= 0.2 ? `<text class="c-r" x="${X(i)}" y="${bot + 0}">${r1(R[i])}mm</text>` : ''}`).join('');
+  $('h24Chart').innerHTML = `<defs><linearGradient id="tg" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#fb923c" stop-opacity=".45"/><stop offset="1" stop-color="#fb923c" stop-opacity="0"/></linearGradient></defs>
+    ${bars}<path class="c-area" d="${line} L${X(n - 1)} ${bot} L${X(0)} ${bot} Z" fill="url(#tg)"/><path class="c-line" d="${line}"/>${T.map((t, i) => i % 3 ? '' : `<circle class="c-dot" cx="${X(i)}" cy="${Y(t)}" r="6"/>`).join('')}${labs}`;
+  $('h24Strip').innerHTML = [0, 3, 6, 9, 12, 15, 18, 21, 24].filter(i => i < n).map(i => `<div><span class="mono">${hhmm(h.time[i] * 1000)}</span>${icon(wmo(h.weather_code[i])[1], !!h.is_day[i])}<b>${r0(h.wind_speed_10m[i])} kt</b><em>${compass(h.wind_direction_10m[i])}</em></div>`).join('');
+}
+function renderWeek() {
+  const d = D.wx && D.wx[MI] && D.wx[MI].daily; if (!d || !d.time) return;
+  $('wkGrid').innerHTML = d.time.slice(0, 7).map((t, i) => {
+    const dd = mvt(t * 1000), [txt, k] = wmo(d.weather_code[i]);
+    return `<div class="wk" style="--i:${i}"><div class="wd">${i === 0 ? 'Today' : DAYS[dd.getUTCDay()]}<span>${dd.getUTCDate()} ${MON[dd.getUTCMonth()]}</span></div>${icon(k, true)}
+      <div class="wt"><b>${r0(d.temperature_2m_max[i])}°</b><span>${r0(d.temperature_2m_min[i])}°</span></div><div class="wx">${esc(txt)}</div>
+      <div class="wr mono">☂ ${r0(d.precipitation_probability_max[i])}% · ${r1(d.precipitation_sum[i])} mm</div><div class="wr mono">${compass(d.wind_direction_10m_dominant[i])} ${r0(d.wind_speed_10m_max[i])}–${r0(d.wind_gusts_10m_max[i])} kt</div></div>`;
+  }).join('');
+}
+function renderTrop() {
+  const box = $('tropWrap'), near = D.cyc.filter(c => c.km < 4000), imd = D.imd;
+  // Mini map of the Indian Ocean: lon 40..110, lat -30..30 (plate carrée)
+  const MX = lon => (lon - 40) / 70 * 700, MY = lat => (30 - lat) / 60 * 520;
+  const dots = D.cyc.filter(c => c.lon > 40 && c.lon < 110 && c.lat > -30 && c.lat < 30).map(c => `<g class="tm-c ${String(c.alert).toLowerCase()}" transform="translate(${MX(c.lon)} ${MY(c.lat)})"><circle r="16" class="tm-ring"/><path d="M0-9c-5 0-9 4-9 9M0 9c5 0 9-4 9-9" class="tm-sp"/><text y="-22">${esc(c.name)}</text></g>`).join('');
+  const imdDot = imd ? `<g class="tm-c red" transform="translate(${MX(imd.obs.lon)} ${MY(imd.obs.lat)})"><circle r="16" class="tm-ring"/><path d="M0-9c-5 0-9 4-9 9M0 9c5 0 9-4 9-9" class="tm-sp"/><text y="-22">IMD</text></g>` : '';
+  const grid = [...Array(8)].map((_, i) => `<line x1="${MX(40 + i * 10)}" y1="0" x2="${MX(40 + i * 10)}" y2="520"/>`).join('') + [...Array(7)].map((_, i) => `<line x1="0" y1="${MY(30 - i * 10)}" x2="700" y2="${MY(30 - i * 10)}"/>`).join('');
+  const map = `<svg class="trop-map" viewBox="0 0 700 520"><g class="tm-g">${grid}</g><text class="tm-eq" x="6" y="${MY(0) - 6}">EQUATOR</text>
+    <g class="tm-mv" transform="translate(${MX(73.3)} ${MY(3.2)})"><ellipse rx="6" ry="38"/><text x="14" y="4">MALDIVES</text></g>
+    <text class="tm-land" x="${MX(78)}" y="${MY(21)}">INDIA</text><text class="tm-land" x="${MX(80.7)}" y="${MY(7.8)}">SRI LANKA</text><text class="tm-land" x="${MX(43)}" y="${MY(20)}">ARABIAN SEA</text><text class="tm-land" x="${MX(86)}" y="${MY(17)}">BAY OF BENGAL</text>${dots}${imdDot}</svg>`;
+  let list;
+  if (!near.length && !imd) list = `<div class="trop-clear"><div class="tc-ok">ALL CLEAR</div><p>GDACS lists no active tropical cyclone within 4,000 km of Malé.</p><p class="mut">Depressions can form before they are listed. Watch the Maldives Meteorological Service and IMD for the first word.</p>${D.cyc.length ? `<p class="mut">Elsewhere: ${D.cyc.slice(0, 3).map(c => esc(c.name) + ' (' + Math.round(c.km).toLocaleString() + ' km ' + c.dir + ')').join(', ')}.</p>` : ''}</div>`;
+  else list = '<div class="trop-list">' + (imd ? `<div class="tl red"><b>IMD: ${esc(imd.obs.cat || imd.label || 'system')}</b><span>${r1(imd.obs.lat)}°N ${r1(imd.obs.lon)}°E · ${Math.round(hav(MALE.lat, MALE.lon, imd.obs.lat, imd.obs.lon)).toLocaleString()} km ${compass(brg(MALE.lat, MALE.lon, imd.obs.lat, imd.obs.lon))} of Malé · bulletin ${hhmm(imd.obs.t)} MVT</span></div>` : '') +
+    near.slice(0, 4).map(c => `<div class="tl ${esc(String(c.alert).toLowerCase())}"><b>${esc(c.name)}</b><span>${Math.round(c.km).toLocaleString()} km ${c.dir} of Malé${c.wind != null ? ' · ' + Math.round(c.wind) + ' ' + esc(c.unit) : ''}${c.alert ? ' · GDACS ' + esc(c.alert) : ''}</span></div>`).join('') + '<p class="mut">Positions from GDACS and IMD. Follow the Maldives Meteorological Service and NDMA for alerts.</p></div>';
+  box.innerHTML = map + list;
+}
+
+/* ---------------- satellite loop ---------------- */
+const SAT = { z: 5, box: [66.5, -3.5, 80.5, 9.5], frames: [], idx: 0, timer: 0, built: 0, busy: false };
+const wx = (lon, z) => (lon + 180) / 360 * 256 * 2 ** z;
+const wy = (lat, z) => { const s = Math.sin(rad(lat)); return (0.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI)) * 256 * 2 ** z; };
+function img(url) { return new Promise(res => { const i = new Image(); i.crossOrigin = 'anonymous'; i.onload = () => res(i); i.onerror = () => res(null); i.src = url; }); }
+async function drawTiles(ctx, tpl, z, x0, y0, sc) {
+  const tx0 = Math.floor(x0 / 256), ty0 = Math.floor(y0 / 256), tx1 = Math.floor((x0 + ctx.canvas.width / sc) / 256), ty1 = Math.floor((y0 + ctx.canvas.height / sc) / 256), jobs = [];
+  for (let x = tx0; x <= tx1; x++) for (let y = ty0; y <= ty1; y++) jobs.push(img(tpl.replace('{z}', z).replace('{x}', x).replace('{y}', y)).then(im => im && ctx.drawImage(im, (x * 256 - x0) * sc, (y * 256 - y0) * sc, 256 * sc, 256 * sc)));
+  const ok = (await Promise.all(jobs)).filter(Boolean).length; return ok;
+}
+async function buildSat() {
+  if (SAT.busy) return; SAT.busy = true;
+  try {
+    const cv = $('satCv'), z = SAT.z, [w0, s0, e0, n0] = SAT.box;
+    const x0 = wx(w0, z), y0 = wy(n0, z), sc = cv.width / (wx(e0, z) - x0);
+    cv.height = Math.round((wy(s0, z) - y0) * sc);
+    const base = document.createElement('canvas'); base.width = cv.width; base.height = cv.height;
+    const bc = base.getContext('2d'); bc.fillStyle = '#071630'; bc.fillRect(0, 0, base.width, base.height);
+    await drawTiles(bc, 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', z, x0, y0, sc);
+    bc.fillStyle = 'rgba(4,10,26,.45)'; bc.fillRect(0, 0, base.width, base.height);
+    const end = Math.floor((Date.now() - 70 * 60e3) / 600e3) * 600e3, frames = [];
+    for (let i = 0; i < 13; i++) {
+      const t = end - (12 - i) * 30 * 60e3, f = document.createElement('canvas'); f.width = cv.width; f.height = cv.height;
+      const fc = f.getContext('2d'); fc.drawImage(base, 0, 0); fc.globalCompositeOperation = 'screen';
+      const ok = await drawTiles(fc, `https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/Himawari_AHI_Band13_Clean_Infrared/default/${new Date(t).toISOString().slice(0, 19)}Z/GoogleMapsCompatible_Level6/{z}/{y}/{x}.png`, z, x0, y0, sc);
+      fc.globalCompositeOperation = 'source-over'; overlay(fc, z, x0, y0, sc);
+      if (ok) frames.push({ t, c: f });
+    }
+    if (!frames.length) { const f = document.createElement('canvas'); f.width = cv.width; f.height = cv.height; const fc = f.getContext('2d'); fc.drawImage(base, 0, 0); overlay(fc, z, x0, y0, sc); frames.push({ t: 0, c: f }); }
+    SAT.frames = frames; SAT.idx = 0; SAT.built = Date.now(); paintSat();
+  } finally { SAT.busy = false; }
+}
+function overlay(c, z, x0, y0, sc) {
+  const P = (lat, lon) => [(wx(lon, z) - x0) * sc, (wy(lat, z) - y0) * sc];
+  c.strokeStyle = 'rgba(147,197,253,.16)'; c.lineWidth = 1; c.font = '600 13px "JetBrains Mono",monospace'; c.fillStyle = 'rgba(191,219,254,.55)';
+  for (let lon = 68; lon <= 80; lon += 4) { const [x] = P(0, lon); c.beginPath(); c.moveTo(x, 0); c.lineTo(x, c.canvas.height); c.stroke(); c.fillText(lon + '°E', x + 4, c.canvas.height - 8); }
+  for (let lat = -2; lat <= 8; lat += 2) { const [, y] = P(lat, 0); c.beginPath(); c.moveTo(0, y); c.lineTo(c.canvas.width, y); c.stroke(); c.fillText(lat === 0 ? 'EQ' : Math.abs(lat) + '°' + (lat > 0 ? 'N' : 'S'), 6, y - 4); }
+  c.font = '700 15px "Plus Jakarta Sans",system-ui,sans-serif';
+  ST.forEach((s, i) => {
+    const [x, y] = P(s.lat, s.lon); c.beginPath(); c.arc(x, y, i === MI ? 7 : 4.5, 0, 7); c.fillStyle = i === MI ? '#f43f5e' : '#5b9dff'; c.fill(); c.lineWidth = 2; c.strokeStyle = '#fff'; c.stroke();
+    if (i % 2 === 1 || i === MI || i === 0 || i === ST.length - 1) { c.fillStyle = 'rgba(0,0,0,.6)'; c.fillText(s.name, x + 13, y + 6); c.fillStyle = '#fff'; c.fillText(s.name, x + 12, y + 5); }
+  });
+  D.cyc.forEach(cy => { const [x, y] = P(cy.lat, cy.lon); if (x < 0 || y < 0 || x > c.canvas.width || y > c.canvas.height) return; c.strokeStyle = '#f43f5e'; c.lineWidth = 3; c.beginPath(); c.arc(x, y, 16, 0, 7); c.stroke(); c.fillStyle = '#fff'; c.fillText(cy.name, x + 20, y - 12); });
+}
+function paintSat() {
+  const f = SAT.frames[SAT.idx]; if (!f) return;
+  const cv = $('satCv'), ctx = cv.getContext('2d'); ctx.drawImage(f.c, 0, 0);
+  $('satTime').textContent = f.t ? `${DAYS[mvt(f.t).getUTCDay()]} ${hhmm(f.t)} MVT · frame ${SAT.idx + 1}/${SAT.frames.length}` : 'Satellite images unavailable right now';
+}
+function playSat(on) {
+  clearInterval(SAT.timer); if (!on) return;
+  if (!SAT.frames.length || Date.now() - SAT.built > 20 * 60e3) buildSat();
+  SAT.timer = setInterval(() => { if (!SAT.frames.length) return; SAT.idx = (SAT.idx + 1) % (SAT.frames.length + 3); if (SAT.idx >= SAT.frames.length) return; paintSat(); }, 420);   // holds on the latest frame briefly
+}
+
+/* ---------------- ticker ---------------- */
+function tickerItems() {
+  const it = [];
+  const c = cur(MI); if (c) it.push(['now', `Malé now ${r0(c.temperature_2m)}°C, ${wmo(c.weather_code)[0].toLowerCase()}, wind ${compass(c.wind_direction_10m)} ${r0(c.wind_speed_10m)} kt`]);
+  if (D.wx) D.wx.forEach((w, i) => {
+    const d = w.daily || {}, g = (d.wind_gusts_10m_max || [])[0], r = (d.precipitation_sum || [])[0];
+    if (g >= 34) it.push(['alert', `Strong gusts up to ${r0(g)} kt possible today at ${ST[i].name} (${ST[i].atoll})`]);
+    if (r >= 40) it.push(['alert', `Heavy rain possible today at ${ST[i].name}: about ${r0(r)} mm`]);
+  });
+  if (D.sea) D.sea.forEach((s, i) => { const m = Math.max(...((s.daily && s.daily.wave_height_max) || []).filter(num)); if (m >= 2.5) it.push(['alert', `Rough seas: waves up to ${r1(m)} m around the ${SEA[i].name.toLowerCase()}`]); });
+  if (D.imd) it.push(['alert', `IMD: ${D.imd.obs.cat || 'tropical system'} at ${r1(D.imd.obs.lat)}°N ${r1(D.imd.obs.lon)}°E`]);
+  D.cyc.filter(x => x.km < 2500).forEach(x => it.push(['alert', `Tropical cyclone ${x.name}: ${Math.round(x.km).toLocaleString()} km ${x.dir} of Malé`]));
+  if (!D.imd && !D.cyc.some(x => x.km < 2500)) it.push(['ok', 'Tropical watch: no active cyclone near the Maldives']);
+  const d = D.wx && D.wx[MI] && D.wx[MI].daily; if (d && d.time) it.push(['now', `Malé today: high ${r0(d.temperature_2m_max[0])}°, low ${r0(d.temperature_2m_min[0])}°, rain chance ${r0(d.precipitation_probability_max[0])}%. Sunset ${hhmm(d.sunset[0] * 1000)}`]);
+  D.news.forEach(n => it.push(['news', n.title, n.src]));
+  it.push(['note', 'Unofficial channel. For warnings follow the Maldives Meteorological Service and NDMA. Emergency: 119 police · 102 ambulance · 118 fire · 191 coast guard']);
+  return it;
+}
+let tickSig = '';
+function renderTicker() {
+  const items = tickerItems(), sig = JSON.stringify(items); if (sig === tickSig) return; tickSig = sig;
+  const run = $('tkRun');
+  const html = items.map(([k, t, s]) => `<span class="tk ${k}"><i>${k === 'alert' ? 'ALERT' : k === 'news' ? 'NEWS' : k === 'ok' ? 'CLEAR' : k === 'note' ? 'NOTE' : 'WX'}</i><span dir="auto"${/[ހ-޿]/.test(t) ? ' class="dv"' : ''}>${esc(t)}</span>${s ? `<em>${esc(s)}</em>` : ''}</span>`).join('');
+  run.innerHTML = html + html;          // two copies: the loop restarts seamlessly halfway
+  requestAnimationFrame(() => { const w = run.scrollWidth / 2; run.style.setProperty('--tkw', -w + 'px'); run.style.animationDuration = Math.max(30, w / 90) + 's'; });
+}
+
+/* ---------------- scenes ---------------- */
+const SCENES = [...document.querySelectorAll('.scene')];
+const DUR = { sat: 18000, trop: 14000 }, DEF = 12000;
+const RENDER = { now: renderNow, atolls: renderAtolls, sat: () => {}, sea: renderSea, h24: render24, week: renderWeek, trop: renderTrop };
+const TAGS = { now: 'NOW', atolls: 'ATOLLS', sat: 'SATELLITE', sea: 'MARINE', h24: '24 HRS', week: '7 DAYS', trop: 'TROPICS' };
+let si = -1, sTimer = 0, sStart = 0, paused = false;
+const pin = Q.get('scene');
+$('lwDots').innerHTML = SCENES.map(() => '<i><b></b></i>').join('');
+function show(i) {
+  si = (i + SCENES.length) % SCENES.length; const s = SCENES[si], k = s.dataset.scene;
+  SCENES.forEach((x, j) => x.classList.toggle('on', j === si));
+  try { RENDER[k](); } catch (e) { console.warn('[LIVE] render', k, e); }
+  playSat(k === 'sat');
+  $('lwTag').textContent = TAGS[k] || 'LIVE'; $('lwT').textContent = s.dataset.title;
+  $('lwS').textContent = k === 'trop' ? (D.imd || D.cyc.some(c => c.km < 4000) ? 'Active system in the region' : 'No active system near the Maldives') : s.dataset.sub;
+  const lw = $('lower'); lw.classList.remove('in'); void lw.offsetWidth; lw.classList.add('in');
+  [...$('lwDots').children].forEach((d, j) => { d.classList.toggle('on', j === si); d.classList.toggle('done', j < si); });
+  document.body.dataset.scene = k;
+  sStart = Date.now(); schedule();
+}
+function schedule() {
+  clearTimeout(sTimer); const d = DUR[SCENES[si].dataset.scene] || DEF;
+  $('lwDots').style.setProperty('--dur', d + 'ms'); $('lwDots').classList.toggle('paused', paused || !!pin);
+  if (!paused && !pin) sTimer = setTimeout(() => show(si + 1), d);
+}
+function setPaused(p) { paused = p; $('cPauseP').setAttribute('d', p ? 'M8 5v14l11-7z' : 'M6 19h4V5H6zm8-14v14h4V5z'); schedule(); }
+
+/* ---------------- background sky ---------------- */
+function sky() {
+  const c = cur(MI), day = c ? !!c.is_day : (() => { const h = mvt(Date.now()).getUTCHours(); return h >= 6 && h < 18; })();
+  const k = c ? wmo(c.weather_code)[1] : 'clear';
+  document.body.classList.toggle('night', !day); document.body.dataset.wx = k;
+}
+const BG = { drops: [], t: 0 };
+function bgLoop() {
+  const cv = $('bgSky'), ctx = cv.getContext('2d'), dpr = Math.min(1.5, devicePixelRatio || 1);
+  if (cv.width !== Math.round(innerWidth * dpr)) { cv.width = Math.round(innerWidth * dpr); cv.height = Math.round(innerHeight * dpr); }
+  ctx.clearRect(0, 0, cv.width, cv.height);
+  const k = document.body.dataset.wx || 'clear', rain = /rain|heavy|thunder|drizzle/.test(k), n = rain ? (k === 'heavy' || k === 'thunder' ? 260 : k === 'drizzle' ? 80 : 160) : 60;
+  while (BG.drops.length < n) BG.drops.push({ x: Math.random(), y: Math.random(), v: 0.4 + Math.random() * 0.8, s: Math.random() });
+  BG.drops.length = n;
+  if (rain) { ctx.strokeStyle = 'rgba(147,197,253,.22)'; ctx.lineWidth = 1.2 * dpr; ctx.beginPath(); BG.drops.forEach(d => { d.y += d.v * 0.018; d.x -= d.v * 0.003; if (d.y > 1) { d.y = -0.05; d.x = Math.random() * 1.1; } const x = d.x * cv.width, y = d.y * cv.height; ctx.moveTo(x, y); ctx.lineTo(x - 4 * dpr, y + 18 * dpr * d.v); }); ctx.stroke(); }
+  else { BG.drops.forEach(d => { d.x += d.v * 0.00025; if (d.x > 1.05) d.x = -0.05; ctx.fillStyle = `rgba(191,219,254,${0.05 + d.s * 0.12})`; ctx.beginPath(); ctx.arc(d.x * cv.width, (d.y * 0.7) * cv.height, (1 + d.s * 2) * dpr, 0, 7); ctx.fill(); }); }
+  if (k === 'thunder' && Math.random() < 0.004) { document.body.classList.add('flash'); setTimeout(() => document.body.classList.remove('flash'), 120); }
+  if (!matchMedia('(prefers-reduced-motion: reduce)').matches) requestAnimationFrame(bgLoop);
+}
+
+/* ---------------- clock, controls ---------------- */
+function clock() { const d = mvt(Date.now()); $('clkT').textContent = `${p2(d.getUTCHours())}:${p2(d.getUTCMinutes())}`; $('clkD').textContent = `${DAYS[d.getUTCDay()]} ${d.getUTCDate()} ${MON[d.getUTCMonth()]} · MVT`; }
+let wake = null;
+async function keepAwake() { try { if ('wakeLock' in navigator && !wake) { wake = await navigator.wakeLock.request('screen'); wake.addEventListener('release', () => { wake = null; }); } } catch (_) {} }
+function muteIcon() { $('cMuteW').style.opacity = LiveMusic.on ? 1 : 0; $('cMute').classList.toggle('off', !LiveMusic.on); }
+function tune(music) {
+  $('tuneIn').classList.add('gone'); setTimeout(() => $('tuneIn').classList.add('hide'), 600);
+  if (music) { try { LiveMusic.start(); } catch (e) { console.warn('[LIVE] music', e); } }
+  muteIcon(); keepAwake(); if (si < 0) show(pin ? Math.max(0, SCENES.findIndex(s => s.dataset.scene === pin)) : 0);
+}
+$('tiGo').onclick = () => tune(true);
+$('tiQuiet').onclick = () => tune(false);
+$('cNext').onclick = () => show(si + 1);
+$('cPrev').onclick = () => show(si - 1);
+$('cPause').onclick = () => setPaused(!paused);
+$('cMute').onclick = () => { LiveMusic.on ? LiveMusic.setOn(false) : LiveMusic.start(); muteIcon(); };
+$('cFull').onclick = () => { const d = document; if (d.fullscreenElement) d.exitFullscreen(); else (d.documentElement.requestFullscreen || d.documentElement.webkitRequestFullscreen || (() => {})).call(d.documentElement); };
+addEventListener('keydown', e => {
+  if (!$('tuneIn').classList.contains('hide') && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); return tune(true); }
+  if (e.key === 'ArrowRight') show(si + 1); else if (e.key === 'ArrowLeft') show(si - 1);
+  else if (e.key === ' ') { e.preventDefault(); setPaused(!paused); } else if (e.key === 'm' || e.key === 'M') $('cMute').onclick(); else if (e.key === 'f' || e.key === 'F') $('cFull').onclick();
+});
+let idle = 0;
+const wakeUi = () => { document.body.classList.remove('idle'); clearTimeout(idle); idle = setTimeout(() => document.body.classList.add('idle'), 3500); };
+['mousemove', 'touchstart', 'keydown'].forEach(ev => addEventListener(ev, wakeUi, { passive: true })); wakeUi();
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { keepAwake(); refresh(true); } });
+
+/* ---------------- boot & refresh ---------------- */
+const last = {};
+async function refresh(force) {
+  const due = (k, ms) => force || !last[k] || Date.now() - last[k] > ms, jobs = [];
+  if (due('wx', 10 * 60e3)) { last.wx = Date.now(); jobs.push(loadWx()); }
+  if (due('sea', 30 * 60e3)) { last.sea = Date.now(); jobs.push(loadSea()); }
+  if (due('trop', 15 * 60e3)) { last.trop = Date.now(); jobs.push(loadTropics().catch(e => console.warn('[LIVE] tropics', e))); }
+  if (due('news', 15 * 60e3)) { last.news = Date.now(); jobs.push(loadNews().catch(() => {})); }
+  await Promise.all(jobs);
+  sky(); renderTicker();
+  if (si >= 0) { const k = SCENES[si].dataset.scene; if (k !== 'sat') try { RENDER[k](); } catch (_) {} }
+  document.body.classList.toggle('stale', !!D.err.wx && !D.wx);
+}
+clock(); setInterval(clock, 1000);
+bgLoop();
+refresh(true).then(() => { if (si >= 0) return; renderNow(); });
+setInterval(refresh, 60e3);
+buildSat();
+if (Q.has('autoplay') || pin) tune(false);   // ?autoplay for screens with no one to tap (music still needs a tap)
+})();

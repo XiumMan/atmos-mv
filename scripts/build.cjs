@@ -18,7 +18,7 @@ const NO_DATA = process.argv.includes('--no-data');
 const STORM_SINCE = Date.UTC(2026, 11, 5);
 const PARSER_VERSION = 3;                    // bump when js/imd-parse.js changes: every bulletin is read again    // archive entries older than this belong to earlier storms
 const UA = 'ATMOS-MV/7 (public, non-commercial cyclone dashboard; GitHub Actions)';
-const STATIC = ['index.html', 'css', 'js', 'manifest.webmanifest', 'icon.svg', 'icon-192.png', 'icon-512.png', 'og.png', 'sw.js', 'robots.txt', 'sitemap.xml'];
+const STATIC = ['index.html', 'live.html', 'css', 'js', 'manifest.webmanifest', 'icon.svg', 'icon-192.png', 'icon-512.png', 'og.png', 'sw.js', 'robots.txt', 'sitemap.xml'];
 const log = (...a) => console.log('[build]', ...a);
 const BUILD_ID = Date.now().toString(36);
 const sleep = ms => new Promise(r => setTimeout(r, ms));

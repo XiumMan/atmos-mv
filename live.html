@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>ATMOS // MV LIVE — Maldives weather channel</title>
+<meta name="description" content="ATMOS MV LIVE: a non-stop weather channel for the Maldives. Malé and atoll conditions, satellite, wind and sea, the next 24 hours, the week ahead and any tropical system nearby. Unofficial — follow the Maldives Meteorological Service and NDMA." />
+<meta name="theme-color" content="#040a1a" />
+<meta name="atmos-build" content="__BUILD__" />
+<meta name="color-scheme" content="dark" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<meta property="og:type" content="website" />
+<meta property="og:title" content="ATMOS // MV LIVE — Maldives weather channel" />
+<meta property="og:description" content="Live Maldives weather, satellite, sea state and tropical watch, around the clock. Unofficial." />
+<meta property="og:image" content="__SITE_URL__og.png" />
+<meta property="og:url" content="__SITE_URL__live.html" />
+<link rel="canonical" href="__SITE_URL__live.html" />
+<meta name="twitter:card" content="summary_large_image" />
+<link rel="manifest" href="manifest.webmanifest" />
+<link rel="icon" href="icon.svg" type="image/svg+xml" />
+<link rel="apple-touch-icon" href="icon-192.png" />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Plus+Jakarta+Sans:wght@400;600;700;800&family=Noto+Sans+Thaana:wght@400;700&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="css/live.css" />
+</head>
+<body class="tv">
+<div id="bg" aria-hidden="true"><canvas id="bgSky"></canvas></div>
+
+<header class="tv-top">
+  <a class="tv-brand" href="./" title="Back to the ATMOS MV dashboard">
+    <span class="tv-logo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 12c-2.5 0-4.5-2-4.5-4.5S9.5 3 12 3c4.5 0 8 3.5 8 8"/><path d="M12 12c2.5 0 4.5 2 4.5 4.5S14.5 21 12 21c-4.5 0-8-3.5-8-8"/><circle cx="12" cy="12" r="2" fill="currentColor"/></svg></span>
+    <span class="tv-name">ATMOS<b>MV</b></span>
+    <span class="onair"><i></i>LIVE</span>
+  </a>
+  <div class="tv-clock"><div id="clkT" class="mono">--:--</div><div id="clkD">Maldives time</div></div>
+</header>
+
+<main id="stage" aria-live="polite">
+  <!-- 1. Malé now -->
+  <section class="scene" data-scene="now" data-title="Malé right now" data-sub="Current conditions">
+    <div class="now-wrap">
+      <div class="now-main">
+        <div class="now-ico" id="nowIco"></div>
+        <div>
+          <div class="now-t"><span id="nowT">--</span><sup>°C</sup></div>
+          <div class="now-c" id="nowC">Loading the latest weather…</div>
+          <div class="now-f mono" id="nowF"></div>
+        </div>
+      </div>
+      <div class="now-grid" id="nowGrid"></div>
+    </div>
+  </section>
+
+  <!-- 2. Across the atolls -->
+  <section class="scene" data-scene="atolls" data-title="Across the atolls" data-sub="North to south, right now">
+    <div class="atl-grid" id="atlGrid"></div>
+  </section>
+
+  <!-- 3. Satellite -->
+  <section class="scene" data-scene="sat" data-title="Satellite" data-sub="Himawari-9 infrared, last 6 hours">
+    <div class="sat-wrap">
+      <canvas id="satCv" width="960" height="720"></canvas>
+      <div class="sat-time mono" id="satTime">--</div>
+      <div class="sat-leg"><span>Warm / clear</span><i></i><span>Cold cloud tops (storms)</span></div>
+    </div>
+  </section>
+
+  <!-- 4. Wind & sea -->
+  <section class="scene" data-scene="sea" data-title="Wind and sea" data-sub="Malé and the open ocean">
+    <div class="sea-wrap">
+      <div class="sea-dial"><svg id="windDial" viewBox="0 0 200 200"></svg><div class="dial-lab"><b id="windKt">--</b><span>knots</span><em id="windDir">--</em></div></div>
+      <div class="sea-cards" id="seaCards"></div>
+    </div>
+  </section>
+
+  <!-- 5. Next 24 hours -->
+  <section class="scene" data-scene="h24" data-title="Next 24 hours" data-sub="Malé hour by hour">
+    <div class="h24-wrap"><svg id="h24Chart" viewBox="0 0 1200 420" preserveAspectRatio="none"></svg><div class="h24-strip" id="h24Strip"></div></div>
+  </section>
+
+  <!-- 6. Week ahead -->
+  <section class="scene" data-scene="week" data-title="7-day outlook" data-sub="Malé">
+    <div class="wk-grid" id="wkGrid"></div>
+  </section>
+
+  <!-- 7. Tropical watch -->
+  <section class="scene" data-scene="trop" data-title="Tropical watch" data-sub="North Indian Ocean and beyond">
+    <div class="trop-wrap" id="tropWrap"><div class="trop-msg">Checking for tropical systems…</div></div>
+  </section>
+</main>
+
+<div class="lower" id="lower">
+  <div class="lw-tag" id="lwTag">NOW</div>
+  <div class="lw-body"><div class="lw-t" id="lwT">ATMOS MV LIVE</div><div class="lw-s" id="lwS">Maldives weather, around the clock</div></div>
+  <div class="lw-dots" id="lwDots"></div>
+</div>
+
+<footer class="ticker" aria-label="Weather and news ticker">
+  <div class="tk-lab">MV WEATHER</div>
+  <div class="tk-win"><div class="tk-run" id="tkRun"></div></div>
+</footer>
+
+<nav class="tv-ctl" id="ctl" aria-label="Channel controls">
+  <button id="cPrev" title="Previous scene (←)" aria-label="Previous scene"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M15 6l-6 6 6 6"/></svg></button>
+  <button id="cPause" title="Pause or resume the scenes (Space)" aria-label="Pause scenes"><svg viewBox="0 0 24 24" fill="currentColor"><path id="cPauseP" d="M6 19h4V5H6zm8-14v14h4V5z"/></svg></button>
+  <button id="cNext" title="Next scene (→)" aria-label="Next scene"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M9 6l6 6-6 6"/></svg></button>
+  <button id="cMute" title="Music on or off (M)" aria-label="Music on or off"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H3v6h3l5 4z"/><path id="cMuteW" d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg></button>
+  <button id="cFull" title="Full screen (F)" aria-label="Full screen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
+  <a href="./" title="Back to the dashboard" aria-label="Back to the dashboard"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M3 12h18M3 12l6-6M3 12l6 6"/></svg></a>
+</nav>
+
+<div id="tuneIn" role="dialog" aria-modal="true" aria-label="Tune in">
+  <div class="ti-card">
+    <div class="ti-logo"><span class="onair big"><i></i>LIVE</span></div>
+    <h1>ATMOS <b>MV</b> LIVE</h1>
+    <p>The Maldives weather channel. Live conditions, satellite, sea state and tropical watch, on a loop.</p>
+    <button id="tiGo" class="ti-go"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>Tune in with music</button>
+    <button id="tiQuiet" class="ti-q">Watch without sound</button>
+    <p class="ti-note"><b>Unofficial.</b> Not a warning service. For alerts follow the Maldives Meteorological Service and NDMA. Emergency 119 · 102 · 118 · 191.</p>
+  </div>
+</div>
+
+<script src="js/live-music.js"></script>
+<script src="js/live.js"></script>
+</body>
+</html>

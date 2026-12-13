@@ -6,6 +6,17 @@
 
 > Not a warning service. Alerts and safety advice come from the Maldives Meteorological Service, NDMA and island councils. Emergency: 119 police · 102 ambulance · 118 fire · 191 coast guard.
 
+## ATMOS MV LIVE (weather channel)
+
+**https://xiumman.github.io/atmos-mv/live.html** (also `#live` or `?live` on the main link, the **LIVE TV** button on desktop and **LIVE** in the phone map tools)
+
+A full-screen, auto-cycling weather channel for phones, laptops and TVs: Malé now, across the atolls (10 stations, Haa Alif to Addu), a 6-hour Himawari-9 infrared loop, wind and sea, the next 24 hours, the 7-day outlook and a tropical watch (GDACS and IMD). A lower third names each scene, and a ticker carries alerts worked out from the forecast (gusts, heavy rain, rough seas, tropical systems), Maldivian headlines from `data/feeds.json` and the unofficial notice.
+
+- **Controls:** ← → scenes, Space pause, M music, F full screen. `?scene=sat` (or `now`, `atolls`, `sea`, `h24`, `week`, `trop`) pins one scene; `?autoplay` starts without the tune-in screen (music still needs a tap or key press, browsers require it).
+- **Data:** Open-Meteo forecast every 10 min and marine every 30 min (10 + 3 locations), GIBS imagery every 20 min, the site's data files every 15 min.
+- **Music:** `js/live-music.js` composes an original smooth-jazz loop in the browser with the Web Audio API. There are no audio files or samples, so there is nothing to license; the code and its output are dedicated to the public domain (CC0 1.0).
+- **Files:** `live.html`, `css/live.css`, `js/live.js`, `js/live-music.js`.
+
 ## How it works
 
 The page is static (GitHub Pages). A GitHub Action prepares the data on GitHub's servers every 30 minutes and deploys it next to the app:

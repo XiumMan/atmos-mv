@@ -18,6 +18,7 @@
 <meta property="og:url" content="__SITE_URL__" />
 <link rel="canonical" href="__SITE_URL__" />
 <meta name="twitter:card" content="summary_large_image" />
+<script>if (location.hash === '#live' || /[?&]live(=|&|$)/.test(location.search)) location.replace('live.html');</script>
 <link rel="manifest" href="manifest.webmanifest" />
 <link rel="icon" href="icon.svg" type="image/svg+xml" />
 <link rel="apple-touch-icon" href="icon-192.png" />
@@ -40,6 +41,10 @@
   </div>
   <div class="acts">
     <button class="pill grn" id="alertPill" title="Alert watchlist">OK</button>
+    <a class="btn tvlive" id="btnLive" href="live.html" title="ATMOS MV LIVE: the full-screen Maldives weather channel with music">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="M8 2l4 4 4-4"/></svg>
+      <span class="lg">LIVE </span>TV
+    </a>
     <button class="btn storm" id="btnStorm" title="One-tap storm command mode">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 12c-2.5 0-4.5-2-4.5-4.5S9.5 3 12 3c4.5 0 8 3.5 8 8"/><path d="M12 12c2.5 0 4.5 2 4.5 4.5S14.5 21 12 21c-4.5 0-8-3.5-8-8"/></svg>
       <span id="btnStormLbl"><span class="lg">TRACK </span>STORM</span>
@@ -112,6 +117,7 @@
   <button id="fabRail" aria-label="Weather layers"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"><path d="M12 3 2 8l10 5 10-5-10-5z"/><path d="m2 13 10 5 10-5"/></svg><i id="fabRailDot" style="background:#3b82f6"></i><small>LAYER</small></button>
   <button id="fabPlay" aria-label="Timeline and loops"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg><small>TIME</small></button>
   <button id="fabFx" aria-label="Animated storm with lightning"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg><small>FX</small></button>
+  <a id="fabLive" href="live.html" aria-label="ATMOS MV LIVE weather channel"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="M8 2l4 4 4-4"/></svg><i style="background:#f43f5e"></i><small>LIVE</small></a>
   <button id="fabLeg" aria-label="Colour legend"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 6h3M4 12h3M4 18h3M11 6h9M11 12h9M11 18h9"/></svg><small>KEY</small></button>
 </div>
 <div id="rpPanel" class="glass hide" role="region" aria-label="Storm replay">
