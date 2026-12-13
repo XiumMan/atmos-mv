@@ -112,7 +112,7 @@ as $$
       'news', coalesce((select v -> 'news' from s), '{}'::jsonb)
               || coalesce((select jsonb_object_agg(case kind when 'outlet' then 'outlets' when 'link' then 'links' else kind end, items) from n), '{}'::jsonb),
       'tv', coalesce((select v -> 'tv' from s), '{}'::jsonb)
-              || jsonb_build_object('scenes', coalesce((select jsonb_agg(jsonb_build_object('id', id, 'title', title, 'sub', sub, 'tag', tag, 'seconds', seconds) order by sort, id) from atmos_tv_scenes where enabled), '[]'::jsonb)),
+              || jsonb_build_object('scenes', coalesce((select jsonb_agg(jsonb_build_object('id', id, 'title', title, 'sub', sub, 'tag', tag, 'seconds', seconds, 'sort', sort) order by sort, id) from atmos_tv_scenes where enabled), '[]'::jsonb)),
       'nakaiy', coalesce((select v -> 'nakaiy' from s), '{}'::jsonb)
               || jsonb_build_object('list', coalesce((select jsonb_agg(jsonb_build_object('n', n, 'name', name, 'name_dv', name_dv, 'start', jsonb_build_array(start_month, start_day),
                    'end', jsonb_build_array(end_month, end_day), 'monsoon', monsoon, 'weather', weather) order by n) from atmos_nakaiy), '[]'::jsonb)),
@@ -129,7 +129,11 @@ returns trigger
 language plpgsql
 security definer
 set search_path = public
-as $$ begin perform public.atmos_refresh('config'); return null; end $$;
+as $$ begin
+  -- atmos_seed sets atmos.seeding so a seed of many rows asks for one refresh at the end, not one per row.
+  if coalesce(current_setting('atmos.seeding', true), '') = 'on' then return null; end if;
+  perform public.atmos_refresh('config'); return null;
+end $$;
 revoke all on function public.atmos_config_changed() from public, anon, authenticated;
 do $$ declare t text; begin
   foreach t in array array['atmos_settings','atmos_places','atmos_news_sources','atmos_emergency','atmos_nakaiy','atmos_tv_scenes','atmos_ticker'] loop
@@ -150,6 +154,7 @@ set search_path = public
 as $f$
 declare k text; r jsonb; i int;
 begin
+  perform set_config('atmos.seeding', 'on', true);
   foreach k in array array['app','home','marine','storm','alerts','models','grids','sources','music'] loop
     if doc ? k then insert into atmos_settings (key, value) values (k, doc -> k) on conflict (key) do nothing; end if;
   end loop;
@@ -175,10 +180,10 @@ begin
     on conflict (id) do nothing;
   end loop;
   if not exists (select 1 from atmos_emergency) then
-    insert into atmos_emergency (label, number, sort) select x ->> 'label', x ->> 'number', (x ->> 'sort')::int from jsonb_array_elements(doc -> 'emergency') x;
+    insert into atmos_emergency (label, number, sort) select x ->> 'label', x ->> 'number', coalesce((x ->> 'sort')::int, 0) from jsonb_array_elements(doc -> 'emergency') x;
   end if;
   if not exists (select 1 from atmos_ticker) then
-    insert into atmos_ticker (kind, text, sort) select x ->> 'kind', x ->> 'text', (x ->> 'sort')::int from jsonb_array_elements(doc -> 'ticker') x;
+    insert into atmos_ticker (kind, text, sort) select x ->> 'kind', x ->> 'text', coalesce((x ->> 'sort')::int, 0) from jsonb_array_elements(doc -> 'ticker') x;
   end if;
   insert into atmos_nakaiy (n, name, name_dv, start_month, start_day, end_month, end_day, monsoon, weather, source)
   select (x ->> 'n')::int, x ->> 'name', x ->> 'name_dv', (x -> 'start' ->> 0)::int, (x -> 'start' ->> 1)::int, (x -> 'end' ->> 0)::int, (x -> 'end' ->> 1)::int,
@@ -187,15 +192,11 @@ begin
   insert into atmos_tv_scenes (id, title, sub, tag, seconds, sort, enabled)
   select x ->> 'id', x ->> 'title', x ->> 'sub', x ->> 'tag', (x ->> 'seconds')::int, coalesce((x ->> 'sort')::int, 0), coalesce((x ->> 'enabled')::bool, true)
   from jsonb_array_elements(doc -> 'tv' -> 'scenes') x on conflict (id) do nothing;
+  perform set_config('atmos.seeding', 'off', true);
+  perform public.atmos_refresh('config');
   return 'seeded';
 end $f$;
 revoke all on function public.atmos_seed(jsonb) from public, anon, authenticated;
 
 
--- ---------- schedule for the files that used to come from the GitHub Action ----------
-select cron.unschedule(jobname) from cron.job where jobname in ('atmos-refresh-config', 'atmos-refresh-bulletins', 'atmos-refresh-grid', 'atmos-refresh-islands');
-select cron.schedule('atmos-refresh-config', '7 * * * *', $$ select public.atmos_refresh('config') $$);
-select cron.schedule('atmos-refresh-bulletins', '4,34 * * * *', $$ select public.atmos_refresh('bulletins') $$);
-select cron.schedule('atmos-refresh-grid', '9,24,39,54 * * * *', $$ select public.atmos_refresh('grid') $$);
-select cron.schedule('atmos-refresh-islands', '41 */3 * * *', $$ select public.atmos_refresh('islands') $$);
-
+-- No extra schedule: the news run (every 15 minutes) also asks for config, bulletins, grid and islands when they are due.
