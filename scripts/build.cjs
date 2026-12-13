@@ -311,7 +311,9 @@ async function live() {
   catch (e) { log('live forecast failed:', e.message); if (prev && prev.wx) { out.wx = prev.wx; out.wxAt = prev.wxAt || prev.at; } }
   try { const j = await get(LIVE.seaURL(), { tries: 2 }); out.sea = Array.isArray(j) ? j : [j]; out.seaAt = Date.now(); }
   catch (e) { log('live marine failed:', e.message); if (prev && prev.sea) { out.sea = prev.sea; out.seaAt = prev.seaAt || prev.at; } }
-  if (out.wx || out.sea) save('live.json', out);
+  try { const j = await get(LIVE.tourURL(), { tries: 2 }); out.tour = Array.isArray(j) ? j : [j]; out.tourAt = Date.now(); }
+  catch (e) { log('live tour failed:', e.message); if (prev && prev.tour) { out.tour = prev.tour; out.tourAt = prev.tourAt || prev.at; } }
+  if (out.wx || out.sea || out.tour) save('live.json', out);
 }
 
 /* ---------- run ---------- */

@@ -135,6 +135,7 @@ function stormCam(m) {
   else map.flyTo({ center: [73.52, 3.85], zoom: 8.2, pitch: 0, bearing: 0, duration: 1000 });
 }
 function setStorm(on) {
+  if (on && CALM) { toast('No active storm near the Maldives right now'); on = false; }
   st.storm = on;
   $('btnStorm').classList.toggle('on', on); $('btnStormLbl').innerHTML = on ? 'EXIT<span class="lg"> TRACKER</span>' : '<span class="lg">TRACK </span>STORM';
   $('camStorm').classList.toggle('hide', !on);
@@ -161,7 +162,7 @@ function set3D(on, quiet) {
     if (!quiet) toast('3D Greater Malé wind');
   } else {
     apply3DVis();
-    if (markers.tag) markers.tag.getElement().style.display = st.storm_layers ? '' : 'none';
+    if (markers.tag) markers.tag.getElement().style.display = st.storm_layers && !CALM ? '' : 'none';
     drawIsobars(); drawCams();
     if (!quiet && mapOK) map.easeTo({ center: [74.5, 3.6], zoom: isMobile() ? 5.4 : 6.2, pitch: 0, bearing: 0, duration: 1100 });
   }

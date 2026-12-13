@@ -184,7 +184,7 @@ function coneRing() {
 }
 function drawStorm() {
   if (!mapOK || !map.getSource('cone')) return;
-  const on = st.storm_layers;
+  const on = st.storm_layers && !CALM;
   map.getSource('cone').setData(on ? FC([{ type: 'Feature', geometry: { type: 'Polygon', coordinates: [coneRing()] } }]) : FC());
   map.getSource('rings').setData(on ? FC([
     { type: 'Feature', properties: { k: 'outer' }, geometry: { type: 'Polygon', coordinates: [circle(eye.lon, eye.lat, S.outer)] } },

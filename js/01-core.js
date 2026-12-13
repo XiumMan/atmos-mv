@@ -291,7 +291,30 @@ function trackScan() {
   return { o, c, min };
 }
 let IMP = null;
+/* Is there a storm to track right now? Only while the newest official bulletin is fresh (IMD issues them every
+   3–6 h while a system is active) and the centre is in our part of the ocean, or while you have set your own
+   fix in the last day. Otherwise the dashboard goes calm: no ETA bar, storm layers or storm button. */
+const STORM_FRESH = 12 * 3600e3, STORM_NEAR = 2500;
+let CALM = false;
+function stormActive() {
+  const now = Date.now(), last = BUL[BUL.length - 1];
+  if (S.fix && now - S.fix.t < 24 * 3600e3) return true;
+  if (!last || last.end || now - last.obs.t > STORM_FRESH) return false;
+  return hav(last.obs.lat, last.obs.lon, MALE.lat, MALE.lon) <= STORM_NEAR;
+}
+function applyCalm() {
+  const was = CALM; CALM = !stormActive();
+  document.body.classList.toggle('calm', CALM);
+  if (CALM) {
+    const last = BUL[BUL.length - 1];
+    $('peekTitle').textContent = 'All clear · no storm near the Maldives';
+    $('calmTxt').innerHTML = last ? `The last official bulletin on <b>Kaani</b> (${esc(last.label)}) was for ${fmtMVT(last.obs.t)} MVT. With no newer bulletin, the storm tracker is resting. It comes back by itself when IMD issues a new one. Other cyclones worldwide are listed below.` : 'No official bulletins right now. Other cyclones worldwide are listed below.';
+    if (st.storm && typeof setStorm === 'function') setStorm(false);
+  }
+  if (was !== CALM && mapOK) { safe(drawStorm, 'storm'); if (typeof updateReloc === 'function') safe(updateReloc, 'reloc'); }
+}
 function refreshStorm() {
+  applyCalm();
   computeEye(); if (typeof updateReloc === 'function' && (RF || WF)) updateReloc();
   IMP = impact();
   const d = hav(eye.lat, eye.lon, MALE.lat, MALE.lon), b = brg(MALE.lat, MALE.lon, eye.lat, eye.lon);
@@ -304,7 +327,7 @@ function refreshStorm() {
   $('kDistNm').textContent = `${Math.round(d * KMH2KT)} NM · ${compass(b)} of Malé`;
   $('kMot').textContent = `${compass(eye.hdg)} ${Math.round(eye.spd)} km/h`;
   $('kMotS').textContent = `${Math.round(eye.hdg)}° · ${Math.round(eye.spd * KMH2KT)} kt`;
-  $('peekTitle').textContent = `KAANI · ${Math.round(d)} km ${compass(b)} of Malé`;
+  if (!CALM) $('peekTitle').textContent = `KAANI · ${Math.round(d)} km ${compass(b)} of Malé`;
   renderEta();
   drawStorm();
   evalWatch();
@@ -340,6 +363,7 @@ function tick() {
     const at = lastRefresh + win[0] * 3600e3;
     $(el).textContent = countdown(at - now); $(sub).textContent = `${fmtMVT(at)} MVT`;
   };
+  if (CALM) return;
   setCd('cdOuter', 'cdOuterT', IMP.outer); setCd('cdCore', 'cdCoreT', IMP.core);
   renderEtaBar(now);
 }

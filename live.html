@@ -37,6 +37,7 @@
   <div class="tv-clock"><div id="clkT" class="mono">--:--</div><div id="clkD">Maldives time</div></div>
 </header>
 
+<canvas id="tourCv" aria-hidden="true"></canvas>
 <main id="stage" aria-live="polite">
   <!-- 1. Malé now -->
   <section class="scene" data-scene="now" data-title="Malé right now" data-sub="Current conditions">
@@ -50,6 +51,15 @@
         </div>
       </div>
       <div class="now-grid" id="nowGrid"></div>
+    </div>
+  </section>
+
+  <!-- 1b. Island tour (map drawn on #tourCv behind the stage) -->
+  <section class="scene" data-scene="tour" data-title="Island by island" data-sub="Every atoll capital, north to south">
+    <div class="tour-ui">
+      <div class="tour-top"><span class="tour-n mono" id="tourN">20 islands</span><span class="tour-go" id="tourGo"></span></div>
+      <div class="tour-card" id="tourCard"></div>
+      <span class="tour-cr">Imagery: Esri, Maxar, Earthstar Geographics</span>
     </div>
   </section>
 
@@ -110,6 +120,8 @@
   <button id="cFull" title="Full screen (F)" aria-label="Full screen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
   <a href="./" title="Back to the dashboard" aria-label="Back to the dashboard"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M3 12h18M3 12l6-6M3 12l6 6"/></svg></a>
 </nav>
+
+<div id="musicSt" class="mus-st hide" role="status" aria-live="polite"></div>
 
 <div id="tuneIn" role="dialog" aria-modal="true" aria-label="Tune in">
   <div class="ti-card">

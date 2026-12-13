@@ -66,7 +66,7 @@ function modelLowNear(lat, lon) {
 }
 function updateReloc() {
   RELOC = null;
-  if (!st.align || !st.storm_layers) return renderAlign();
+  if (!st.align || !st.storm_layers || CALM) return renderAlign();
   const t = selT() * 1000, o = OV.dh === 0 ? eye : (useTrack() ? trackAt(t) : dest(eye.lat, eye.lon, eye.hdg, eye.spd * (t - Date.now()) / 3600e3));
   const m = modelLowNear(o.lat, o.lon);
   if (m) { const km = hav(m.lat, m.lon, o.lat, o.lon); if (km > 20 && km < 650) RELOC = { olat: o.lat, olon: o.lon, dlat: o.lat - m.lat, dlon: o.lon - m.lon, km, brg: brg(o.lat, o.lon, m.lat, m.lon), p: m.p }; else if (km <= 20) RELOC = { olat: o.lat, olon: o.lon, dlat: 0, dlon: 0, km, brg: 0, p: m.p, none: true }; }
@@ -188,7 +188,7 @@ function setDh(dh) {
 function ghost() {
   if (!mapOK || (!FG && !FW)) return;
   if (!markers.ghost) { const el = document.createElement('div'); el.className = 'ghostmk'; markers.ghost = new maplibregl.Marker({ element: el }).setLngLat([0, 0]).addTo(map); }
-  const el = markers.ghost.getElement(), dh = OV.dh, show = dh > 0 && st.storm_layers;
+  const el = markers.ghost.getElement(), dh = OV.dh, show = dh > 0 && st.storm_layers && !CALM;
   el.style.display = show ? '' : 'none'; if (!show) return;
   const t = selT() * 1000, p = useTrack() ? trackAt(t) : dest(eye.lat, eye.lon, eye.hdg, eye.spd * (t - Date.now()) / 3600e3);
   markers.ghost.setLngLat([p.lon, p.lat]); el.textContent = `+${dh}h`;
@@ -373,7 +373,7 @@ async function loadCyclones() {
     loadCyclones.at = Date.now();
     CYC = (j.features || []).filter(f => {
       const p = f.properties || {}, c = f.geometry && f.geometry.coordinates; if (!c) return false;
-      const cur = p.iscurrent === true || p.iscurrent === 'true' || Date.parse(p.todate || '') > now - 36 * 3600e3;
+      const cur = p.iscurrent === true || p.iscurrent === 'true' || Date.parse(p.todate || '') > now - 12 * 3600e3;
       return cur && c[0] > 15 && c[0] < 145 && c[1] > -45 && c[1] < 35;
     }).map(f => {
       const p = f.properties, sd = p.severitydata || {};

@@ -207,14 +207,14 @@ async function loadRain() {
    ===================================================================== */
 function evalWatch() {
   const now = Date.now() / 1000, cur = MD.cur || {}, H = MD.hourly, Mh = MD.marine && MD.marine.hourly;
-  const curV = { gust: num(cur.wind_gusts_10m), pres: num(cur.pressure_msl), rain: num(cur.precipitation), wave: MD.marine && MD.marine.current ? num(MD.marine.current.wave_height) : null, dist: eye ? hav(eye.lat, eye.lon, MALE.lat, MALE.lon) : null };
+  const curV = { gust: num(cur.wind_gusts_10m), pres: num(cur.pressure_msl), rain: num(cur.precipitation), wave: MD.marine && MD.marine.current ? num(MD.marine.current.wave_height) : null, dist: eye && !CALM ? hav(eye.lat, eye.lon, MALE.lat, MALE.lon) : null };
   const series = { gust: H && [H.time, H.wind_gusts_10m], pres: H && [H.time, H.pressure_msl], rain: H && [H.time, H.precipitation], wave: Mh && [Mh.time, Mh.wave_height] };
   const hit = (v, r) => v != null && (r.op === '>=' ? v >= r.val : r.op === '<' ? v < r.val : v <= r.val);
   let worst = 'grn', active = 0, soon = 0;
   const rows = RULES.map(r => {
     let state = 'CLEAR', cls = '', when = '';
     if (hit(curV[r.metric], r)) { state = 'ACTIVE'; cls = r.lvl; active++; }
-    else if (r.metric === 'dist' && IMP) { const w = IMP.cross(r.val); if (w) { state = 'FORECAST'; when = fmtMVT(lastRefresh + w[0] * 3600e3); soon++; } }
+    else if (r.metric === 'dist' && IMP && !CALM) { const w = IMP.cross(r.val); if (w) { state = 'FORECAST'; when = fmtMVT(lastRefresh + w[0] * 3600e3); soon++; } }
     else if (series[r.metric]) { const [t, v] = series[r.metric]; for (let i = 0; i < t.length; i++) if (t[i] >= now && hit(v[i], r)) { state = 'FORECAST'; when = fmtMVT(t[i] * 1000); soon++; break; } }
     if (state === 'ACTIVE' && r.lvl === 'red') worst = 'red'; else if ((state === 'ACTIVE' || state === 'FORECAST') && worst === 'grn') worst = 'amb';
     const cv = curV[r.metric], unitTxt = r.unit;

@@ -395,3 +395,9 @@ body.rd-picking .maplibregl-canvas-container canvas{cursor:crosshair!important}
 .rdsite-mk{width:16px;height:16px;border-radius:50%;background:#4ade80;border:2px solid #052e16;box-shadow:0 0 0 4px rgba(74,222,128,.25),0 0 14px #4ade80;pointer-events:none}
 #rdHud #rdPick,#rdHud #rdMale{background:rgba(74,222,128,.08);color:#d1fae5;border-color:rgba(74,222,128,.3)}
 #rdHud #rdPick.on{background:rgba(74,222,128,.3);color:#fff;border-color:#4ade80;box-shadow:0 0 0 2px rgba(74,222,128,.25)}
+
+/* Calm mode: no active storm near the Maldives (see stormActive in js/01-core.js) */
+.calm-card{display:none}
+body.calm .calm-card{display:block}
+body.calm #pane-storm .card.hero,body.calm #etaBar,body.calm #btnStorm,body.calm #camStorm{display:none!important}
+.calm-h{font-size:17px;font-weight:800;margin:10px 0 4px;color:#d1fae5}

@@ -117,7 +117,7 @@ function openReplay(on, fromPop) {
   }
 }
 function wireReplay() {
-  ['rpOpen', 'rpOpen2'].forEach(id => $(id) && ($(id).onclick = () => openReplay(true)));
+  ['rpOpen', 'rpOpen2', 'rpOpen3'].forEach(id => $(id) && ($(id).onclick = () => openReplay(true)));
   $('rpClose').onclick = () => openReplay(false);
   $('rpPlay').onclick = () => rpPlay(!RP.playing);
   $('rpRange').oninput = e => { RP.t = RP.t0 + (+e.target.value) * 600e3; rpPlay(false); rpDraw(); };

@@ -25,11 +25,11 @@ const MOCK = Q.get('mock');            // tests only: ?mock=1 reads fixtures fro
 
 /* ---------------- places ---------------- */
 const MALE = { lat: 4.1755, lon: 73.5093 };
-const { ST, SEA, wxURL, seaURL } = window.ATMOS_LIVE_SRC;   // js/live-src.js, shared with the GitHub Action
+const { ST, SEA, TOUR: STOPS, wxURL, seaURL, tourURL } = window.ATMOS_LIVE_SRC;   // js/live-src.js, shared with the GitHub Action
 const MI = 3;   // Malé
 
 /* ---------------- data ---------------- */
-const D = { wx: null, sea: null, cyc: [], imd: null, news: [], at: {}, err: {} };
+const D = { wx: null, sea: null, tour: null, cyc: [], imd: null, news: [], at: {}, err: {} };
 async function getJSON(url, ms = 20000) {
   const c = new AbortController(), t = setTimeout(() => c.abort(), ms);
   try { const r = await fetch(url, { signal: c.signal }); if (!r.ok) throw new Error('HTTP ' + r.status); const j = await r.json(); if (j && j.error) throw new Error(j.reason || 'error'); return j; }
@@ -66,6 +66,12 @@ async function loadSea() {
   try { const j = await getJSON(seaURL()); D.sea = Array.isArray(j) ? j : [j]; D.at.sea = Date.now(); delete D.err.sea; }
   catch (e) { D.err.sea = e.message; console.warn('[LIVE] marine', e); if (!D.sea && sv && sv.sea) D.sea = sv.sea; }
 }
+async function loadTour() {   // weather at every atoll capital, for the island tour
+  const sv = await siteLive();
+  if (sv && sv.tour && Date.now() - (sv.tourAt || sv.at) < 75 * 60e3) { D.tour = sv.tour; D.at.tour = sv.tourAt || sv.at; return; }
+  try { const j = await getJSON(tourURL()); D.tour = Array.isArray(j) ? j : [j]; D.at.tour = Date.now(); }
+  catch (e) { console.warn('[LIVE] tour weather', e); if (!D.tour && sv && sv.tour) { D.tour = sv.tour; D.at.tour = sv.tourAt || sv.at; } }
+}
 async function loadTropics() {
   let list = null;
   const sv = await getData('gdacs.json', 3 * 3600e3);
@@ -75,7 +81,7 @@ async function loadTropics() {
   if (list) {
     D.cyc = (list.features || []).map(f => {
       const p = f.properties || {}, c = f.geometry && f.geometry.coordinates, sd = p.severitydata || {};
-      if (!c || !(p.iscurrent === true || p.iscurrent === 'true' || Date.parse(p.todate || '') > now - 36 * 3600e3)) return null;
+      if (!c || !(p.iscurrent === true || p.iscurrent === 'true' || Date.parse(p.todate || '') > now - 12 * 3600e3)) return null;
       const lon = +c[0], lat = +c[1]; if (!(lon > 25 && lon < 140 && lat > -45 && lat < 35)) return null;   // Indian Ocean and neighbours
       return { name: String(p.eventname || p.name || 'Tropical cyclone').replace(/^Tropical Cyclone\s+/i, ''), lat, lon, alert: p.alertlevel || '', wind: num(+sd.severity), unit: sd.severityunit || 'km/h', wtxt: sd.severitytext || '',
         km: hav(MALE.lat, MALE.lon, lat, lon), dir: compass(brg(MALE.lat, MALE.lon, lat, lon)), to: Date.parse(p.todate || '') || now };
@@ -85,7 +91,9 @@ async function loadTropics() {
   // The latest IMD bulletin about a system near the Maldives, if it is recent
   const b = await getData('bulletins.json');
   const last = b && (b.bulletins || []).slice(-1)[0];
-  D.imd = last && last.obs && now - last.obs.t < 36 * 3600e3 && !(b.nat || []).some(x => x.end && (x.pub || 0) > last.obs.t) ? last : null;
+  // same rule as the dashboard: fresh (under 12 h), not marked ended, and in our part of the ocean
+  D.imd = last && last.obs && now - last.obs.t < 12 * 3600e3 && !last.end && hav(MALE.lat, MALE.lon, last.obs.lat, last.obs.lon) <= 2500
+    && !(b.nat || []).some(x => x.end && (x.pub || 0) > last.obs.t) ? last : null;
 }
 async function loadNews() {
   const j = await getData('feeds.json', 8 * 3600e3); if (!j) return;
@@ -282,6 +290,132 @@ function playSat(on) {
   SAT.timer = setInterval(() => { if (!SAT.frames.length) return; SAT.idx = (SAT.idx + 1) % (SAT.frames.length + 3); if (SAT.idx >= SAT.frames.length) return; paintSat(); }, 420);   // holds on the latest frame briefly
 }
 
+
+/* ---------------- island tour: fly from atoll to atoll, stop at each capital with its weather ----------------
+   A small 2D map renderer (Esri World Imagery tiles on a canvas, no WebGL), so it runs on any phone or TV.
+   Flights use van Wijk & Nuij's smooth zoom-and-pan path (the same idea as a map's flyTo). */
+const TOUR = { on: false, raf: 0, phase: 'idle', i: -1, t: 0, dur: 0, plan: null, cam: null, from: null, last: 0, dirty: true, loops: 0 };
+const T_HOLD = 4600, T_INTRO = 2600, ESRI = 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}';
+const TC = new Map();
+function tileGet(z, x, y, req) {
+  const n = 2 ** z; x = ((x % n) + n) % n; if (y < 0 || y >= n) return null;
+  const k = z + '/' + x + '/' + y; let t = TC.get(k);
+  if (t) { TC.delete(k); TC.set(k, t); return t; }
+  if (!req) return null;
+  t = { im: new Image(), ok: false }; t.im.decoding = 'async';
+  t.im.onload = () => { t.ok = true; TOUR.dirty = true; }; t.im.onerror = () => { t.bad = true; };
+  t.im.src = ESRI.replace('{z}', z).replace('{x}', x).replace('{y}', y);
+  TC.set(k, t); if (TC.size > 600) TC.delete(TC.keys().next().value);
+  return t;
+}
+const W0 = (lon, lat) => ({ x: wx(lon, 0), y: wy(lat, 0) });   // world position at zoom 0 (256 px wide)
+function stopZoom(w) { return Math.min(15.2, Math.log2(w * 40075 / (256 * 9))); }   // about 9 km across the screen
+function overviewCam(w, h) { const a = W0(72.6, 7.3), b = W0(73.8, -1.0); return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, z: Math.log2(Math.min(w / (b.x - a.x), h / (b.y - a.y)) * 0.86) }; }
+function flyPlan(a, b, w) {
+  const w0 = w / 2 ** a.z, w1 = w / 2 ** b.z, dx = b.x - a.x, dy = b.y - a.y, u1 = Math.hypot(dx, dy), rho = 1.42, r2 = rho * rho;
+  let S, fw, fu;
+  if (u1 < 1e-9) { const k = w1 < w0 ? -1 : 1; S = Math.abs(Math.log(w1 / w0)) / rho; fw = s => w0 * Math.exp(k * rho * s); fu = () => 0; }
+  else {
+    const b0 = (w1 * w1 - w0 * w0 + r2 * r2 * u1 * u1) / (2 * w0 * r2 * u1), b1 = (w1 * w1 - w0 * w0 - r2 * r2 * u1 * u1) / (2 * w1 * r2 * u1);
+    const r0 = Math.log(Math.sqrt(b0 * b0 + 1) - b0), r1 = Math.log(Math.sqrt(b1 * b1 + 1) - b1);
+    S = (r1 - r0) / rho; fw = s => w0 * Math.cosh(r0) / Math.cosh(rho * s + r0); fu = s => w0 * (Math.cosh(r0) * Math.tanh(rho * s + r0) - Math.sinh(r0)) / r2 / u1;
+  }
+  return { S, at: f => { const s = f * S, u = fu(s); return { x: a.x + dx * u, y: a.y + dy * u, z: Math.log2(w / fw(s)) }; } };
+}
+const ease = f => f < .5 ? 4 * f * f * f : 1 - Math.pow(-2 * f + 2, 3) / 2;
+function tourSize() {
+  const cv = $('tourCv'), r = Math.min(1.25, devicePixelRatio || 1), w = innerWidth, h = innerHeight;
+  if (cv.width !== Math.round(w * r) || cv.height !== Math.round(h * r)) { cv.width = Math.round(w * r); cv.height = Math.round(h * r); TOUR.dirty = true; }
+  return { cv, r, w, h };
+}
+function drawTour(moving) {
+  const { cv, r } = tourSize(), c = cv.getContext('2d'), W = cv.width, H = cv.height, cam = TOUR.cam;
+  c.fillStyle = '#0a3156'; c.fillRect(0, 0, W, H);
+  const zr = cam.z + Math.log2(r), tz = Math.max(2, Math.min(17, moving ? Math.floor(zr - 0.4) : Math.round(zr)));
+  const sc = 2 ** (zr - tz), cx = cam.x * 2 ** tz, cy = cam.y * 2 ** tz, x0 = cx - W / 2 / sc, y0 = cy - H / 2 / sc, sz = 256 * sc;
+  for (let tx = Math.floor(x0 / 256); tx <= Math.floor((x0 + W / sc) / 256); tx++) for (let ty = Math.floor(y0 / 256); ty <= Math.floor((y0 + H / sc) / 256); ty++) {
+    const dx = (tx * 256 - x0) * sc, dy = (ty * 256 - y0) * sc, t = tileGet(tz, tx, ty, true);
+    if (t && t.ok) { c.drawImage(t.im, dx, dy, sz + .6, sz + .6); continue; }
+    for (let k = 1; k <= 6 && tz - k >= 1; k++) {   // still loading: stretch a parent tile that is ready
+      const p = tileGet(tz - k, tx >> k, ty >> k, k <= 2); if (!p || !p.ok) continue;
+      const sub = 256 / 2 ** k; c.drawImage(p.im, (tx - ((tx >> k) << k)) * sub, (ty - ((ty >> k) << k)) * sub, sub, sub, dx, dy, sz + .6, sz + .6); break;
+    }
+  }
+  // pins: every capital, the current one large with its name
+  const P = s => { const p = W0(s.lon, s.lat); return [(p.x * 2 ** tz - x0) * sc, (p.y * 2 ** tz - y0) * sc]; };
+  c.textBaseline = 'middle';
+  STOPS.forEach((s, i) => {
+    const [x, y] = P(s); if (x < -60 || y < -60 || x > W + 60 || y > H + 60) return;
+    const me = i === TOUR.i, rr = (me ? 9 : 5) * r;
+    c.beginPath(); c.arc(x, y, rr, 0, 7); c.fillStyle = me ? '#f43f5e' : '#5b9dff'; c.fill(); c.lineWidth = 2.5 * r; c.strokeStyle = '#fff'; c.stroke();
+    if (me || cam.z < 9) {
+      c.font = `${me ? 800 : 700} ${Math.round((me ? 17 : 13) * r)}px "Plus Jakarta Sans",system-ui,sans-serif`;
+      c.fillStyle = 'rgba(0,0,0,.65)'; c.fillText(s.name, x + rr + 7 * r, y + 1.5 * r); c.fillStyle = '#fff'; c.fillText(s.name, x + rr + 6 * r, y);
+    }
+  });
+  TOUR.dirty = false;
+}
+function preload(s) {   // the tiles of the next stop, so the landing is sharp
+  const { r, w, h } = tourSize(), z = Math.round(stopZoom(w) + Math.log2(r)), p = W0(s.lon, s.lat), cx = p.x * 2 ** z, cy = p.y * 2 ** z, hw = w * r / 2, hh = h * r / 2;
+  for (let tx = Math.floor((cx - hw) / 256); tx <= Math.floor((cx + hw) / 256); tx++) for (let ty = Math.floor((cy - hh) / 256); ty <= Math.floor((cy + hh) / 256); ty++) tileGet(z, tx, ty, true);
+}
+function tourCard(i) {
+  const s = STOPS[i], w = D.tour && D.tour[i], c = w && w.current, d = (w && w.daily) || {}, box = $('tourCard');
+  $('tourN').textContent = `${i + 1} / ${STOPS.length}`;
+  if (!c) { box.innerHTML = `<div class="tc-at">${esc(s.atoll)} Atoll</div><div class="tc-nm">${esc(s.name)}</div><div class="tc-c">Weather loading…</div>`; }
+  else {
+    const [txt, k] = wmo(c.weather_code);
+    box.innerHTML = `<div class="tc-at">${esc(s.atoll)} Atoll</div><div class="tc-nm">${esc(s.name)}</div>
+      <div class="tc-main">${icon(k, !!c.is_day)}<div class="tc-t">${r0(c.temperature_2m)}<sup>°C</sup></div><div class="tc-c">${esc(txt)}</div></div>
+      <div class="tc-g"><span><b>Wind</b>${compass(c.wind_direction_10m)} ${r0(c.wind_speed_10m)} kt · gusts ${r0(c.wind_gusts_10m)}</span>
+      <span><b>Rain today</b>${r0((d.precipitation_probability_max || [])[0])}% · ${r1((d.precipitation_sum || [])[0])} mm</span>
+      <span><b>Today</b>high ${r0((d.temperature_2m_max || [])[0])}° · low ${r0((d.temperature_2m_min || [])[0])}°</span>
+      <span><b>Humidity</b>${r0(c.relative_humidity_2m)}% · cloud ${r0(c.cloud_cover)}%</span></div>`;
+  }
+  box.classList.remove('in'); void box.offsetWidth; box.classList.add('in');
+}
+function tourNext() {   // start the next leg of the trip
+  const { w, h } = tourSize();
+  TOUR.from = TOUR.cam; TOUR.t = 0; $('tourCard').classList.remove('in');
+  if (TOUR.i + 1 >= STOPS.length) {   // back out over the whole country, then the next scene
+    TOUR.i = STOPS.length; TOUR.phase = 'out'; TOUR.plan = flyPlan(TOUR.cam, overviewCam(w, h), w); TOUR.dur = Math.max(2200, Math.min(4200, TOUR.plan.S * 700));
+    $('tourGo').textContent = 'The Maldives, north to south'; return;
+  }
+  const s = STOPS[TOUR.i + 1], p = W0(s.lon, s.lat);
+  TOUR.phase = 'fly'; TOUR.plan = flyPlan(TOUR.cam, { ...p, z: stopZoom(w) }, w);
+  TOUR.dur = Math.max(1900, Math.min(4600, TOUR.plan.S * 850));
+  $('tourGo').innerHTML = `Flying to <b>${esc(s.name)}</b> · ${esc(s.atoll)}`;
+}
+function tourFrame(ts) {
+  if (!TOUR.on) return;
+  const dt = Math.min(100, ts - (TOUR.last || ts)); TOUR.last = ts;
+  if (!paused) TOUR.t += dt;
+  const f = TOUR.dur ? Math.min(1, TOUR.t / TOUR.dur) : 1;
+  if (TOUR.phase === 'fly' || TOUR.phase === 'out') {
+    TOUR.cam = TOUR.plan.at(ease(f)); drawTour(f < 1);
+    if (f >= 1) {
+      if (TOUR.phase === 'out') { TOUR.phase = 'end'; TOUR.t = 0; TOUR.dur = 1600; }
+      else { TOUR.i++; TOUR.phase = 'hold'; TOUR.t = 0; TOUR.dur = T_HOLD; tourCard(TOUR.i); $('tourGo').textContent = ''; TOUR.dirty = true; if (STOPS[TOUR.i + 1]) setTimeout(() => TOUR.on && preload(STOPS[TOUR.i + 1]), 900); }
+    }
+  } else {
+    if (TOUR.dirty) drawTour(false);
+    if (f >= 1) {
+      if (TOUR.phase === 'end') { if (pin) { TOUR.i = -1; TOUR.loops++; tourNext(); } else { TOUR.on = false; show(si + 1); return; } }
+      else tourNext();
+    }
+  }
+  TOUR.raf = requestAnimationFrame(tourFrame);
+}
+function playTour(on) {
+  cancelAnimationFrame(TOUR.raf); TOUR.on = on; if (!on) return;
+  const { w, h } = tourSize();
+  TOUR.cam = overviewCam(w, h); TOUR.i = -1; TOUR.phase = 'intro'; TOUR.t = 0; TOUR.dur = T_INTRO; TOUR.last = 0; TOUR.dirty = true;
+  $('tourCard').classList.remove('in'); $('tourN').textContent = `${STOPS.length} islands`; $('tourGo').textContent = 'The Maldives, north to south';
+  preload(STOPS[0]);
+  TOUR.raf = requestAnimationFrame(tourFrame);
+}
+const tourDur = () => T_INTRO + STOPS.length * (T_HOLD + 3000) + 5000;
+
 /* ---------------- ticker ---------------- */
 function tickerItems() {
   const it = [];
@@ -312,8 +446,8 @@ function renderTicker() {
 /* ---------------- scenes ---------------- */
 const SCENES = [...document.querySelectorAll('.scene')];
 const DUR = { sat: 18000, trop: 14000 }, DEF = 12000;
-const RENDER = { now: renderNow, atolls: renderAtolls, sat: () => {}, sea: renderSea, h24: render24, week: renderWeek, trop: renderTrop };
-const TAGS = { now: 'NOW', atolls: 'ATOLLS', sat: 'SATELLITE', sea: 'MARINE', h24: '24 HRS', week: '7 DAYS', trop: 'TROPICS' };
+const RENDER = { now: renderNow, tour: () => {}, atolls: renderAtolls, sat: () => {}, sea: renderSea, h24: render24, week: renderWeek, trop: renderTrop };
+const TAGS = { now: 'NOW', tour: 'ISLANDS', atolls: 'ATOLLS', sat: 'SATELLITE', sea: 'MARINE', h24: '24 HRS', week: '7 DAYS', trop: 'TROPICS' };
 let si = -1, sTimer = 0, sStart = 0, paused = false;
 const pin = Q.get('scene');
 $('lwDots').innerHTML = SCENES.map(() => '<i><b></b></i>').join('');
@@ -322,7 +456,7 @@ function show(i) {
   si = (i + SCENES.length) % SCENES.length; const s = SCENES[si], k = s.dataset.scene;
   SCENES.forEach((x, j) => x.classList.toggle('on', j === si));
   try { RENDER[k](); } catch (e) { console.warn('[LIVE] render', k, e); }
-  playSat(k === 'sat');
+  playSat(k === 'sat'); playTour(k === 'tour');
   $('lwTag').textContent = TAGS[k] || 'LIVE'; $('lwT').textContent = s.dataset.title;
   lwSub();
   const lw = $('lower'); lw.classList.remove('in'); void lw.offsetWidth; lw.classList.add('in');
@@ -331,9 +465,9 @@ function show(i) {
   sStart = Date.now(); schedule();
 }
 function schedule() {
-  clearTimeout(sTimer); const d = DUR[SCENES[si].dataset.scene] || DEF;
+  clearTimeout(sTimer); const k = SCENES[si].dataset.scene, d = k === 'tour' ? tourDur() : DUR[k] || DEF;
   $('lwDots').style.setProperty('--dur', d + 'ms'); $('lwDots').classList.toggle('paused', paused || !!pin);
-  if (!paused && !pin) sTimer = setTimeout(() => show(si + 1), d);
+  if (!paused && !pin && k !== 'tour') sTimer = setTimeout(() => show(si + 1), d);   // the tour moves on by itself when it lands back
 }
 function setPaused(p) { paused = p; $('cPauseP').setAttribute('d', p ? 'M8 5v14l11-7z' : 'M6 19h4V5H6zm8-14v14h4V5z'); schedule(); }
 
@@ -345,6 +479,7 @@ function sky() {
 }
 const BG = { drops: [], t: 0 };
 function bgLoop() {
+  if (document.body.dataset.scene === 'tour') return setTimeout(bgLoop, 600);   // hidden behind the map: no work
   const cv = $('bgSky'), ctx = cv.getContext('2d'), dpr = Math.min(1.5, devicePixelRatio || 1);
   if (cv.width !== Math.round(innerWidth * dpr)) { cv.width = Math.round(innerWidth * dpr); cv.height = Math.round(innerHeight * dpr); }
   ctx.clearRect(0, 0, cv.width, cv.height);
@@ -361,7 +496,13 @@ function bgLoop() {
 function clock() { const d = mvt(Date.now()); $('clkT').textContent = `${p2(d.getUTCHours())}:${p2(d.getUTCMinutes())}`; $('clkD').textContent = `${DAYS[d.getUTCDay()]} ${d.getUTCDate()} ${MON[d.getUTCMonth()]} · MVT`; }
 let wake = null;
 async function keepAwake() { try { if ('wakeLock' in navigator && !wake) { wake = await navigator.wakeLock.request('screen'); wake.addEventListener('release', () => { wake = null; }); } } catch (_) {} }
-function muteIcon() { $('cMuteW').style.opacity = LiveMusic.on ? 1 : 0; $('cMute').classList.toggle('off', !LiveMusic.on); }
+function muteIcon() {
+  $('cMuteW').style.opacity = LiveMusic.on ? 1 : 0; $('cMute').classList.toggle('off', !LiveMusic.on);
+  const st = LiveMusic.state, el = $('musicSt'), dbg = Q.has('debug');
+  const txt = st === 'rendering' ? 'Tuning the music…' : /^error/.test(st) ? (dbg ? 'Music: ' + st : 'Music could not start. Tap the speaker to try again.') : dbg ? 'Music: ' + st : '';
+  el.textContent = txt; el.classList.toggle('hide', !txt);
+}
+addEventListener('livemusic', muteIcon);
 function tune(music) {
   $('tuneIn').classList.add('gone'); setTimeout(() => $('tuneIn').classList.add('hide'), 600);
   if (music) { try { LiveMusic.start(); } catch (e) { console.warn('[LIVE] music', e); } }
@@ -391,6 +532,7 @@ async function refresh(force) {
   if (due('wx', 10 * 60e3)) { last.wx = Date.now(); jobs.push(loadWx()); }
   if (due('sea', 30 * 60e3)) { last.sea = Date.now(); jobs.push(loadSea()); }
   if (due('trop', 15 * 60e3)) { last.trop = Date.now(); jobs.push(loadTropics().catch(e => console.warn('[LIVE] tropics', e))); }
+  if (due('tour', 15 * 60e3)) { last.tour = Date.now(); jobs.push(loadTour()); }
   if (due('news', 15 * 60e3)) { last.news = Date.now(); jobs.push(loadNews().catch(() => {})); }
   await Promise.all(jobs);
   sky(); renderTicker();

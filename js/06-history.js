@@ -211,7 +211,7 @@ function wireTrack() {
   $('logCopy').onclick = async () => { try { await navigator.clipboard.writeText(`ATMOS // MV · Cyclone Kaani audit log · exported ${fmtDay(Date.now())} ${fmtMVT(Date.now(), false)} MVT\n\n${LOGTXT}`); toast('Log copied'); } catch (_) { toast('Copy blocked by the browser'); } };
   $('logClear').onclick = () => { AUTO = []; store.set('atmos_audit', AUTO); renderLog(); toast('Automatic entries cleared'); };
   $('bSave').onclick = saveBulletin;
-  $('toTrack').onclick = () => openTab('track');
+  $('toTrack').onclick = $('toTrack2').onclick = () => openTab('track');
 }
 
 /* =====================================================================

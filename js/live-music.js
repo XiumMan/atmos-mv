@@ -1,18 +1,24 @@
-/* ATMOS // MV LIVE — background music, generated in the browser with the Web Audio API.
-   An original, endlessly varied smooth-jazz loop (electric piano, bass, soft drums, pad, vibes).
-   No audio files, no samples: every note is synthesised here, so there is nothing to license.
-   This music code and its output are dedicated to the public domain (CC0 1.0).
+/* ATMOS // MV LIVE — background music, generated in the browser.
+   An original smooth-jazz loop (electric piano, bass, soft drums, pad, vibes). No samples, nothing to license:
+   every note is synthesised here. This music code and its output are dedicated to the public domain (CC0 1.0).
 
-   API: LiveMusic.start()  starts (must follow a tap: browsers block audio until then)
-        LiveMusic.setOn(b) fades the music in or out
-        LiveMusic.on       true while audible                                            */
+   How it plays: after the viewer taps, the loop is rendered once, offline (OfflineAudioContext), into a WAV
+   and played by an ordinary <audio> element. That is what makes it reliable:
+     - iPhones play an <audio> element even with the silent switch on; live Web Audio is muted by it,
+     - phones do no synthesis while the channel runs (live synthesis crackled under load),
+     - the end of the take is folded into its start, so the loop has no seam.
+   API: LiveMusic.start()  call inside a tap (unlocks audio), then renders and plays
+        LiveMusic.setOn(b) plays or pauses
+        LiveMusic.on       true while playing or about to
+        LiveMusic.state    'idle' | 'rendering' | 'playing' | 'paused' | 'error: …'                      */
 'use strict';
 const LiveMusic = (() => {
-  let ctx = null, master = null, bus = null, verb = null, timer = null, on = false;
-  const BPM = 84, BEAT = 60 / BPM, BAR = BEAT * 4, LOOK = 0.25;
-  let nextBar = 0, barN = 0, seed = 1;
+  let ctx = null, bus = null, verb = null, noiseBuf = null;
+  const BPM = 84, BEAT = 60 / BPM, BAR = BEAT * 4, BARS = 24, TAIL = 3.5, RATE = 32000;
+  let barN = 0, seed = 1;
   const rnd = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
   const mtof = m => 440 * Math.pow(2, (m - 69) / 12);
+  const clampI = (v, a, b) => Math.max(a, Math.min(b, v));
 
   // 8-bar form (MIDI notes). Each bar: bass root, chord voicing, scale for the melody.
   const FORM = [
@@ -31,14 +37,15 @@ const LiveMusic = (() => {
     for (let ch = 0; ch < 2; ch++) { const d = b.getChannelData(ch); for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, decay); }
     return b;
   }
-  let noiseBuf = null;
   function noise() { const s = ctx.createBufferSource(); s.buffer = noiseBuf; return s; }
 
-  function env(g, t, a, peak, d, sus, r, end) {
+  function env(g, t, a, peak, d, sus, r, end) {   // decay stops where the note ends, so release always comes last
+    end = Math.max(end, t + a + 0.01);
+    const dEnd = Math.min(t + a + d, end), lvl = Math.max(0.0001, peak * Math.pow(sus, (dEnd - t - a) / d));
     g.gain.setValueAtTime(0.0001, t);
     g.gain.exponentialRampToValueAtTime(peak, t + a);
-    g.gain.exponentialRampToValueAtTime(Math.max(0.0001, peak * sus), t + a + d);
-    g.gain.setValueAtTime(Math.max(0.0001, peak * sus), end);
+    g.gain.exponentialRampToValueAtTime(lvl, dEnd);
+    if (end > dEnd) g.gain.setValueAtTime(lvl, end);
     g.gain.exponentialRampToValueAtTime(0.0001, end + r);
   }
 
@@ -47,7 +54,7 @@ const LiveMusic = (() => {
     const f = mtof(m), car = ctx.createOscillator(), mod = ctx.createOscillator(), mg = ctx.createGain(), g = ctx.createGain(), pan = ctx.createStereoPanner();
     car.type = 'sine'; mod.type = 'sine'; car.frequency.value = f; mod.frequency.value = f * 1;
     mg.gain.setValueAtTime(f * 1.8 * vel, t); mg.gain.exponentialRampToValueAtTime(f * 0.15, t + 0.9);
-    mod.connect(mg); mg.connect(car.frequency); car.connect(g); g.connect(pan); pan.connect(bus); pan.pan.value = (m - 62) / 40;
+    mod.connect(mg); mg.connect(car.frequency); car.connect(g); g.connect(pan); pan.connect(bus); if (pan.pan) pan.pan.value = (m - 62) / 40;
     env(g, t, 0.006, 0.12 * vel, 1.2, 0.35, 0.5, t + dur);
     car.start(t); mod.start(t); car.stop(t + dur + 0.6); mod.stop(t + dur + 0.6);
     const sv = ctx.createGain(); sv.gain.value = 0.35; g.connect(sv); sv.connect(verb);
@@ -115,39 +122,87 @@ const LiveMusic = (() => {
     }
     barN++;
   }
-  const clampI = (v, a, b) => Math.max(a, Math.min(b, v));
 
-  function tick() {
-    while (nextBar < ctx.currentTime + LOOK + BAR) { scheduleBar(nextBar); nextBar += BAR; }
-  }
 
-  function build() {
-    ctx = new (window.AudioContext || window.webkitAudioContext)();
-    noiseBuf = ctx.createBuffer(1, ctx.sampleRate * 1, ctx.sampleRate); const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
-    master = ctx.createGain(); master.gain.value = 0.0001;
+  // Render the whole take offline, fold the tail into the start, return a WAV blob
+  async function renderTake() {
+    const OAC = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+    if (!OAC) throw new Error('no OfflineAudioContext');
+    const loopS = BARS * BAR, n = Math.ceil((loopS + TAIL) * RATE);
+    ctx = new OAC(2, n, RATE);
+    noiseBuf = ctx.createBuffer(1, RATE, RATE); const nd = noiseBuf.getChannelData(0); for (let i = 0; i < nd.length; i++) nd[i] = Math.random() * 2 - 1;
     const comp = ctx.createDynamicsCompressor(); comp.threshold.value = -18; comp.ratio.value = 3; comp.attack.value = 0.01; comp.release.value = 0.25;
     const warm = ctx.createBiquadFilter(); warm.type = 'lowshelf'; warm.frequency.value = 220; warm.gain.value = 2;
+    const out = ctx.createGain(); out.gain.value = 0.62;
     bus = ctx.createGain(); bus.gain.value = 0.9;
     verb = ctx.createConvolver(); verb.buffer = impulse(2.6, 2.4); const vg = ctx.createGain(); vg.gain.value = 0.32;
-    bus.connect(warm); verb.connect(vg); vg.connect(warm); warm.connect(comp); comp.connect(master); master.connect(ctx.destination);
-    seed = 1 + Math.floor(Math.random() * 1e6);
+    bus.connect(warm); verb.connect(vg); vg.connect(warm); warm.connect(comp); comp.connect(out); out.connect(ctx.destination);
+    seed = 1 + Math.floor(Math.random() * 1e6); barN = 0;
+    for (let b = 0; b < BARS; b++) scheduleBar(b * BAR);
+    const buf = await new Promise((ok, no) => {   // older Safari: event, not promise
+      ctx.oncomplete = e => ok(e.renderedBuffer);
+      const p = ctx.startRendering(); if (p && p.then) p.then(ok, no);
+    });
+    ctx = bus = verb = noiseBuf = null;
+    const L = Math.round(loopS * RATE), chans = [buf.getChannelData(0), buf.getChannelData(1)];
+    chans.forEach(d => { for (let i = L; i < d.length; i++) d[i - L] += d[i]; });
+    return wav(chans, L);
+  }
+  function wav(chans, L) {
+    const ab = new ArrayBuffer(44 + L * 4), v = new DataView(ab);
+    const s = (o, t) => { for (let i = 0; i < t.length; i++) v.setUint8(o + i, t.charCodeAt(i)); };
+    s(0, 'RIFF'); v.setUint32(4, 36 + L * 4, true); s(8, 'WAVE'); s(12, 'fmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 2, true);
+    v.setUint32(24, RATE, true); v.setUint32(28, RATE * 4, true); v.setUint16(32, 4, true); v.setUint16(34, 16, true); s(36, 'data'); v.setUint32(40, L * 4, true);
+    let peak = 0; chans.forEach(d => { for (let i = 0; i < L; i++) { const a = Math.abs(d[i]); if (a > peak) peak = a; } });
+    const k = peak > 0.98 ? 0.98 / peak : 1;
+    for (let i = 0, o = 44; i < L; i++) for (let c = 0; c < 2; c++, o += 2) v.setInt16(o, clampI(Math.round(chans[c][i] * k * 32767), -32768, 32767), true);
+    return new Blob([ab], { type: 'audio/wav' });
+  }
+  // A short silent WAV, played inside the tap so the browser lets this element play later
+  function silence() { const L = RATE / 10, z = new Float32Array(L); return URL.createObjectURL(wav([z, z], L)); }
+
+  const el = new Audio(); el.loop = true; el.preload = 'auto'; el.setAttribute('playsinline', ''); el.setAttribute('aria-hidden', 'true');
+  let on = false, state = 'idle', url = null, rendering = null;
+  const set = s => { state = s; try { window.dispatchEvent(new CustomEvent('livemusic', { detail: s })); } catch (_) {} };
+  el.addEventListener('playing', () => set('playing'));
+  el.addEventListener('pause', () => { if (state === 'playing') set('paused'); });
+  el.addEventListener('error', () => set('error: audio element ' + (el.error && el.error.code)));
+
+  function meta() {
+    try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (_) {}   // Safari: ignore the silent switch
+    try {
+      if ('mediaSession' in navigator && window.MediaMetadata) {
+        navigator.mediaSession.metadata = new MediaMetadata({ title: 'ATMOS MV LIVE', artist: 'Maldives weather channel', album: 'Background music (CC0)' });
+        navigator.mediaSession.setActionHandler('play', () => api.setOn(true));
+        navigator.mediaSession.setActionHandler('pause', () => api.setOn(false));
+      }
+    } catch (_) {}
+  }
+  async function playReal() {
+    if (!url) {
+      if (!rendering) { set('rendering'); rendering = renderTake().then(b => { url = URL.createObjectURL(b); }); }
+      try { await rendering; } catch (e) { rendering = null; set('error: ' + (e && e.message || e)); console.warn('[LIVE] music render', e); return; }
+    }
+    if (!on) return;
+    if (el.src !== url) { el.src = url; el.loop = true; }
+    try { await el.play(); } catch (e) { set('error: ' + (e && e.name || e)); console.warn('[LIVE] music play', e); }
   }
 
-  return {
+  const api = {
     get on() { return on; },
+    get state() { return state; },
     start() {
-      if (!ctx) build();
-      if (ctx.state === 'suspended') ctx.resume();
-      if (!timer) { nextBar = ctx.currentTime + 0.15; timer = setInterval(tick, 100); tick(); }
-      this.setOn(true);
+      on = true; meta();
+      if (!url) {   // unlock inside the tap: play a tenth of a second of silence on the same element
+        el.src = silence(); el.loop = false;
+        const p = el.play(); if (p && p.catch) p.catch(e => console.warn('[LIVE] music unlock', e));
+      }
+      playReal();
     },
     setOn(b) {
-      if (!ctx) { if (b) this.start(); return; }
-      on = !!b; const t = ctx.currentTime;
-      master.gain.cancelScheduledValues(t); master.gain.setValueAtTime(Math.max(0.0001, master.gain.value), t);
-      master.gain.exponentialRampToValueAtTime(on ? 0.55 : 0.0001, t + (on ? 2.5 : 0.8));
-      if (on && ctx.state === 'suspended') ctx.resume();
-      if (!on) setTimeout(() => { if (!on && ctx.state === 'running') ctx.suspend(); }, 1000);   // no work while muted
+      if (b) return this.start();
+      on = false; el.pause(); set('paused');
     }
   };
+  return api;
 })();
