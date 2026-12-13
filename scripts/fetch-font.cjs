@@ -22,9 +22,16 @@ function unzip(buf) {   // tiny ZIP reader: central directory, stored or deflate
 (async () => {
   if (fs.existsSync(OUT)) return console.log('[font] fonts/SanguSuruhee.woff2 already there');
   try {
-    const r = await fetch(URL_ZIP, { headers: { 'user-agent': 'atmos-mv-build' } });
-    if (!r.ok) throw new Error('HTTP ' + r.status);
-    const files = unzip(Buffer.from(await r.arrayBuffer()));
+    let buf;
+    try {
+      const r = await fetch(URL_ZIP, { headers: { 'user-agent': 'Mozilla/5.0 (atmos-mv build)' } });
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      buf = Buffer.from(await r.arrayBuffer());
+    } catch (e) {   // Node's fetch can fail on some servers' TLS setups; try curl once
+      console.warn('[font] fetch:', e.message, e.cause && (e.cause.code || e.cause.message) || '');
+      buf = require('child_process').execFileSync('curl', ['-sSfL', '--max-time', '60', '-A', 'Mozilla/5.0 (atmos-mv build)', URL_ZIP], { maxBuffer: 20e6 });
+    }
+    const files = unzip(buf);
     const fonts = files.filter(f => /\.woff2$/i.test(f.name) && !/__MACOSX/.test(f.name));
     if (!fonts.length) throw new Error('no .woff2 in the archive: ' + files.map(f => f.name).join(', '));
     const pick = fonts.find(f => /regular/i.test(f.name)) || fonts.sort((a, b) => a.name.length - b.name.length)[0];
