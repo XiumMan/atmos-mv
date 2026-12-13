@@ -415,3 +415,16 @@ body.held #cPause{color:var(--amb)}
   .sat-leg{padding:.5em .8em 2.2em;gap:.5em}.sl-end{display:none}.sl-bar{width:calc(100vw - var(--sx)*2 - var(--u)*8)}
   .sl-bar b{font-size:calc(var(--u)*1.2)}.sl-bar b em{font-size:calc(var(--u)*1)}
 }
+/* fit fixes: chyron text never squeezed, hub names keep their room */
+.lw-body{padding:calc(var(--u)*.4) calc(var(--u)*2)}
+.lw-t,.lw-s{flex:none}
+.lw-t{font-size:calc(var(--u)*2.7)}
+.lw-s{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hb{justify-content:flex-start}
+.hn{flex:1 1 auto}
+.hv{flex:none;display:grid;grid-template-columns:auto auto;grid-template-rows:auto auto;column-gap:calc(var(--u)*.8);align-items:center}
+.hv .ht{grid-row:1/3}
+.hv .hw{grid-column:2;grid-row:1}
+.hv .sea-b{grid-column:2;grid-row:2;justify-self:start;font-size:calc(var(--u)*.9);padding:.05em .45em}
+.hub>div:only-child,.hub>b{flex:1}
+@media (orientation:portrait){.lw-t{font-size:calc(var(--u)*2.3)}.hv{display:flex}}
