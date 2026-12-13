@@ -16,6 +16,9 @@ const LIVE = require('../js/live-src.js');
 const ROOT = path.join(__dirname, '..'), OUT = path.join(ROOT, '_site'), DATA = path.join(OUT, 'data');
 const SITE_URL = (process.env.SITE_URL || '').replace(/\/?$/, '/');           // e.g. https://user.github.io/atmos-mv/
 const NO_DATA = process.argv.includes('--no-data');
+const DATA_ONLY = process.argv.includes('--data-only');   // after `vite build`: only refresh _site/data
+// Optional: also copy every data file to a Supabase Storage bucket (set these as GitHub Action secrets)
+const SB_URL = (process.env.SUPABASE_URL || '').replace(/\/$/, ''), SB_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY || '', SB_BUCKET = process.env.SUPABASE_BUCKET || 'atmos';
 const STORM_SINCE = Date.UTC(2026, 11, 5);
 const PARSER_VERSION = 3;                    // bump when js/imd-parse.js changes: every bulletin is read again    // archive entries older than this belong to earlier storms
 const UA = 'ATMOS-MV/7 (public, non-commercial cyclone dashboard; GitHub Actions)';
@@ -59,7 +62,12 @@ async function previous(name) {   // the copy currently live on the site, so wor
   if (!SITE_URL || SITE_URL === '/') return null;
   try { return await get(SITE_URL + 'data/' + name + '?t=' + Date.now(), { tries: 1, ms: 20000 }); } catch (_) { return null; }
 }
-const save = (name, obj) => { fs.writeFileSync(path.join(DATA, name), JSON.stringify(obj)); log('wrote data/' + name, (fs.statSync(path.join(DATA, name)).size / 1024).toFixed(0) + ' KB'); };
+const uploads = [];
+const save = (name, obj) => {
+  const body = JSON.stringify(obj); fs.writeFileSync(path.join(DATA, name), body); log('wrote data/' + name, (Buffer.byteLength(body) / 1024).toFixed(0) + ' KB');
+  if (SB_URL && SB_KEY) uploads.push(fetch(`${SB_URL}/storage/v1/object/${SB_BUCKET}/${name}`, { method: 'POST', headers: { authorization: 'Bearer ' + SB_KEY, apikey: SB_KEY, 'content-type': 'application/json', 'cache-control': 'max-age=60', 'x-upsert': 'true' }, body })
+    .then(async r => log('supabase', name, r.ok ? 'uploaded' : 'upload failed: HTTP ' + r.status + ' ' + (await r.text()).slice(0, 160)), e => log('supabase', name, 'upload failed:', e.message)));
+};
 
 /* ---------- IMD bulletins ---------- */
 let pdfjs = null;
@@ -318,10 +326,11 @@ async function live() {
 
 /* ---------- run ---------- */
 (async () => {
-  buildStatic();
+  if (DATA_ONLY) fs.mkdirSync(DATA, { recursive: true }); else buildStatic();
   if (NO_DATA) return;
-  fs.writeFileSync(path.join(OUT, 'version.json'), JSON.stringify({ build: BUILD_ID, at: Date.now() }));
+  if (!DATA_ONLY) fs.writeFileSync(path.join(OUT, 'version.json'), JSON.stringify({ build: BUILD_ID, at: Date.now() }));
   for (const [name, fn] of [['live', live], ['bulletins', bulletins], ['feeds', feeds], ['gdacs', gdacs], ['grids', grids], ['islands', islands]]) {
     try { await fn(); } catch (e) { log(name, 'failed (site still deploys; the app falls back to live requests):', e.message); }
   }
+  await Promise.all(uploads);
 })();

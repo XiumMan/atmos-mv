@@ -29,7 +29,7 @@ if (/[?&]perf\b/.test(location.search)) { window.__perf = { fcp: 0, lt: 0, ln: 0
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Plus+Jakarta+Sans:wght@400;600;700;800&family=Noto+Sans+Thaana:wght@400;700&display=swap" rel="stylesheet" />
-<link rel="stylesheet" href="css/live.css?v=__BUILD__" />
+<!--vite:remove--><link rel="stylesheet" href="css/live.css?v=__BUILD__" /><!--/vite:remove-->
 </head>
 <body class="tv">
 <div id="bg" aria-hidden="true"><canvas id="bgSky"></canvas></div>
@@ -140,8 +140,11 @@ if (/[?&]perf\b/.test(location.search)) { window.__perf = { fcp: 0, lt: 0, ln: 0
   </div>
 </div>
 
+<!--vite:remove-->
 <script src="js/live-src.js?v=__BUILD__"></script>
 <script src="js/live-music.js?v=__BUILD__"></script>
 <script src="js/live.js?v=__BUILD__"></script>
+<!--/vite:remove-->
+<!--vite:entry /src/live.ts-->
 </body>
 </html>

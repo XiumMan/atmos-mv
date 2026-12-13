@@ -45,6 +45,8 @@ const BM_SRC = new Set(['s2', 'omt', 'esri']);
 const FC = (features = []) => ({ type: 'FeatureCollection', features });
 const tileHealth = {};
 function initMap() {
+  // the map library loads in the background (index.html / src/dashboard.ts); build the map once it is here
+  if (!window.maplibregl && window.ATMOS_MAPLIBRE) { const p = window.ATMOS_MAPLIBRE; window.ATMOS_MAPLIBRE = null; p.then(() => safe(initMap, 'map'), e => { console.warn('[ATMOS] map library', e); safe(initMap, 'map'); }); return; }
   if (!window.maplibregl) { notice('<b>Map library did not load.</b> Check the connection or an ad-blocker; the panels still update.'); return; }
   try {
     map = new maplibregl.Map({ container: 'map', style: STYLE, center: [76.6, 3.4], zoom: isMobile() ? 4.6 : 5.4, minZoom: 2.5, maxZoom: 17.5, maxPitch: 75, attributionControl: { compact: true }, fadeDuration: 150 });

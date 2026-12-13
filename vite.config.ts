@@ -1,0 +1,77 @@
+/* ATMOS // MV — Vite build for the dashboard (index.html) and the TV page (live.html).
+   The app is still the classic scripts in js/ (they share top-level names). For the build they are joined, in the
+   same order index.html / live.html list them, into one module per page, so nothing about how they talk changes. */
+import { defineConfig, type Plugin } from 'vite';
+import fs from 'node:fs';
+import path from 'node:path';
+
+const ROOT = process.cwd();
+const BUILD = process.env.ATMOS_BUILD || Date.now().toString(36);
+const SITE = (process.env.SITE_URL || '').replace(/\/?$/, '/');
+const LEGACY: Record<string, string[]> = {
+  dashboard: ['imd-parse', '01-core', '02-map', '03-weather', '04-panels', 'clouds', '05-loop-feed', '06-history', '07-modes', '08-ui', '09-replay'],
+  live: ['live-src', 'live-music', 'live']
+};
+const STATIC = ['manifest.webmanifest', 'icon.svg', 'icon-192.png', 'icon-512.png', 'og.png', 'sw.js', 'robots.txt', 'sitemap.xml'];
+const KEEP = 'https://atmos.keep/';   // an external-looking prefix, which Vite leaves alone
+const sub = (t: string) => t.replace(/__SITE_URL__/g, SITE === '/' ? '' : SITE).replace(/__BUILD__/g, BUILD);
+
+function atmos(): Plugin {
+  const V = 'virtual:legacy/';
+  return {
+    name: 'atmos-legacy',
+    resolveId(id) { if (id.startsWith(V)) return '\0' + id; },
+    load(id) {
+      if (!id.startsWith('\0' + V)) return;
+      const files = LEGACY[id.slice(V.length + 1)];
+      if (!files) throw new Error('unknown legacy bundle ' + id);
+      return files.map(f => {
+        const p = path.join(ROOT, 'js', f + '.js');
+        this.addWatchFile(p);
+        return `// ---- js/${f}.js\n` + sub(fs.readFileSync(p, 'utf8'));
+      }).join('\n;\n') + '\nexport {};\n';
+    },
+    // 'pre': swap the classic script tags for the module entry. The manifest and icons keep their plain names at the
+    // site root (the manifest's own links are relative to it), so they are hidden from Vite's asset hashing until 'post'.
+    transformIndexHtml: {
+      order: 'pre',
+      handler: html => sub(html
+        .replace(/<!--vite:remove-->[\s\S]*?<!--\/vite:remove-->\n?/g, '')
+        .replace(/<!--vite:entry (\S+)-->/g, '<script type="module" src="$1"></script>')
+        .replace(/href="(manifest\.webmanifest|icon\.svg|icon-192\.png)"/g, 'href="' + KEEP + '$1"'))
+    }
+  };
+}
+function keepNames(): Plugin {
+  return { name: 'atmos-keep-names', transformIndexHtml: { order: 'post', handler: html => html.split(KEEP).join('') } };
+}
+function statics(): Plugin {
+  return {
+    name: 'atmos-static',
+    generateBundle() {
+      for (const f of STATIC) {
+        const p = path.join(ROOT, f);
+        if (!fs.existsSync(p)) continue;
+        const text = /\.(js|xml|txt|webmanifest)$/.test(f);
+        this.emitFile({ type: 'asset', fileName: f, source: text ? sub(fs.readFileSync(p, 'utf8')) : fs.readFileSync(p) });
+      }
+      this.emitFile({ type: 'asset', fileName: 'version.json', source: JSON.stringify({ build: BUILD, at: Date.now() }) });
+      this.emitFile({ type: 'asset', fileName: '.nojekyll', source: '' });
+    }
+  };
+}
+
+export default defineConfig({
+  base: './',
+  publicDir: false,
+  plugins: [atmos(), keepNames(), statics()],
+  build: {
+    outDir: process.env.VITE_OUT || '_site',
+    emptyOutDir: true,
+    target: 'es2020',
+    sourcemap: false,
+    chunkSizeWarningLimit: 1200,
+    rollupOptions: { input: { index: path.join(ROOT, 'index.html'), live: path.join(ROOT, 'live.html') } }
+  },
+  server: { port: 5173 }
+});

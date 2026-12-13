@@ -75,6 +75,7 @@ async function getJSON(url, ms = 20000) {
 const DATA_DIR = 'data/';
 const sameOrigin = () => /^https?:$/.test(location.protocol);
 async function getData(name, maxAge) {
+  if (window.ATMOS_DATA) return window.ATMOS_DATA.get(name, maxAge);   // src/data.ts: Supabase copy first, then the site's own, then the mirror
   if (!sameOrigin()) return null;
   try { const r = await fetch(DATA_DIR + name + '?t=' + Math.floor(Date.now() / 300e3), { cache: 'no-cache' }); if (!r.ok) return null; const j = await r.json(); if (maxAge && (!j.at || Date.now() - j.at > maxAge)) return null; return j; } catch (_) { return null; }
 }

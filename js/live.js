@@ -36,6 +36,7 @@ async function getJSON(url, ms = 20000) {
   finally { clearTimeout(t); }
 }
 async function getData(name, maxAge) {
+  if (window.ATMOS_DATA) return window.ATMOS_DATA.get(name, maxAge);   // src/data.ts
   if (!/^https?:$/.test(location.protocol)) return null;
   try { const j = await getJSON('data/' + name + '?t=' + Math.floor(Date.now() / 300e3)); if (maxAge && (!j.at || Date.now() - j.at > maxAge)) return null; return j; } catch (_) { return null; }
 }

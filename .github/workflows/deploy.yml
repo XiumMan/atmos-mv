@@ -26,7 +26,7 @@ jobs:
         with:
           node-version: 20
           cache: npm
-      - run: npm ci --no-audit --no-fund
+      - run: npm install --no-audit --no-fund
       - id: pages
         uses: actions/configure-pages@v5
       - name: Build site and refresh data
@@ -34,6 +34,15 @@ jobs:
         env:
           SITE_URL: ${{ steps.pages.outputs.base_url }}
           ATMOS_DEBUG: '1'
+      # The new Vite build, published under /next/ for testing until it replaces the site above
+      - name: Build the Vite version into /next/
+        continue-on-error: true
+        run: |
+          npx tsc --noEmit || echo "::warning::TypeScript check failed"
+          VITE_OUT=_site/next npx vite build
+          cp -r _site/data _site/next/data
+        env:
+          SITE_URL: ${{ steps.pages.outputs.base_url }}/next
       - uses: actions/upload-pages-artifact@v3
         with:
           path: _site

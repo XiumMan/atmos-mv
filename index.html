@@ -32,8 +32,10 @@ if (/[?&]perf\b/.test(location.search)) { window.__perf = { fcp: 0, lt: 0, ln: 0
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Plus+Jakarta+Sans:wght@400;600;700;800&family=Noto+Sans+Thaana:wght@400;700&display=swap" rel="stylesheet" />
+<!--vite:remove-->
 <link rel="stylesheet" href="css/app.css?v=__BUILD__" />
-<link id="mlcss" href="https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.css" rel="stylesheet" onerror="this.onerror=null;this.href='https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css'" />
+<link id="mlcss" href="https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.css" rel="stylesheet" media="print" onload="this.media='all'" onerror="this.onerror=null;this.href='https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css'" />
+<!--/vite:remove-->
 </head>
 <body>
 <div id="map"></div>
@@ -484,8 +486,9 @@ if (/[?&]perf\b/.test(location.search)) { window.__perf = { fcp: 0, lt: 0, ln: 0
   </div>
 </aside>
 
-<script src="https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
-<script>if(!window.maplibregl){document.write('<script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"><\/script>')}</script>
+<!--vite:remove-->
+<!-- The map library (the heaviest file) loads in the background: panels and data start without waiting for it -->
+<script>window.ATMOS_MAPLIBRE = new Promise(function (ok, no) { var u = ['https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.js', 'https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js'], i = 0; (function next() { var s = document.createElement('script'); s.src = u[i]; s.async = true; s.onload = function () { window.maplibregl ? ok() : no(new Error('map library missing')); }; s.onerror = function () { ++i < u.length ? next() : no(new Error('map library did not load')); }; document.head.appendChild(s); })(); });</script>
 <script src="js/imd-parse.js?v=__BUILD__"></script>
 <script src="js/01-core.js?v=__BUILD__"></script>
 <script src="js/02-map.js?v=__BUILD__"></script>
@@ -497,5 +500,7 @@ if (/[?&]perf\b/.test(location.search)) { window.__perf = { fcp: 0, lt: 0, ln: 0
 <script src="js/07-modes.js?v=__BUILD__"></script>
 <script src="js/08-ui.js?v=__BUILD__"></script>
 <script src="js/09-replay.js?v=__BUILD__"></script>
+<!--/vite:remove-->
+<!--vite:entry /src/dashboard.ts-->
 </body>
 </html>

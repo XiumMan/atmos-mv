@@ -4,13 +4,23 @@
   "private": true,
   "description": "Unofficial keyless OSINT dashboard for Cyclone Kaani and Maldives weather (not a warning service)",
   "scripts": {
+    "dev": "vite",
     "build": "node scripts/build.cjs",
     "build:static": "node scripts/build.cjs --no-data",
-    "serve": "node scripts/serve.cjs",
-    "dev": "node scripts/build.cjs --no-data && node scripts/serve.cjs"
+    "build:web": "vite build",
+    "build:data": "node scripts/build.cjs --data-only",
+    "typecheck": "tsc --noEmit",
+    "serve": "node scripts/serve.cjs"
   },
   "dependencies": {
+    "maplibre-gl": "4.7.1",
     "pdfjs-dist": "3.11.174"
   },
-  "engines": { "node": ">=20" }
+  "engines": {
+    "node": ">=20"
+  },
+  "devDependencies": {
+    "typescript": "^5.6.3",
+    "vite": "^6.0.3"
+  }
 }
