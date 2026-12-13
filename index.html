@@ -7,6 +7,12 @@
 <meta name="description" content="Unofficial, keyless OSINT dashboard for Cyclone Kaani and Maldives weather: official IMD bulletin history, storm track and ETA to Malé, wind, rain and wave layers, 3D Greater Malé wind, live storm cameras and news. Not a warning service — follow the Maldives Meteorological Service and NDMA." />
 <meta name="theme-color" content="#040a1a" />
 <meta name="atmos-build" content="__BUILD__" />
+<script>/* ?perf: load-time readout, for measuring speed before and after changes */
+if (/[?&]perf\b/.test(location.search)) { window.__perf = { fcp: 0, lt: 0, ln: 0 }; try { new PerformanceObserver(l => l.getEntries().forEach(e => { if (e.name === 'first-contentful-paint') __perf.fcp = e.startTime; })).observe({ type: 'paint', buffered: true }); new PerformanceObserver(l => l.getEntries().forEach(e => { __perf.lt += e.duration; __perf.ln++; })).observe({ type: 'longtask', buffered: true }); } catch (_) {}
+  addEventListener('load', () => setTimeout(() => { const n = performance.getEntriesByType('navigation')[0] || {}, r = performance.getEntriesByType('resource'), own = r.filter(x => x.name.startsWith(location.origin)), kb = a => Math.round(a.reduce((s, x) => s + (x.transferSize || 0), 0) / 1024), js = r.filter(x => /\.m?js(\?|$)/.test(x.name)), d = document.createElement('pre');
+    d.id = 'perfBox'; d.style.cssText = 'position:fixed;left:8px;bottom:8px;z-index:99999;margin:0;padding:8px 10px;font:12px/1.4 monospace;background:rgba(0,0,0,.85);color:#9f9;border-radius:6px;pointer-events:none';
+    d.textContent = ['PERF', 'html ttfb ' + Math.round(n.responseStart || 0) + ' ms', 'first paint ' + Math.round(__perf.fcp) + ' ms', 'DOM ready ' + Math.round(n.domContentLoadedEventEnd || 0) + ' ms', 'load ' + Math.round(n.loadEventEnd || performance.now()) + ' ms', 'requests ' + r.length + ' (' + own.length + ' own, ' + js.length + ' js)', 'own bytes ' + kb(own) + ' KB · html ' + Math.round((n.transferSize || 0) / 1024) + ' KB', 'long tasks ' + __perf.ln + ' · ' + Math.round(__perf.lt) + ' ms'].join('\n'); document.body.appendChild(d); }, 1500)); }
+</script>
 <meta name="color-scheme" content="dark" />
 <meta name="apple-mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
