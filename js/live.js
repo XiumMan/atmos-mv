@@ -337,8 +337,11 @@ async function buildTropMap() {
     const c = cv.getContext('2d'); c.fillStyle = '#0b0f17'; c.fillRect(0, 0, cv.width, cv.height);
     await drawTiles(c, CARTO, z, x0, y0, sc);
     const t = Math.floor((Date.now() - 70 * 60e3) / 600e3) * 600e3;
-    c.globalAlpha = .85; c.globalCompositeOperation = 'screen';
-    await drawTiles(c, `https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/Himawari_AHI_Band13_Clean_Infrared/default/${new Date(t).toISOString().slice(0, 19)}Z/GoogleMapsCompatible_Level6/{z}/{y}/{x}.png`, z, x0, y0, sc);
+    const ir = document.createElement('canvas'); ir.width = cv.width; ir.height = cv.height; const ic = ir.getContext('2d');
+    await drawTiles(ic, `https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/Himawari_AHI_Band13_Clean_Infrared/default/${new Date(t).toISOString().slice(0, 19)}Z/GoogleMapsCompatible_Level6/{z}/{y}/{x}.png`, z, x0, y0, sc);
+    const fa = (wx(61, z) - x0) * sc, fb = (wx(67, z) - x0) * sc, g = ic.createLinearGradient(fa, 0, fb, 0);   // Himawari-9 sees little west of about 60°E: fade the ragged edge
+    g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,1)'); ic.globalCompositeOperation = 'destination-in'; ic.fillStyle = g; ic.fillRect(0, 0, ir.width, ir.height);
+    c.globalAlpha = .85; c.globalCompositeOperation = 'screen'; c.drawImage(ir, 0, 0);
     c.globalAlpha = 1; c.globalCompositeOperation = 'source-over';
     const P = (lat, lon) => [(wx(lon, z) - x0) * sc, (wy(lat, z) - y0) * sc];
     c.strokeStyle = 'rgba(147,197,253,.12)'; c.lineWidth = 1; c.font = '600 12px "JetBrains Mono",monospace'; c.fillStyle = 'rgba(191,219,254,.5)';
