@@ -1,6 +1,8 @@
 /* Downloads the Sangu Suruhee Thaana font (Hasan Shazil, after Adam Ibrahim "Fankaa"'s stencil for Studio-1)
    from the Thaana Type Foundry into fonts/. It is licensed under the SIL Open Font License 1.1, which allows
    bundling it with a website. Run before a build; if the download fails, the pages fall back to Noto Sans Thaana.
+   thaana.com does not answer GitHub's build servers, so the simplest way is to put SanguSuruhee.woff2 (from the
+   site's WOFF2 download) into fonts/ in the repository; this script then does nothing.
    Usage: node scripts/fetch-font.cjs            (skips the download when fonts/SanguSuruhee.woff2 already exists) */
 'use strict';
 const fs = require('fs'), path = require('path'), zlib = require('zlib');
@@ -24,12 +26,12 @@ function unzip(buf) {   // tiny ZIP reader: central directory, stored or deflate
   try {
     let buf;
     try {
-      const r = await fetch(URL_ZIP, { headers: { 'user-agent': 'Mozilla/5.0 (atmos-mv build)' } });
+      const r = await fetch(URL_ZIP, { headers: { 'user-agent': 'Mozilla/5.0 (atmos-mv build)' }, signal: AbortSignal.timeout(20000) });
       if (!r.ok) throw new Error('HTTP ' + r.status);
       buf = Buffer.from(await r.arrayBuffer());
     } catch (e) {   // Node's fetch can fail on some servers' TLS setups; try curl once
       console.warn('[font] fetch:', e.message, e.cause && (e.cause.code || e.cause.message) || '');
-      buf = require('child_process').execFileSync('curl', ['-sSfL', '--max-time', '60', '-A', 'Mozilla/5.0 (atmos-mv build)', URL_ZIP], { maxBuffer: 20e6 });
+      buf = require('child_process').execFileSync('curl', ['-sSfL', '--max-time', '20', '-A', 'Mozilla/5.0 (atmos-mv build)', URL_ZIP], { maxBuffer: 20e6 });
     }
     const files = unzip(buf);
     const fonts = files.filter(f => /\.woff2$/i.test(f.name) && !/__MACOSX/.test(f.name));
