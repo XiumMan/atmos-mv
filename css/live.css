@@ -82,7 +82,7 @@ body.flash #bg{background:rgba(255,255,255,.18)}
 
 /* 4. sea */
 .sea-wrap{display:grid;grid-template-columns:auto 1fr;gap:calc(var(--u)*4);align-items:center;width:100%;max-width:calc(var(--u)*140)}
-.sea-dial{position:relative;width:calc(var(--u)*34);height:calc(var(--u)*34)}
+.sea-dial{position:relative;width:calc(var(--u)*30);height:calc(var(--u)*30)}
 .sea-dial svg{width:100%;height:100%}
 .d-gtrack{fill:rgba(6,14,34,.55);stroke:rgba(140,180,255,.12);stroke-width:5}
 .d-gust{fill:none;stroke:var(--amb);stroke-width:5;stroke-linecap:round;transition:stroke-dasharray 1.4s}
@@ -90,18 +90,18 @@ body.flash #bg{background:rgba(255,255,255,.18)}
 .d-lab text{fill:#cfe0ff;font:700 13px var(--mono);text-anchor:middle}
 .d-arrow{transform-origin:100px 100px;transition:transform 1.6s cubic-bezier(.2,.8,.2,1)}
 .d-arrow path{fill:var(--sky);filter:drop-shadow(0 0 6px rgba(91,157,255,.8))}
-.dial-lab{position:absolute;left:50%;top:70%;transform:translate(-50%,-50%);text-align:center;line-height:1.05}
+.dial-lab{position:absolute;left:50%;top:63%;transform:translate(-50%,-50%);text-align:center;line-height:1.05}
 .dial-lab b{display:block;font-size:calc(var(--u)*5);font-weight:800}
 .dial-lab span{font:700 calc(var(--u)*1.2) var(--mono);letter-spacing:.14em;color:var(--mut);text-transform:uppercase}
 .dial-lab em{display:block;font-style:normal;font-size:calc(var(--u)*1.3);color:#fde68a;margin-top:.3em;white-space:nowrap}
-.sea-cards{display:grid;gap:calc(var(--u)*1.3)}
-.sc{padding:calc(var(--u)*1.5) calc(var(--u)*2)}
+.sea-cards{display:grid;gap:calc(var(--u)*1)}
+.sc{padding:calc(var(--u)*1.1) calc(var(--u)*1.8)}
 .sc.warn{border-color:rgba(245,158,11,.6)}
 .sn{font:700 calc(var(--u)*1.2) var(--mono);letter-spacing:.12em;text-transform:uppercase;color:var(--sky)}
-.sv{font-size:calc(var(--u)*3.6);font-weight:800}
+.sv{font-size:calc(var(--u)*3);font-weight:800;line-height:1.15}
 .sv small{font-size:.45em;color:#a5f3fc;margin-left:.4em;font-weight:700}
 .sc.warn .sv small{color:#fde68a}
-.ss{font-size:calc(var(--u)*1.3);color:var(--mut)}
+.ss{font-size:calc(var(--u)*1.2);color:var(--mut)}
 
 /* 5. next 24 h */
 .h24-wrap{width:100%;max-width:calc(var(--u)*150);display:flex;flex-direction:column;gap:calc(var(--u)*1)}

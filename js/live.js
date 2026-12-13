@@ -317,13 +317,14 @@ const TAGS = { now: 'NOW', atolls: 'ATOLLS', sat: 'SATELLITE', sea: 'MARINE', h2
 let si = -1, sTimer = 0, sStart = 0, paused = false;
 const pin = Q.get('scene');
 $('lwDots').innerHTML = SCENES.map(() => '<i><b></b></i>').join('');
+function lwSub() { const s = SCENES[si]; if (!s) return; const k = s.dataset.scene; $('lwS').textContent = k === 'trop' ? (D.imd || D.cyc.some(c => c.km < 4000) ? 'Active system in the region' : 'No active system near the Maldives') : s.dataset.sub; }
 function show(i) {
   si = (i + SCENES.length) % SCENES.length; const s = SCENES[si], k = s.dataset.scene;
   SCENES.forEach((x, j) => x.classList.toggle('on', j === si));
   try { RENDER[k](); } catch (e) { console.warn('[LIVE] render', k, e); }
   playSat(k === 'sat');
   $('lwTag').textContent = TAGS[k] || 'LIVE'; $('lwT').textContent = s.dataset.title;
-  $('lwS').textContent = k === 'trop' ? (D.imd || D.cyc.some(c => c.km < 4000) ? 'Active system in the region' : 'No active system near the Maldives') : s.dataset.sub;
+  lwSub();
   const lw = $('lower'); lw.classList.remove('in'); void lw.offsetWidth; lw.classList.add('in');
   [...$('lwDots').children].forEach((d, j) => { d.classList.toggle('on', j === si); d.classList.toggle('done', j < si); });
   document.body.dataset.scene = k;
@@ -393,7 +394,7 @@ async function refresh(force) {
   if (due('news', 15 * 60e3)) { last.news = Date.now(); jobs.push(loadNews().catch(() => {})); }
   await Promise.all(jobs);
   sky(); renderTicker();
-  if (si >= 0) { const k = SCENES[si].dataset.scene; if (k !== 'sat') try { RENDER[k](); } catch (_) {} }
+  if (si >= 0) { const k = SCENES[si].dataset.scene; if (k !== 'sat') try { RENDER[k](); } catch (_) {} lwSub(); }
   document.body.classList.toggle('stale', !!D.err.wx && !D.wx);
 }
 clock(); setInterval(clock, 1000);
