@@ -595,6 +595,15 @@ function fitInfo(scene) {
   const el = scene && scene.querySelector('.sp-info'); if (!el || !el.clientHeight) return;
   let k = 1; el.style.setProperty('--k', '1');
   while (el.scrollHeight > el.clientHeight + 2 && k > 0.56) { k -= 0.04; el.style.setProperty('--k', k.toFixed(2)); }
+  // fit again once the layout and the web fonts have settled, so the words never stay smaller than they need to be
+  if (!el.dataset.refit) {
+    el.dataset.refit = '1';
+    requestAnimationFrame(() => setTimeout(() => { delete el.dataset.refit; if (scene.classList.contains('on')) fitInfo2(el); }, 700));
+  }
+}
+function fitInfo2(el) {
+  let k = 1; el.style.setProperty('--k', '1');
+  while (el.scrollHeight > el.clientHeight + 2 && k > 0.56) { k -= 0.04; el.style.setProperty('--k', k.toFixed(2)); }
 }
 // chart text size in px, so axis labels get the room they need
 function chartFs(svg) { const t = document.createElementNS('http://www.w3.org/2000/svg', 'text'); svg.appendChild(t); const f = parseFloat(getComputedStyle(t).fontSize) || 12; t.remove(); return f; }
@@ -844,6 +853,7 @@ const SCENES = (() => {
 const RENDER = { now: renderNow, tour: () => {}, atolls: renderAtolls, metar: renderMetar, sat: () => {}, sea: renderSea, h24: render24, week: renderWeek, trop: renderTrop,
   wind: renderWind, swell: renderSwell, tide: renderTide, nakaiy: renderNakaiy };
 let si = -1, sTimer = 0, sDur = 0, sLeft = 0, sAt = 0, paused = false;
+if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { const s = SCENES[si]; if (s) fitInfo(s); });
 const pin = Q.get('scene');
 function lwSub() { const s = SCENES[si]; if (!s) return; const k = s.dataset.scene; $('lwS').textContent = k === 'trop' ? (D.imd || D.cyc.some(c => c.km < AT.trop_list_km) ? 'Active system in the region' : `No active system near ${TV.greeting_place || HN}`) : s.dataset.sub; }
 function lwUpd() {   // UPDATED HH:MM (local time): when the newest weather data was made
