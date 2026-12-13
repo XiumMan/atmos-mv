@@ -164,9 +164,10 @@ const LiveMusic = (() => {
   const el = new Audio(); el.loop = true; el.preload = 'auto'; el.setAttribute('playsinline', ''); el.setAttribute('aria-hidden', 'true');
   let on = false, state = 'idle', url = null, rendering = null;
   const set = s => { state = s; try { window.dispatchEvent(new CustomEvent('livemusic', { detail: s })); } catch (_) {} };
-  el.addEventListener('playing', () => set('playing'));
-  el.addEventListener('pause', () => { if (state === 'playing') set('paused'); });
-  el.addEventListener('error', () => set('error: audio element ' + (el.error && el.error.code)));
+  const real = () => !!url && el.src === url;   // ignore events from the silent unlock clip
+  el.addEventListener('playing', () => { if (real()) set('playing'); });
+  el.addEventListener('pause', () => { if (real() && state === 'playing') set('paused'); });
+  el.addEventListener('error', () => { if (real()) set('error: audio element ' + (el.error && el.error.code)); });
 
   function meta() {
     try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (_) {}   // Safari: ignore the silent switch

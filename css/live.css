@@ -190,7 +190,7 @@ body.flash #bg{background:rgba(255,255,255,.18)}
 .tv-ctl svg{width:52%;height:52%}
 .tv-ctl .off{color:var(--mut)}
 body.idle .tv-ctl{opacity:0;pointer-events:none}
-.mus-st{position:fixed;top:calc(var(--u)*7.4 + env(safe-area-inset-top,0px));left:50%;transform:translateX(-50%);z-index:6;font-size:calc(var(--u)*1.5);padding:.45em 1em;border-radius:999px;background:rgba(6,14,34,.8);border:1px solid var(--line);color:#cfe0ff;white-space:nowrap}
+.mus-st{position:fixed;top:calc(var(--u)*7.4 + env(safe-area-inset-top,0px));right:calc(var(--u)*2);z-index:6;font-size:calc(var(--u)*1.5);padding:.45em 1em;border-radius:999px;background:rgba(6,14,34,.8);border:1px solid var(--line);color:#cfe0ff;white-space:nowrap}
 .mus-st.hide{display:none}
 body.idle{cursor:none}
 
