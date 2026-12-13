@@ -590,6 +590,14 @@ function fitCanvas(cv) {   // canvas pixels follow its box on screen (capped for
   if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; return true; }
   return false;
 }
+// shrink a split screen's words until they fit their column (TVs and phones differ a lot in height)
+function fitInfo(scene) {
+  const el = scene && scene.querySelector('.sp-info'); if (!el || !el.clientHeight) return;
+  let k = 1; el.style.setProperty('--k', '1');
+  while (el.scrollHeight > el.clientHeight + 2 && k > 0.56) { k -= 0.04; el.style.setProperty('--k', k.toFixed(2)); }
+}
+// chart text size in px, so axis labels get the room they need
+function chartFs(svg) { const t = document.createElementNS('http://www.w3.org/2000/svg', 'text'); svg.appendChild(t); const f = parseFloat(getComputedStyle(t).fontSize) || 12; t.remove(); return f; }
 function fitSvg(svg) { const w = Math.max(100, Math.round(svg.clientWidth)), h = Math.max(80, Math.round(svg.clientHeight)); svg.setAttribute('viewBox', `0 0 ${w} ${h}`); return [w, h]; }
 const row = (b, s, cls = '') => `<div class="ir ${cls}"><b>${b}</b><span>${s}</span></div>`;
 
@@ -697,9 +705,9 @@ function swellChart() {
   const S = SEA.map((p, i) => { const h = marineH(i); if (!h) return null; const k = hourIdx(h); return h.swell_wave_height.slice(k, k + 49).map((v, j) => [h.time[k + j], v]).filter(x => num(x[1]) != null); }).filter(Boolean);
   if (!S.length) { svg.innerHTML = ''; return; }
   const all = S.flat(), mx = Math.max(1, Math.ceil(Math.max(...all.map(x => x[1])) * 2) / 2), t0 = Math.min(...all.map(x => x[0])), t1 = Math.max(...all.map(x => x[0]));
-  const L = 36, B = H - 26, X = t => L + (t - t0) / Math.max(1, t1 - t0) * (W - L - 8), Y = v => B - v / mx * (B - 10);
+  const fs = chartFs(svg), cw = fs * 0.62, L = Math.ceil(cw * 5.5) + 8, B = H - Math.ceil(fs * 1.9), X = t => L + (t - t0) / Math.max(1, t1 - t0) * (W - L - 8), Y = v => B - v / mx * (B - 10);
   let g = ''; for (let v = 0; v <= mx + 1e-6; v += mx > 2 ? 1 : 0.5) g += `<line class="g-l" x1="${L}" x2="${W - 8}" y1="${Y(v)}" y2="${Y(v)}"/><text class="g-y" x="${L - 6}" y="${Y(v) + 4}">${v} m</text>`;
-  for (let t = Math.ceil(t0 / 43200) * 43200; t <= t1; t += 43200) g += `<text class="g-x" x="${X(t)}" y="${H - 6}">${DAYS[mvt(t * 1000).getUTCDay()]} ${hhmm(t * 1000)}</text>`;
+  for (let t = Math.ceil(t0 / 43200) * 43200; t <= t1; t += 43200) if (X(t) - cw * 4.6 >= 0 && X(t) + cw * 4.6 <= W) g += `<text class="g-x" x="${X(t)}" y="${H - 6}">${DAYS[mvt(t * 1000).getUTCDay()]} ${hhmm(t * 1000)}</text>`;
   svg.innerHTML = g + S.map((pts, i) => `<path class="c-line g-s" style="stroke:${cols[i % 4]}" d="${pts.map((p, j) => (j ? 'L' : 'M') + X(p[0]).toFixed(1) + ' ' + Y(p[1]).toFixed(1)).join(' ')}"/>`).join('');
 }
 function renderSwell() {
@@ -737,12 +745,12 @@ function renderTide() {
   const [W, H] = fitSvg(svg), { h, k } = ti, a = Math.max(0, k - 12), b = Math.min(h.time.length, k + 37);
   const pts = h.time.slice(a, b).map((t, j) => [t * 1000, h.sea_level_height_msl[a + j]]).filter(p => num(p[1]) != null);
   const lo = Math.min(...pts.map(p => p[1])), hi = Math.max(...pts.map(p => p[1])), pad = Math.max(0.05, (hi - lo) * 0.25), y0 = lo - pad, y1 = hi + pad;
-  const L = 52, B = H - 30, X = t => L + (t - pts[0][0]) / (pts[pts.length - 1][0] - pts[0][0]) * (W - L - 12), Y = v => B - (v - y0) / (y1 - y0) * (B - 16);
+  const fs = chartFs(svg), cw = fs * 0.62, L = Math.ceil(cw * 4) + 10, B = H - Math.ceil(fs * 2.1), X = t => L + (t - pts[0][0]) / (pts[pts.length - 1][0] - pts[0][0]) * (W - L - 12), Y = v => B - (v - y0) / (y1 - y0) * (B - 16);
   const line = pts.map((p, j) => (j ? 'L' : 'M') + X(p[0]).toFixed(1) + ' ' + Y(p[1]).toFixed(1)).join(' '), now = Date.now();
   let g = ''; const step = (y1 - y0) > 0.8 ? 0.2 : 0.1;
   for (let v = Math.ceil(y0 / step) * step; v <= y1; v += step) g += `<line class="g-l" x1="${L}" x2="${W - 12}" y1="${Y(v)}" y2="${Y(v)}"/><text class="g-y" x="${L - 6}" y="${Y(v) + 4}">${Math.round(v * 100)}</text>`;
-  for (let t = Math.ceil(pts[0][0] / 216e5) * 216e5; t <= pts[pts.length - 1][0]; t += 216e5) g += `<text class="g-x" x="${X(t)}" y="${H - 8}">${mvt(t).getUTCHours() === 0 ? DAYS[mvt(t).getUTCDay()] + ' ' : ''}${hhmm(t)}</text>`;
-  const mk = ti.ext.filter(e => e.t >= pts[0][0] && e.t <= pts[pts.length - 1][0]).map(e => `<g class="t-ex ${e.hi ? 'hi' : 'lo'}"><circle cx="${X(e.t)}" cy="${Y(e.v)}" r="5"/><text x="${X(e.t)}" y="${Y(e.v) + (e.hi ? -14 : 24)}">${e.hi ? 'High' : 'Low'} ${hhmm(e.t)}</text></g>`).join('');
+  for (let t = Math.ceil(pts[0][0] / 216e5) * 216e5; t <= pts[pts.length - 1][0]; t += 216e5) if (X(t) - cw * 4.6 >= 0 && X(t) + cw * 4.6 <= W) g += `<text class="g-x" x="${X(t)}" y="${H - 8}">${mvt(t).getUTCHours() === 0 ? DAYS[mvt(t).getUTCDay()] + ' ' : ''}${hhmm(t)}</text>`;
+  const mk = ti.ext.filter(e => e.t >= pts[0][0] && e.t <= pts[pts.length - 1][0]).map(e => `<g class="t-ex ${e.hi ? 'hi' : 'lo'}"><circle cx="${X(e.t)}" cy="${Y(e.v)}" r="5"/><text x="${Math.min(W - cw * 5.6, Math.max(L + cw * 5.6, X(e.t)))}" y="${Y(e.v) + (e.hi ? -14 : 24)}">${e.hi ? 'High' : 'Low'} ${hhmm(e.t)}</text></g>`).join('');
   svg.innerHTML = `<defs><linearGradient id="tdg" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#38bdf8" stop-opacity=".5"/><stop offset="1" stop-color="#0ea5e9" stop-opacity=".04"/></linearGradient></defs>
     <text class="g-y" x="${L - 6}" y="10">cm</text>${g}<path class="t-area" d="${line} L${X(pts[pts.length - 1][0])} ${B} L${X(pts[0][0])} ${B} Z" fill="url(#tdg)"/><path class="c-line t-line" d="${line}"/>${mk}
     <line class="t-now" x1="${X(now)}" x2="${X(now)}" y1="12" y2="${B}"/><circle class="t-dot" cx="${X(now)}" cy="${Y(ti.lvl)}" r="8"/><text class="t-nowl" x="${X(now)}" y="10">now</text>`;
@@ -842,10 +850,13 @@ function lwUpd() {   // UPDATED HH:MM (local time): when the newest weather data
   const t = D.updated || D.at.wx; if (!t) return;
   const old = Date.now() - t > cfg('tv.stale_after_minutes', 75) * 60e3; $('lwUpd').textContent = `UPDATED ${hhmm(t)} ${TZL}`; $('lwUpd').classList.toggle('old', old);
 }
+let rsT = 0;   // after a resize or rotation, draw the screen on show again at the new size
+addEventListener('resize', () => { clearTimeout(rsT); rsT = setTimeout(() => { const s = SCENES[si]; if (!s) return; const k = s.dataset.scene; if (k !== 'sat' && k !== 'tour') try { RENDER[k](); fitInfo(s); } catch (_) {} }, 250); });
 function show(i) {
   si = (i + SCENES.length) % SCENES.length; const s = SCENES[si], k = s.dataset.scene;
   SCENES.forEach((x, j) => x.classList.toggle('on', j === si));
   try { RENDER[k](); } catch (e) { console.warn('[LIVE] render', k, e); }
+  fitInfo(s);
   playSat(k === 'sat'); playTour(k === 'tour'); playViz(k);
   $('lwTag').textContent = TAGS[k] || 'LIVE'; $('lwT').textContent = s.dataset.title;
   $('lwNext').textContent = pin ? 'held on this scene' : SCENES[(si + 1) % SCENES.length].dataset.title;
@@ -961,7 +972,7 @@ async function refresh(force) {
   await Promise.all(jobs);
   sky(); applyAlert(); renderHubs(); renderTicker(); lwUpd(); tiReady();
   if (!TROP.built) buildTropMap().catch(() => {});
-  if (si >= 0) { const k = SCENES[si].dataset.scene; if (k !== 'sat') try { RENDER[k](); } catch (_) {} lwSub(); }
+  if (si >= 0) { const k = SCENES[si].dataset.scene; if (k !== 'sat') try { RENDER[k](); fitInfo(SCENES[si]); } catch (_) {} lwSub(); }
   document.body.classList.toggle('stale', !!D.err.wx && !D.wx);
 }
 clock(); setInterval(clock, 1000);

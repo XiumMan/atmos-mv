@@ -462,23 +462,23 @@ body.held #cPause{color:var(--amb)}
 .sp-wheel svg{position:relative;inset:auto;width:min(100%,100vh);height:96%}
 .sp-leg{position:absolute;left:calc(var(--u)*1.2);bottom:calc(var(--u)*1);display:flex;flex-wrap:wrap;gap:calc(var(--u)*1.2);font-size:calc(var(--u)*1.1);color:var(--mut);text-shadow:0 1px 3px #000}
 .sp-leg i{display:inline-block;width:.9em;height:.35em;border-radius:.2em;margin-right:.35em;vertical-align:middle}
-.sp-info{display:flex;flex-direction:column;justify-content:center;min-height:0;overflow:hidden;padding:calc(var(--u)*1) 0}
-.ik{font:800 calc(var(--u)*1.3) var(--mono);letter-spacing:.16em;text-transform:uppercase;color:var(--sky)}
-.ib{font-size:calc(var(--u)*7.2);font-weight:800;line-height:1;letter-spacing:-.02em;margin:.12em 0 .08em}
+.sp-info{--v:calc(var(--u)*var(--k,1));display:flex;flex-direction:column;justify-content:safe center;min-height:0;overflow:hidden;padding:calc(var(--u)*1) 0}
+.ik{font:800 calc(var(--v)*1.3) var(--mono);letter-spacing:.16em;text-transform:uppercase;color:var(--sky)}
+.ib{font-size:calc(var(--v)*7.2);font-weight:800;line-height:1;letter-spacing:-.02em;margin:.12em 0 .08em}
 .ib small{font-size:.38em;font-weight:700;color:var(--mut);letter-spacing:0}
-.is{font-size:calc(var(--u)*1.9);color:#dbe6ff;line-height:1.3}
-.il{display:grid;gap:calc(var(--u)*.7);margin-top:calc(var(--u)*2)}
-.ir{display:grid;grid-template-columns:calc(var(--u)*13) 1fr;gap:calc(var(--u)*1.2);align-items:baseline;padding:calc(var(--u)*.8) calc(var(--u)*1.2);background:var(--panel);border:1px solid var(--line);border-radius:calc(var(--u)*.9)}
-.ir b{font:700 calc(var(--u)*1.15) var(--mono);letter-spacing:.1em;text-transform:uppercase;color:var(--mut)}
-.ir span{font-size:calc(var(--u)*1.75);line-height:1.3}
+.is{font-size:calc(var(--v)*1.9);color:#dbe6ff;line-height:1.3}
+.il{display:grid;gap:calc(var(--v)*.7);margin-top:calc(var(--v)*2)}
+.ir{display:grid;grid-template-columns:calc(var(--v)*13) 1fr;gap:calc(var(--v)*1.2);align-items:baseline;padding:calc(var(--v)*.8) calc(var(--v)*1.2);background:var(--panel);border:1px solid var(--line);border-radius:calc(var(--v)*.9)}
+.ir b{font:700 calc(var(--v)*1.15) var(--mono);letter-spacing:.1em;text-transform:uppercase;color:var(--mut)}
+.ir span{font-size:calc(var(--v)*1.75);line-height:1.3}
 .ir.hi b{color:#7dd3fc}.ir.lo b{color:#fbbf24}
-.inote{margin-top:calc(var(--u)*1.6);font-size:calc(var(--u)*1.25);color:var(--mut);line-height:1.4}
-.sw-list{display:grid;gap:calc(var(--u)*.8);margin-top:calc(var(--u)*1)}
-.sw{padding:calc(var(--u)*.9) calc(var(--u)*1.3);background:var(--panel);border:1px solid var(--line);border-left:calc(var(--u)*.5) solid var(--c,var(--sky));border-radius:calc(var(--u)*.9)}
-.sw b{display:block;font-size:calc(var(--u)*1.45);color:var(--mut)}
-.sv2{font-size:calc(var(--u)*3.2);font-weight:800;line-height:1.1}
+.inote{margin-top:calc(var(--v)*1.6);font-size:calc(var(--v)*1.25);color:var(--mut);line-height:1.4}
+.sw-list{display:grid;gap:calc(var(--v)*.8);margin-top:calc(var(--v)*1)}
+.sw{padding:calc(var(--v)*.9) calc(var(--v)*1.3);background:var(--panel);border:1px solid var(--line);border-left:calc(var(--v)*.5) solid var(--c,var(--sky));border-radius:calc(var(--v)*.9)}
+.sw b{display:block;font-size:calc(var(--v)*1.45);color:var(--mut)}
+.sv2{font-size:calc(var(--v)*3.2);font-weight:800;line-height:1.1}
 .sv2 small{font-size:.48em;font-weight:600;color:#dbe6ff}
-.sw .mono{font-size:calc(var(--u)*1.2);color:var(--mut)}
+.sw .mono{font-size:calc(var(--v)*1.2);color:var(--mut)}
 .sp-chart .g-l{stroke:rgba(140,180,255,.14);stroke-width:1}
 .sp-chart text{fill:var(--mut);font:600 calc(var(--u)*1.1) var(--mono)}
 .sp-chart .g-y{text-anchor:end}.sp-chart .g-x{text-anchor:middle}
@@ -506,11 +506,11 @@ body.held #cPause{color:var(--amb)}
 @media (orientation:portrait){
   .split{grid-template-columns:1fr;grid-template-rows:minmax(0,.9fr) minmax(0,1fr);gap:calc(var(--u)*1.6)}
   .sp-info{justify-content:flex-start;padding:0}
-  .ib{font-size:calc(var(--u)*6)}
-  .il{margin-top:calc(var(--u)*1.2)}
+  .ib{font-size:calc(var(--v)*6)}
+  .il{margin-top:calc(var(--v)*1.2)}
   .il .ir:nth-child(n+4){display:none}
-  .ir{grid-template-columns:calc(var(--u)*12) 1fr}
+  .ir{grid-template-columns:calc(var(--v)*12) 1fr}
   .sw .mono{display:none}
-  .sv2{font-size:calc(var(--u)*2.6)}
+  .sv2{font-size:calc(var(--v)*2.6)}
   .sp-wheel svg{width:auto;height:96%}
 }
