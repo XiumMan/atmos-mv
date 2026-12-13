@@ -296,6 +296,7 @@ function playSat(on) {
    A small 2D map renderer (Esri World Imagery tiles on a canvas, no WebGL), so it runs on any phone or TV.
    Flights use van Wijk & Nuij's smooth zoom-and-pan path (the same idea as a map's flyTo). */
 const TOUR = { on: false, raf: 0, phase: 'idle', i: -1, t: 0, dur: 0, plan: null, cam: null, from: null, last: 0, dirty: true, loops: 0 };
+const PHONE = () => innerWidth < 760 || matchMedia('(orientation: portrait)').matches;
 const T_HOLD = 4600, T_INTRO = 2600, ESRI = 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}';
 const TC = new Map();
 function tileGet(z, x, y, req) {
@@ -380,8 +381,8 @@ function tourCard(i) {
       <div class="tc-main">${icon(k, !!c.is_day)}<div class="tc-t">${r0(c.temperature_2m)}<sup>°C</sup></div><div class="tc-c">${esc(txt)}</div></div>
       <div class="tc-g"><span><b>Wind</b>${compass(c.wind_direction_10m)} ${r0(c.wind_speed_10m)} kt · gusts ${r0(c.wind_gusts_10m)}</span>
       <span><b>Rain today</b>${r0((d.precipitation_probability_max || [])[0])}% · ${r1((d.precipitation_sum || [])[0])} mm</span>
-      <span><b>Today</b>high ${r0((d.temperature_2m_max || [])[0])}° · low ${r0((d.temperature_2m_min || [])[0])}°</span>
-      <span><b>Humidity</b>${r0(c.relative_humidity_2m)}% · cloud ${r0(c.cloud_cover)}%</span></div>`;
+      <span class="tc-x"><b>Today</b>high ${r0((d.temperature_2m_max || [])[0])}° · low ${r0((d.temperature_2m_min || [])[0])}°</span>
+      <span class="tc-x"><b>Humidity</b>${r0(c.relative_humidity_2m)}% · cloud ${r0(c.cloud_cover)}%</span></div>`;
   }
   box.classList.remove('in'); void box.offsetWidth; box.classList.add('in');
 }
@@ -389,12 +390,12 @@ function tourNext() {   // start the next leg of the trip
   const { w, h } = tourSize();
   TOUR.from = TOUR.cam; TOUR.t = 0; $('tourCard').classList.remove('in');
   if (TOUR.i + 1 >= STOPS.length) {   // back out over the whole country, then the next scene
-    TOUR.i = STOPS.length; TOUR.phase = 'out'; TOUR.plan = flyPlan(TOUR.cam, overviewCam(w, h), w); TOUR.dur = Math.max(2200, Math.min(4200, TOUR.plan.S * 700));
+    TOUR.i = STOPS.length; TOUR.phase = 'out'; TOUR.plan = flyPlan(TOUR.cam, overviewCam(w, h), w); TOUR.dur = Math.max(2600, Math.min(5200, TOUR.plan.S * 900));
     $('tourGo').textContent = 'The Maldives, north to south'; return;
   }
   const s = STOPS[TOUR.i + 1];
   TOUR.phase = 'fly'; TOUR.plan = flyPlan(TOUR.cam, stopCam(s, w, h), w);
-  TOUR.dur = Math.max(1900, Math.min(4600, TOUR.plan.S * 850));
+  TOUR.dur = Math.max(2600, Math.min(5600, TOUR.plan.S * 1100));
   $('tourGo').innerHTML = `Flying to <b>${esc(s.name)}</b> · ${esc(s.atoll)}`;
 }
 function tourFrame(ts) {
@@ -406,7 +407,7 @@ function tourFrame(ts) {
     TOUR.cam = TOUR.plan.at(ease(f)); drawTour(f < 1);
     if (f >= 1) {
       if (TOUR.phase === 'out') { TOUR.phase = 'end'; TOUR.t = 0; TOUR.dur = 1600; }
-      else { TOUR.i++; TOUR.phase = 'hold'; TOUR.t = 0; TOUR.dur = T_HOLD; tourCard(TOUR.i); $('tourGo').textContent = ''; TOUR.dirty = true; if (STOPS[TOUR.i + 1]) setTimeout(() => TOUR.on && preload(STOPS[TOUR.i + 1]), 900); }
+      else { TOUR.i++; TOUR.phase = 'hold'; TOUR.t = 0; TOUR.dur = holdMs(); tourCard(TOUR.i); $('tourGo').textContent = ''; TOUR.dirty = true; if (STOPS[TOUR.i + 1]) setTimeout(() => TOUR.on && preload(STOPS[TOUR.i + 1]), 900); }
     }
   } else {
     if (TOUR.dirty) drawTour(false);
@@ -425,7 +426,8 @@ function playTour(on) {
   preload(STOPS[0]);
   TOUR.raf = requestAnimationFrame(tourFrame);
 }
-const tourDur = () => T_INTRO + STOPS.length * (T_HOLD + 3000) + 5000;
+const holdMs = () => PHONE() ? 10000 : 8000;   // time at each island: longer on phones, where the card takes longer to read
+const tourDur = () => T_INTRO + STOPS.length * (holdMs() + 4000) + 6000;
 
 /* ---------------- ticker ---------------- */
 function tickerItems() {
@@ -451,7 +453,7 @@ function renderTicker() {
   const run = $('tkRun');
   const html = items.map(([k, t, s]) => `<span class="tk ${k}"><i>${k === 'alert' ? 'ALERT' : k === 'news' ? 'NEWS' : k === 'ok' ? 'CLEAR' : k === 'note' ? 'NOTE' : 'WX'}</i><span dir="auto"${/[ހ-޿]/.test(t) ? ' class="dv"' : ''}>${esc(t)}</span>${s ? `<em>${esc(s)}</em>` : ''}</span>`).join('');
   run.innerHTML = html + html;          // two copies: the loop restarts seamlessly halfway
-  requestAnimationFrame(() => { const w = run.scrollWidth / 2; run.style.setProperty('--tkw', -w + 'px'); run.style.animationDuration = Math.max(30, w / 90) + 's'; });
+  requestAnimationFrame(() => { const w = run.scrollWidth / 2; run.style.setProperty('--tkw', -w + 'px'); run.style.animationDuration = Math.max(45, w / Math.max(32, Math.min(55, innerWidth * 0.04))) + 's'; });   // about 32 px/s on phones, 55 px/s on big screens
 }
 
 /* ---------------- scenes ---------------- */
@@ -507,16 +509,34 @@ function bgLoop() {
 function clock() { const d = mvt(Date.now()); $('clkT').textContent = `${p2(d.getUTCHours())}:${p2(d.getUTCMinutes())}`; $('clkD').textContent = `${DAYS[d.getUTCDay()]} ${d.getUTCDate()} ${MON[d.getUTCMonth()]} · MVT`; }
 let wake = null;
 async function keepAwake() { try { if ('wakeLock' in navigator && !wake) { wake = await navigator.wakeLock.request('screen'); wake.addEventListener('release', () => { wake = null; }); } } catch (_) {} }
+const songOk = () => !LiveSong.failed;
+const Mus = {
+  want: false,
+  get on() { return songOk() ? LiveSong.on : LiveMusic.on; },
+  start() { this.want = true; if (songOk()) LiveSong.play(); else LiveMusic.start(); },
+  stop() { this.want = false; LiveSong.setOn(false); LiveMusic.setOn(false); }
+};
 function muteIcon() {
-  $('cMuteW').style.opacity = LiveMusic.on ? 1 : 0; $('cMute').classList.toggle('off', !LiveMusic.on);
-  const st = LiveMusic.state, el = $('musicSt'), dbg = Q.has('debug');
-  const txt = st === 'rendering' ? 'Tuning the music…' : /^error/.test(st) ? (dbg ? 'Music: ' + st : 'Music could not start. Tap the speaker to try again.') : dbg ? 'Music: ' + st : '';
+  $('cMuteW').style.opacity = Mus.on ? 1 : 0; $('cMute').classList.toggle('off', !Mus.on);
+  const dbg = Q.has('debug'), song = songOk(), st = song ? LiveSong.state : LiveMusic.state, el = $('musicSt');
+  let txt = '';
+  if (song) txt = !Mus.want ? '' : st === 'loading' ? 'Loading the song…' : st === 'blocked' ? 'Tap the speaker to start the song' : dbg ? 'Song: ' + st : '';
+  else txt = st === 'rendering' ? 'Tuning the music…' : /^error/.test(st) ? (dbg ? 'Music: ' + st : 'Music could not start. Tap the speaker to try again.') : dbg ? 'Music: ' + st + (LiveSong.state !== 'error: off' ? ' · song ' + LiveSong.state : '') : '';
   el.textContent = txt; el.classList.toggle('hide', !txt);
+  const showBox = song && Mus.want && /^(playing|paused|blocked|ready|loading)$/.test(LiveSong.state);
+  $('ytBox').classList.toggle('hide', !showBox); document.body.classList.toggle('song', showBox);
 }
 addEventListener('livemusic', muteIcon);
+addEventListener('livesong', () => {
+  if (LiveSong.failed && Mus.want && !LiveMusic.on) { console.warn('[LIVE] song unavailable, using the built-in tune:', LiveSong.state); try { LiveMusic.start(); } catch (_) {} }
+  muteIcon();
+});
+function greet() { const h = mvt(Date.now()).getUTCHours(); $('tiHi').textContent = h < 5 ? 'Good night from the Maldives' : h < 12 ? 'Good morning from the Maldives' : h < 18 ? 'Good afternoon from the Maldives' : 'Good evening from the Maldives'; }
+greet();
+if (!songOk() || new URLSearchParams(location.search).get('song') === 'off') $('tiSong').classList.add('hide');
 function tune(music) {
   $('tuneIn').classList.add('gone'); setTimeout(() => $('tuneIn').classList.add('hide'), 600);
-  if (music) { try { LiveMusic.start(); } catch (e) { console.warn('[LIVE] music', e); } }
+  if (music) { try { Mus.start(); } catch (e) { console.warn('[LIVE] music', e); } }
   muteIcon(); keepAwake(); if (si < 0) show(pin ? Math.max(0, SCENES.findIndex(s => s.dataset.scene === pin)) : 0);
 }
 $('tiGo').onclick = () => tune(true);
@@ -524,7 +544,7 @@ $('tiQuiet').onclick = () => tune(false);
 $('cNext').onclick = () => show(si + 1);
 $('cPrev').onclick = () => show(si - 1);
 $('cPause').onclick = () => setPaused(!paused);
-$('cMute').onclick = () => { LiveMusic.on ? LiveMusic.setOn(false) : LiveMusic.start(); muteIcon(); };
+$('cMute').onclick = () => { Mus.on ? Mus.stop() : Mus.start(); muteIcon(); };
 $('cFull').onclick = () => { const d = document; if (d.fullscreenElement) d.exitFullscreen(); else (d.documentElement.requestFullscreen || d.documentElement.webkitRequestFullscreen || (() => {})).call(d.documentElement); };
 addEventListener('keydown', e => {
   if (!$('tuneIn').classList.contains('hide') && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); return tune(true); }

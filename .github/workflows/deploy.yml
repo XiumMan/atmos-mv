@@ -31,6 +31,8 @@ jobs:
         uses: actions/configure-pages@v5
       # 1. The classic build: copies the app and refreshes every data file into _site/data.
       #    If the Vite step below fails, this is what gets deployed, so the site never goes down.
+      - name: Get the Sangu Suruhee Thaana font (SIL OFL)
+        run: node scripts/fetch-font.cjs
       - name: Build site and refresh data
         run: node scripts/build.cjs
         env:

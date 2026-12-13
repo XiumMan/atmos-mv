@@ -22,7 +22,7 @@ const SB_URL = (process.env.SUPABASE_URL || '').replace(/\/$/, ''), SB_KEY = pro
 const STORM_SINCE = Date.UTC(2026, 11, 5);
 const PARSER_VERSION = 3;                    // bump when js/imd-parse.js changes: every bulletin is read again    // archive entries older than this belong to earlier storms
 const UA = 'ATMOS-MV/7 (public, non-commercial cyclone dashboard; GitHub Actions)';
-const STATIC = ['index.html', 'live.html', 'css', 'js', 'manifest.webmanifest', 'icon.svg', 'icon-192.png', 'icon-512.png', 'og.png', 'sw.js', 'robots.txt', 'sitemap.xml'];
+const STATIC = ['index.html', 'live.html', 'css', 'js', 'fonts', 'manifest.webmanifest', 'icon.svg', 'icon-192.png', 'icon-512.png', 'og.png', 'sw.js', 'robots.txt', 'sitemap.xml'];
 const log = (...a) => console.log('[build]', ...a);
 const BUILD_ID = process.env.ATMOS_BUILD || Date.now().toString(36);   // shared with `vite build` in the Action
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -39,7 +39,7 @@ function copy(src, dst) {
 }
 function buildStatic() {
   fs.rmSync(OUT, { recursive: true, force: true }); fs.mkdirSync(DATA, { recursive: true });
-  STATIC.forEach(f => copy(path.join(ROOT, f), path.join(OUT, f)));
+  STATIC.forEach(f => { if (fs.existsSync(path.join(ROOT, f))) copy(path.join(ROOT, f), path.join(OUT, f)); });
   fs.writeFileSync(path.join(OUT, '.nojekyll'), '');
   log('static files copied', SITE_URL || '(no SITE_URL)');
 }

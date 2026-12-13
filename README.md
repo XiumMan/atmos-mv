@@ -14,7 +14,9 @@ A full-screen, auto-cycling weather channel for phones, laptops and TVs: Malé n
 
 - **Controls:** ← → scenes, Space pause, M music, F full screen. `?scene=sat` (or `now`, `atolls`, `sea`, `h24`, `week`, `trop`) pins one scene; `?autoplay` starts without the tune-in screen (music still needs a tap or key press, browsers require it).
 - **Data:** `data/live.json` (Open-Meteo forecast for 10 stations and marine for 3 areas, refreshed by the Action every 30 min, so visitors behind a shared mobile IP do not each use up Open-Meteo's free limit; the page asks Open-Meteo directly only if that file is missing or over 75 minutes old), GIBS imagery every 20 min, GDACS, IMD and news from the other data files every 15 min.
-- **Music:** `js/live-music.js` composes an original smooth-jazz loop in the browser with the Web Audio API. There are no audio files or samples, so there is nothing to license; the code and its output are dedicated to the public domain (CC0 1.0).
+- **Song:** `js/live-yt.js` plays the chosen song (Envaguvee, Zero Degree Atoll, karaoke upload by Home Karaoke) through YouTube's official embedded player, shown in a small "Now playing" box, as YouTube requires (no audio is copied). `?song=VIDEO_ID` plays another YouTube video, `?song=off` uses the built-in tune. If the video can't be embedded, the built-in tune plays instead.
+- **Dhivehi font:** Sangu Suruhee (Hasan Shazil, Thaana Type Foundry, SIL Open Font License 1.1), downloaded at build time by `scripts/fetch-font.cjs` into `fonts/`; Noto Sans Thaana is the fallback.
+- **Built-in music:** `js/live-music.js` composes an original smooth-jazz loop in the browser with the Web Audio API. There are no audio files or samples, so there is nothing to license; the code and its output are dedicated to the public domain (CC0 1.0).
 - **Files:** `live.html`, `css/live.css`, `js/live-src.js` (stations and requests, shared with the Action), `js/live.js`, `js/live-music.js`.
 
 ## How it works

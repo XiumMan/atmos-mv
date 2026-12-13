@@ -1,6 +1,7 @@
+@font-face{font-family:'Sangu Suruhee';src:url('../fonts/SanguSuruhee.woff2') format('woff2');font-display:swap;unicode-range:U+0780-07BF,U+060C,U+061B,U+061F,U+FDF2,U+FDFD}
 /* ATMOS // MV LIVE — broadcast styles. Sizes scale with the screen through --u (phone to TV). */
 :root{--bg:#040a1a;--ink:#e8eeff;--mut:#9fb2d6;--sky:#5b9dff;--rose:#f43f5e;--amb:#f59e0b;--emr:#10b981;--line:rgba(140,180,255,.18);--panel:rgba(6,14,34,.62);
-  --sans:'Plus Jakarta Sans',system-ui,-apple-system,Segoe UI,sans-serif;--mono:'JetBrains Mono',ui-monospace,Menlo,monospace;--thaana:'Noto Sans Thaana',sans-serif;
+  --sans:'Plus Jakarta Sans',system-ui,-apple-system,Segoe UI,sans-serif;--mono:'JetBrains Mono',ui-monospace,Menlo,monospace;--thaana:'Sangu Suruhee','Noto Sans Thaana',sans-serif;
   --u:min(1vw,1.78vh);--top:calc(var(--u)*7.2);--bot:calc(var(--u)*13.4)}
 @media (orientation:portrait){:root{--u:min(1.95vw,1.06vh);--top:calc(var(--u)*9);--bot:calc(var(--u)*16.5)}}
 *{box-sizing:border-box;margin:0;padding:0}
@@ -276,4 +277,24 @@ body[data-scene=tour]::before{content:'';position:fixed;inset:0;z-index:1;pointe
 .tc-g{display:grid;grid-template-columns:1fr 1fr;gap:calc(var(--u)*.8) calc(var(--u)*2);margin-top:calc(var(--u)*1.4);font-size:calc(var(--u)*1.5)}
 .tc-g b{display:block;font:700 calc(var(--u)*1.05) var(--mono);letter-spacing:.12em;text-transform:uppercase;color:var(--mut)}
   .tour-cr{position:absolute;right:0;bottom:0;font-size:calc(var(--u)*1);color:rgba(232,238,255,.7);text-shadow:0 1px 3px #000}
-@media (orientation:portrait){.tour-card{width:100%}.tour-cr{bottom:auto;top:calc(var(--u)*3.6)}.tc-nm{font-size:calc(var(--u)*4)}}
+@media (orientation:portrait){.tour-card{width:100%;padding:calc(var(--u)*2.6) calc(var(--u)*3)}.tour-cr{bottom:auto;top:calc(var(--u)*3.6)}.tc-nm{font-size:calc(var(--u)*4.4)}
+  .tc-x{display:none}.tc-g{grid-template-columns:1fr;gap:calc(var(--u)*1.2);font-size:calc(var(--u)*2.1);margin-top:calc(var(--u)*2)}.tc-g b{font-size:calc(var(--u)*1.4)}
+  .tc-c{font-size:calc(var(--u)*2.6)}.tour-go{font-size:calc(var(--u)*2.3)}}
+.tour-card{transition:opacity .9s,transform 1s cubic-bezier(.2,.8,.2,1)}
+
+/* 1c. the chosen song: YouTube's own player, kept visible at 200 × 200 px or more as YouTube requires */
+.yt-box{position:fixed;right:calc(var(--u)*2);top:calc(var(--top) + env(safe-area-inset-top,0px));z-index:6;width:max(200px,calc(var(--u)*17));background:rgba(4,12,30,.86);border:1px solid var(--line);border-radius:calc(var(--u)*1.2);overflow:hidden;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+.yt-box.hide{display:none}
+.yt-frame{position:relative;width:100%;aspect-ratio:1/1;min-height:200px;background:#000}
+.yt-frame iframe{position:absolute;inset:0;width:100%!important;height:100%!important;border:0}
+.yt-meta{display:flex;flex-direction:column;gap:.1em;padding:.6em .8em;font-size:max(12px,calc(var(--u)*1.25));line-height:1.25}
+.yt-np{font:700 .8em var(--mono);letter-spacing:.12em;text-transform:uppercase;color:var(--sky)}
+.yt-meta b{font-weight:800}.ytBy{color:var(--mut)}
+body.song #stage{right:calc(var(--u)*5 + max(200px,var(--u)*17))}
+body.song .mus-st{top:auto;bottom:calc(var(--bot) + var(--u)*1)}
+@media (orientation:portrait){.yt-box{top:calc(var(--top) + env(safe-area-inset-top,0px));width:auto;display:flex;align-items:stretch;left:calc(var(--u)*3);right:calc(var(--u)*3)}
+  .yt-box.hide{display:none}.yt-frame{width:200px;flex:none}.yt-meta{justify-content:center;font-size:max(13px,calc(var(--u)*1.9))}
+  body.song #stage{right:calc(var(--u)*3);top:calc(var(--top) + 200px + var(--u)*3 + env(safe-area-inset-top,0px))}}
+.ti-hi{font:700 calc(var(--u)*1.5) var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--sky);margin:calc(var(--u)*1.6) 0 calc(var(--u)*.4)!important}
+.ti-song{font-size:calc(var(--u)*1.45)!important;color:#cfe0ff!important;margin-top:calc(var(--u)*1)}
+.ti-song.hide{display:none}

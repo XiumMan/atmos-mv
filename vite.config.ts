@@ -11,7 +11,7 @@ const VERCEL_HOST = process.env.VERCEL_PROJECT_PRODUCTION_URL || process.env.VER
 const SITE = (process.env.SITE_URL || (VERCEL_HOST ? 'https://' + VERCEL_HOST : '')).replace(/\/?$/, '/');
 const LEGACY: Record<string, string[]> = {
   dashboard: ['imd-parse', '01-core', '02-map', '03-weather', '04-panels', 'clouds', '05-loop-feed', '06-history', '07-modes', '08-ui', '09-replay'],
-  live: ['live-src', 'live-music', 'live']
+  live: ['live-src', 'live-music', 'live-yt', 'live']
 };
 const STATIC = ['manifest.webmanifest', 'icon.svg', 'icon-192.png', 'icon-512.png', 'og.png', 'sw.js', 'robots.txt', 'sitemap.xml'];
 const KEEP = 'https://atmos.keep/';   // an external-looking prefix, which Vite leaves alone

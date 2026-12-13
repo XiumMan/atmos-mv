@@ -1,3 +1,4 @@
+@font-face{font-family:'Sangu Suruhee';src:url('../fonts/SanguSuruhee.woff2') format('woff2');font-display:swap;unicode-range:U+0780-07BF,U+060C,U+061B,U+061F,U+FDF2,U+FDFD}
 /* ATMOS // MV styles */
 /* Plain CSS (no Tailwind runtime): the UI renders even if a CDN is blocked. */
 :root{--bg:#040a1a;--glass:rgba(7,15,36,.84);--glass2:rgba(7,15,36,.96);--line:rgba(120,160,255,.14);--line2:rgba(120,160,255,.3);--ink:#e8eeff;--mut:#8fa3c9;--sky:#5b9dff;--navy:#0a1733;--navy2:#0e1f45;--rose:#f43f5e;--amb:#f59e0b;--emr:#10b981;--fus:#d946ef;--sans:'Plus Jakarta Sans',system-ui,-apple-system,Segoe UI,sans-serif;--mono:'JetBrains Mono',ui-monospace,Menlo,monospace;--sheet-vis:112px}
@@ -338,11 +339,11 @@ textarea.inp{min-height:110px;resize:vertical;font-size:11.5px;line-height:1.5}
 .fw-meta span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .fw-title{font-weight:750;font-size:15px;line-height:1.38;overflow-wrap:anywhere}
 .fw-snip{font-size:12.5px;line-height:1.5;color:#b5c3e3;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
-[dir=rtl].fw-title,[dir=rtl].fw-snip,.feed [dir=rtl]{font-family:'Noto Sans Thaana','Faruma','MV Faseyha',var(--sans);line-height:1.7}
+[dir=rtl].fw-title,[dir=rtl].fw-snip,.feed [dir=rtl]{font-family:'Sangu Suruhee','Noto Sans Thaana','Faruma','MV Faseyha',var(--sans);line-height:1.7}
 [dir=rtl].fw-title{font-size:16px}
 .fw-lang{font:800 9px var(--mono);padding:1px 6px;border-radius:5px;background:rgba(120,160,255,.15);color:#c7dbff;margin-left:6px}
 .fw-empty{grid-column:1/-1;text-align:center;color:var(--mut);padding:40px 10px;font-size:13px}
-[lang=dv]{font-family:'Noto Sans Thaana','Faruma',var(--sans)}
+[lang=dv]{font-family:'Sangu Suruhee','Noto Sans Thaana','Faruma',var(--sans)}
 @media (max-width:640px){.fw-grid{grid-template-columns:1fr;padding:10px 12px calc(24px + env(safe-area-inset-bottom,0px))}.fw-head{padding-left:12px;padding-right:12px}.fw-xrow{padding-left:12px}.fw-card img{height:170px}#fwAuto{display:none}}
 
 .chip.show::after{content:attr(title);display:block;position:absolute;margin-top:30px;max-width:260px;padding:6px 8px;border-radius:8px;background:#0a1733;border:1px solid var(--line2);color:#dbe6ff;font:600 10px var(--sans);white-space:normal;z-index:5}

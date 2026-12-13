@@ -128,13 +128,19 @@ if (/[?&]perf\b/.test(location.search)) { window.__perf = { fcp: 0, lt: 0, ln: 0
 </nav>
 
 <div id="musicSt" class="mus-st hide" role="status" aria-live="polite"></div>
+<aside id="ytBox" class="yt-box hide" aria-label="Now playing">
+  <div class="yt-frame"><div id="ytPlayer"></div></div>
+  <div class="yt-meta"><span class="yt-np">Now playing</span><b class="ytTitle">Envaguvee</b><span class="ytBy">Zero Degree Atoll</span></div>
+</aside>
 
 <div id="tuneIn" role="dialog" aria-modal="true" aria-label="Tune in">
   <div class="ti-card">
     <div class="ti-logo"><span class="onair big"><i></i>LIVE</span></div>
+    <p class="ti-hi" id="tiHi">Welcome</p>
     <h1>ATMOS <b>MV</b> LIVE</h1>
-    <p>The Maldives weather channel. Live conditions, an island-by-island tour of every atoll, satellite, sea state and tropical watch, on a loop.</p>
-    <button id="tiGo" class="ti-go"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>Tune in with music</button>
+    <p>Welcome to the Maldives weather channel. Live conditions, an island-by-island tour of every atoll, satellite, sea state and tropical watch, on a loop.</p>
+    <p class="ti-song" id="tiSong">♪ With music: <b class="ytTitle">Envaguvee</b> · <span class="ytBy">Zero Degree Atoll</span></p>
+    <button id="tiGo" class="ti-go"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>Start the channel</button>
     <button id="tiQuiet" class="ti-q">Watch without sound</button>
     <p class="ti-note"><b>Unofficial.</b> Not a warning service. For alerts follow the Maldives Meteorological Service and NDMA. Emergency 119 · 102 · 118 · 191.</p>
   </div>
@@ -143,6 +149,7 @@ if (/[?&]perf\b/.test(location.search)) { window.__perf = { fcp: 0, lt: 0, ln: 0
 <!--vite:remove-->
 <script src="js/live-src.js?v=__BUILD__"></script>
 <script src="js/live-music.js?v=__BUILD__"></script>
+<script src="js/live-yt.js?v=__BUILD__"></script>
 <script src="js/live.js?v=__BUILD__"></script>
 <!--/vite:remove-->
 <!--vite:entry /src/live.ts-->
