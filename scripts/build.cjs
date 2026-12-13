@@ -11,6 +11,7 @@
 'use strict';
 const fs = require('fs'), path = require('path');
 const IMD = require('../js/imd-parse.js');
+const LIVE = require('../js/live-src.js');
 
 const ROOT = path.join(__dirname, '..'), OUT = path.join(ROOT, '_site'), DATA = path.join(OUT, 'data');
 const SITE_URL = (process.env.SITE_URL || '').replace(/\/?$/, '/');           // e.g. https://user.github.io/atmos-mv/
@@ -303,12 +304,22 @@ async function islands() {
   log('islands:', atolls.length, 'atolls,', atolls.reduce((s, a) => s + a.i.length, 0), 'islands; from atoll areas:', Object.keys(C.osm).length, 'of', (C.rels || []).length);
 }
 
+/* ---------- ATMOS MV LIVE: station forecasts and sea state (must match js/live-src.js) ---------- */
+async function live() {
+  const prev = await previous('live.json'), out = { at: Date.now() };
+  try { const j = await get(LIVE.wxURL(), { tries: 2 }); out.wx = Array.isArray(j) ? j : [j]; out.wxAt = Date.now(); }
+  catch (e) { log('live forecast failed:', e.message); if (prev && prev.wx) { out.wx = prev.wx; out.wxAt = prev.wxAt || prev.at; } }
+  try { const j = await get(LIVE.seaURL(), { tries: 2 }); out.sea = Array.isArray(j) ? j : [j]; out.seaAt = Date.now(); }
+  catch (e) { log('live marine failed:', e.message); if (prev && prev.sea) { out.sea = prev.sea; out.seaAt = prev.seaAt || prev.at; } }
+  if (out.wx || out.sea) save('live.json', out);
+}
+
 /* ---------- run ---------- */
 (async () => {
   buildStatic();
   if (NO_DATA) return;
   fs.writeFileSync(path.join(OUT, 'version.json'), JSON.stringify({ build: BUILD_ID, at: Date.now() }));
-  for (const [name, fn] of [['bulletins', bulletins], ['feeds', feeds], ['gdacs', gdacs], ['grids', grids], ['islands', islands]]) {
+  for (const [name, fn] of [['live', live], ['bulletins', bulletins], ['feeds', feeds], ['gdacs', gdacs], ['grids', grids], ['islands', islands]]) {
     try { await fn(); } catch (e) { log(name, 'failed (site still deploys; the app falls back to live requests):', e.message); }
   }
 })();

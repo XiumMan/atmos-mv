@@ -25,13 +25,8 @@ const MOCK = Q.get('mock');            // tests only: ?mock=1 reads fixtures fro
 
 /* ---------------- places ---------------- */
 const MALE = { lat: 4.1755, lon: 73.5093 };
-const ST = [
-  ['Dhidhdhoo', 'Haa Alif', 6.887, 73.114], ['Funadhoo', 'Shaviyani', 6.150, 73.290], ['Eydhafushi', 'Baa', 5.103, 73.070],
-  ['Malé', 'Kaafu', 4.1755, 73.5093], ['Felidhoo', 'Vaavu', 3.472, 73.546], ['Kudahuvadhoo', 'Dhaalu', 2.671, 72.894],
-  ['Fonadhoo', 'Laamu', 1.833, 73.502], ['Thinadhoo', 'Gaafu Dhaalu', 0.530, 72.996], ['Fuvahmulah', 'Gnaviyani', -0.298, 73.424], ['Addu City', 'Seenu', -0.693, 73.155]
-].map(([name, atoll, lat, lon]) => ({ name, atoll, lat, lon }));
+const { ST, SEA, wxURL, seaURL } = window.ATMOS_LIVE_SRC;   // js/live-src.js, shared with the GitHub Action
 const MI = 3;   // Malé
-const SEA = [['Northern atolls', 6.40, 73.60], ['Off Malé', 4.10, 73.62], ['Southern atolls', 0.20, 73.60]].map(([name, lat, lon]) => ({ name, lat, lon }));
 
 /* ---------------- data ---------------- */
 const D = { wx: null, sea: null, cyc: [], imd: null, news: [], at: {}, err: {} };
@@ -44,21 +39,32 @@ async function getData(name, maxAge) {
   if (!/^https?:$/.test(location.protocol)) return null;
   try { const j = await getJSON('data/' + name + '?t=' + Math.floor(Date.now() / 300e3)); if (maxAge && (!j.at || Date.now() - j.at > maxAge)) return null; return j; } catch (_) { return null; }
 }
-const OM = 'https://api.open-meteo.com/v1/forecast', OMM = 'https://marine-api.open-meteo.com/v1/marine';
-const lats = L => L.map(p => p.lat).join(','), lons = L => L.map(p => p.lon).join(',');
+// Hourly series start at the current hour and daily ones at today, whenever the answer was fetched
+function trim(w) {
+  const now = Date.now() / 1000, h = w.hourly, d = w.daily;
+  if (h && h.time) { const i = Math.max(0, h.time.findIndex(t => t > now - 3600)); if (i > 0) Object.keys(h).forEach(k => Array.isArray(h[k]) && (h[k] = h[k].slice(i))); }
+  if (d && d.time) { const i = Math.max(0, d.time.findIndex(t => t > now - 86400)); if (i > 0) Object.keys(d).forEach(k => Array.isArray(d[k]) && (d[k] = d[k].slice(i))); }
+  return w;
+}
+let LJ = null, LJat = 0;
+async function siteLive() {   // data/live.json, prepared by the GitHub Action every 30 min
+  if (!LJ || Date.now() - LJat > 5 * 60e3) { LJ = await getData('live.json'); LJat = Date.now(); }
+  return LJ;
+}
 async function loadWx() {
-  const u = `${OM}?latitude=${lats(ST)}&longitude=${lons(ST)}&timezone=Indian%2FMaldives&wind_speed_unit=kn&forecast_days=7&forecast_hours=25&timeformat=unixtime` +
-    '&current=temperature_2m,apparent_temperature,relative_humidity_2m,precipitation,weather_code,cloud_cover,pressure_msl,wind_speed_10m,wind_direction_10m,wind_gusts_10m,is_day,uv_index' +
-    '&hourly=temperature_2m,precipitation_probability,precipitation,weather_code,wind_speed_10m,wind_direction_10m,wind_gusts_10m,is_day' +
-    '&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum,precipitation_probability_max,wind_speed_10m_max,wind_gusts_10m_max,wind_direction_10m_dominant,sunrise,sunset,uv_index_max';
-  try { const j = await getJSON(u); D.wx = Array.isArray(j) ? j : [j]; D.at.wx = Date.now(); delete D.err.wx; }
-  catch (e) { D.err.wx = e.message; console.warn('[LIVE] forecast', e); }
+  const sv = await siteLive();
+  if (sv && sv.wx && Date.now() - (sv.wxAt || sv.at) < 75 * 60e3) { D.wx = sv.wx.map(trim); D.at.wx = sv.wxAt || sv.at; delete D.err.wx; return; }
+  try { const j = await getJSON(wxURL()); D.wx = (Array.isArray(j) ? j : [j]).map(trim); D.at.wx = Date.now(); delete D.err.wx; }
+  catch (e) {
+    D.err.wx = e.message; console.warn('[LIVE] forecast', e);
+    if (!D.wx && sv && sv.wx) { D.wx = sv.wx.map(trim); D.at.wx = sv.wxAt || sv.at; }   // an older copy beats nothing
+  }
 }
 async function loadSea() {
-  const u = `${OMM}?latitude=${lats(SEA)}&longitude=${lons(SEA)}&timezone=Indian%2FMaldives&forecast_days=2&timeformat=unixtime` +
-    '&current=wave_height,wave_direction,wave_period,swell_wave_height,swell_wave_direction,swell_wave_period,sea_surface_temperature&daily=wave_height_max';
-  try { const j = await getJSON(u); D.sea = Array.isArray(j) ? j : [j]; D.at.sea = Date.now(); delete D.err.sea; }
-  catch (e) { D.err.sea = e.message; console.warn('[LIVE] marine', e); }
+  const sv = await siteLive();
+  if (sv && sv.sea && Date.now() - (sv.seaAt || sv.at) < 75 * 60e3) { D.sea = sv.sea; D.at.sea = sv.seaAt || sv.at; delete D.err.sea; return; }
+  try { const j = await getJSON(seaURL()); D.sea = Array.isArray(j) ? j : [j]; D.at.sea = Date.now(); delete D.err.sea; }
+  catch (e) { D.err.sea = e.message; console.warn('[LIVE] marine', e); if (!D.sea && sv && sv.sea) D.sea = sv.sea; }
 }
 async function loadTropics() {
   let list = null;
@@ -134,6 +140,8 @@ function beaufort(kt) {
   let i = 0; while (i < B.length && kt >= B[i]) i++; return W[i];
 }
 const cur = i => D.wx && D.wx[i] && D.wx[i].current || null;
+const IMDCAT = { D: 'Depression', DD: 'Deep depression', CS: 'Cyclonic storm', SCS: 'Severe cyclonic storm', VSCS: 'Very severe cyclonic storm', ESCS: 'Extremely severe cyclonic storm', SUCS: 'Super cyclonic storm' };
+const imdCat = c => IMDCAT[String(c || '').toUpperCase()] || c || 'Tropical system';
 
 /* ---------------- scene renderers ---------------- */
 function renderNow() {
@@ -214,7 +222,7 @@ function renderTrop() {
     <text class="tm-land" x="${MX(78)}" y="${MY(21)}">INDIA</text><text class="tm-land" x="${MX(80.7)}" y="${MY(7.8)}">SRI LANKA</text><text class="tm-land" x="${MX(43)}" y="${MY(20)}">ARABIAN SEA</text><text class="tm-land" x="${MX(86)}" y="${MY(17)}">BAY OF BENGAL</text>${dots}${imdDot}</svg>`;
   let list;
   if (!near.length && !imd) list = `<div class="trop-clear"><div class="tc-ok">ALL CLEAR</div><p>GDACS lists no active tropical cyclone within 4,000 km of Malé.</p><p class="mut">Depressions can form before they are listed. Watch the Maldives Meteorological Service and IMD for the first word.</p>${D.cyc.length ? `<p class="mut">Elsewhere: ${D.cyc.slice(0, 3).map(c => esc(c.name) + ' (' + Math.round(c.km).toLocaleString() + ' km ' + c.dir + ')').join(', ')}.</p>` : ''}</div>`;
-  else list = '<div class="trop-list">' + (imd ? `<div class="tl red"><b>IMD: ${esc(imd.obs.cat || imd.label || 'system')}</b><span>${r1(imd.obs.lat)}°N ${r1(imd.obs.lon)}°E · ${Math.round(hav(MALE.lat, MALE.lon, imd.obs.lat, imd.obs.lon)).toLocaleString()} km ${compass(brg(MALE.lat, MALE.lon, imd.obs.lat, imd.obs.lon))} of Malé · bulletin ${hhmm(imd.obs.t)} MVT</span></div>` : '') +
+  else list = '<div class="trop-list">' + (imd ? `<div class="tl red"><b>IMD: ${esc(imdCat(imd.obs.cat))}</b><span>${r1(imd.obs.lat)}°N ${r1(imd.obs.lon)}°E · ${Math.round(hav(MALE.lat, MALE.lon, imd.obs.lat, imd.obs.lon)).toLocaleString()} km ${compass(brg(MALE.lat, MALE.lon, imd.obs.lat, imd.obs.lon))} of Malé · bulletin ${hhmm(imd.obs.t)} MVT</span></div>` : '') +
     near.slice(0, 4).map(c => `<div class="tl ${esc(String(c.alert).toLowerCase())}"><b>${esc(c.name)}</b><span>${Math.round(c.km).toLocaleString()} km ${c.dir} of Malé${c.wind != null ? ' · ' + Math.round(c.wind) + ' ' + esc(c.unit) : ''}${c.alert ? ' · GDACS ' + esc(c.alert) : ''}</span></div>`).join('') + '<p class="mut">Positions from GDACS and IMD. Follow the Maldives Meteorological Service and NDMA for alerts.</p></div>';
   box.innerHTML = map + list;
 }
@@ -284,7 +292,7 @@ function tickerItems() {
     if (r >= 40) it.push(['alert', `Heavy rain possible today at ${ST[i].name}: about ${r0(r)} mm`]);
   });
   if (D.sea) D.sea.forEach((s, i) => { const m = Math.max(...((s.daily && s.daily.wave_height_max) || []).filter(num)); if (m >= 2.5) it.push(['alert', `Rough seas: waves up to ${r1(m)} m around the ${SEA[i].name.toLowerCase()}`]); });
-  if (D.imd) it.push(['alert', `IMD: ${D.imd.obs.cat || 'tropical system'} at ${r1(D.imd.obs.lat)}°N ${r1(D.imd.obs.lon)}°E`]);
+  if (D.imd) it.push(['alert', `IMD: ${imdCat(D.imd.obs.cat).toLowerCase().replace(/^./, c => c.toUpperCase())} at ${r1(D.imd.obs.lat)}°N ${r1(D.imd.obs.lon)}°E, ${Math.round(hav(MALE.lat, MALE.lon, D.imd.obs.lat, D.imd.obs.lon)).toLocaleString()} km ${compass(brg(MALE.lat, MALE.lon, D.imd.obs.lat, D.imd.obs.lon))} of Malé (bulletin ${hhmm(D.imd.obs.t)} MVT)`]);
   D.cyc.filter(x => x.km < 2500).forEach(x => it.push(['alert', `Tropical cyclone ${x.name}: ${Math.round(x.km).toLocaleString()} km ${x.dir} of Malé`]));
   if (!D.imd && !D.cyc.some(x => x.km < 2500)) it.push(['ok', 'Tropical watch: no active cyclone near the Maldives']);
   const d = D.wx && D.wx[MI] && D.wx[MI].daily; if (d && d.time) it.push(['now', `Malé today: high ${r0(d.temperature_2m_max[0])}°, low ${r0(d.temperature_2m_min[0])}°, rain chance ${r0(d.precipitation_probability_max[0])}%. Sunset ${hhmm(d.sunset[0] * 1000)}`]);

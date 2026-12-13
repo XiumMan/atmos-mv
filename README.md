@@ -13,9 +13,9 @@
 A full-screen, auto-cycling weather channel for phones, laptops and TVs: Malé now, across the atolls (10 stations, Haa Alif to Addu), a 6-hour Himawari-9 infrared loop, wind and sea, the next 24 hours, the 7-day outlook and a tropical watch (GDACS and IMD). A lower third names each scene, and a ticker carries alerts worked out from the forecast (gusts, heavy rain, rough seas, tropical systems), Maldivian headlines from `data/feeds.json` and the unofficial notice.
 
 - **Controls:** ← → scenes, Space pause, M music, F full screen. `?scene=sat` (or `now`, `atolls`, `sea`, `h24`, `week`, `trop`) pins one scene; `?autoplay` starts without the tune-in screen (music still needs a tap or key press, browsers require it).
-- **Data:** Open-Meteo forecast every 10 min and marine every 30 min (10 + 3 locations), GIBS imagery every 20 min, the site's data files every 15 min.
+- **Data:** `data/live.json` (Open-Meteo forecast for 10 stations and marine for 3 areas, refreshed by the Action every 30 min, so visitors behind a shared mobile IP do not each use up Open-Meteo's free limit; the page asks Open-Meteo directly only if that file is missing or over 75 minutes old), GIBS imagery every 20 min, GDACS, IMD and news from the other data files every 15 min.
 - **Music:** `js/live-music.js` composes an original smooth-jazz loop in the browser with the Web Audio API. There are no audio files or samples, so there is nothing to license; the code and its output are dedicated to the public domain (CC0 1.0).
-- **Files:** `live.html`, `css/live.css`, `js/live.js`, `js/live-music.js`.
+- **Files:** `live.html`, `css/live.css`, `js/live-src.js` (stations and requests, shared with the Action), `js/live.js`, `js/live-music.js`.
 
 ## How it works
 
@@ -25,6 +25,7 @@ The page is static (GitHub Pages). A GitHub Action prepares the data on GitHub's
 |---|---|---|
 | `data/bulletins.json` | IMD national bulletins + RSMC New Delhi advisories for the storm, PDFs parsed (centre, intensity, forecast table) | every 30 min |
 | `data/gdacs.json` | GDACS active cyclones and their geometry | every 30 min |
+| `data/live.json` | ATMOS MV LIVE: Open-Meteo forecast for 10 stations and sea state for 3 areas | every 30 min |
 | `data/grid.json` | Open-Meteo forecast grids (wind, gusts, pressure, rain, temperature, cloud, humidity, CAPE, waves) | every ~6 h |
 
 Every visitor then reads the same prepared files: no CORS proxies, no per-visitor load on IMD or Open-Meteo. If a file is missing or stale, the app falls back to live requests, paced under Open-Meteo's free limits (600 location-calls a minute, 10,000 a day per network).
