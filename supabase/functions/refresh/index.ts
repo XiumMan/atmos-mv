@@ -1,15 +1,18 @@
 /* ATMOS // MV — data refresh (Supabase Edge Function, Deno).
    pg_cron calls it every few minutes. It gathers public data and writes it as JSON files into the public Storage
    bucket "atmos", in the same shapes the GitHub Action writes to the site's data/ folder, so the app reads either:
-     ?part=fast  live.json  (Open-Meteo forecast for 12 stations, sea state, the 20 atoll capitals)
+     ?part=fast  latest.json (what the live channel reads: forecasts, sea state, 4 hubs, airport METARs, tropical watch;
+                 built by _shared/latest-src.js, the same code the GitHub Action runs, so both give the same shape)
+                 live.json  (the forecast part of latest.json, for older pages)
                  gdacs.json (GDACS tropical cyclone list and the geometry of current storms)
      ?part=news  feeds.json (Maldivian news outlets, Reddit, Google News; weather and storm stories only)
    The heavy files (IMD bulletins read from PDFs, forecast grids, island outlines) still come from the GitHub Action. */
 import '../_shared/live-src.js';
+import '../_shared/latest-src.js';
 
 type Json = Record<string, unknown>;
-type Src = { ST: unknown; SEA: unknown; TOUR: unknown; wxURL(): string; seaURL(): string; tourURL(): string };
-const LIVE = (globalThis as unknown as { ATMOS_LIVE_SRC: Src }).ATMOS_LIVE_SRC;
+type Latest = { build(o: Json): Promise<Json> };
+const LATEST = (globalThis as unknown as { ATMOS_LATEST: Latest }).ATMOS_LATEST;
 
 const SB_URL = (Deno.env.get('SUPABASE_URL') || '').replace(/\/$/, '');
 const SB_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') || '';
@@ -52,19 +55,16 @@ async function save(name: string, obj: Json) {
 }
 const fresh = (p: Json | null, ms: number) => !!(p && typeof p.at === 'number' && Date.now() - (p.at as number) < ms);
 
-/* ---------- live.json ---------- */
+/* ---------- latest.json (+ live.json) ---------- */
 async function live(force: boolean) {
-  const prev = await previous('live.json');
-  if (!force && fresh(prev, 4 * 60e3)) return 'live.json still fresh';
-  const out: Json = { at: Date.now(), by: 'supabase' };
-  const one = async (key: string, url: string) => {
-    try { const j = await get(url); out[key] = Array.isArray(j) ? j : [j]; out[key + 'At'] = Date.now(); }
-    catch (e) { log(key, 'failed:', String(e)); if (prev && prev[key]) { out[key] = prev[key]; out[key + 'At'] = prev[key + 'At'] || prev.at; } }
-  };
-  await Promise.all([one('wx', LIVE.wxURL()), one('sea', LIVE.seaURL()), one('tour', LIVE.tourURL())]);
+  const prev = (await previous('latest.json')) || (await previous('live.json'));
+  if (!force && fresh(prev, 4 * 60e3)) return 'latest.json still fresh';
+  const out = await LATEST.build({ get: (u: string, o: Json = {}) => get(u, o as never), prev, by: 'supabase', bulletins: await previous('bulletins.json'), log: (m: string) => log('latest:', m) });
   if (!out.wx && !out.sea && !out.tour) throw new Error('Open-Meteo gave nothing');
-  await save('live.json', out);
-  return 'live.json saved';
+  await save('latest.json', out);
+  const { at, wx, wxAt, sea, seaAt, tour, tourAt } = out;
+  await save('live.json', { at, by: 'supabase', wx, wxAt, sea, seaAt, tour, tourAt });
+  return 'latest.json and live.json saved';
 }
 
 /* ---------- gdacs.json ---------- */

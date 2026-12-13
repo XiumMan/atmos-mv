@@ -3,22 +3,23 @@ name: Build, refresh data and deploy
 on:
   push:
     branches: [main]
-  schedule:
-    - cron: '13,43 * * * *'    # every 30 minutes: new IMD bulletins, feeds, GDACS; forecast grids every ~6 h
   workflow_dispatch:
+  # The 15-minute data refresh (.github/workflows/update-weather.yml) runs this same build and deploy
+  workflow_call:
 
 permissions:
   contents: read
   pages: write
   id-token: write
 
-concurrency:
-  group: pages
-  cancel-in-progress: false
-
+# One build and one deploy at a time. Set on the jobs, not the workflow, because update-weather.yml calls this
+# workflow and a group shared by caller and callee would wait on itself.
 jobs:
   build:
     runs-on: ubuntu-latest
+    concurrency:
+      group: pages-build
+      cancel-in-progress: false
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
@@ -31,8 +32,6 @@ jobs:
         uses: actions/configure-pages@v5
       # 1. The classic build: copies the app and refreshes every data file into _site/data.
       #    If the Vite step below fails, this is what gets deployed, so the site never goes down.
-      - name: Get the Sangu Suruhee Thaana font (SIL OFL)
-        run: node scripts/fetch-font.cjs
       - name: Build site and refresh data
         run: node scripts/build.cjs
         env:
@@ -46,7 +45,7 @@ jobs:
         continue-on-error: true
         run: |
           npx tsc --noEmit
-          cmp js/live-src.js supabase/functions/_shared/live-src.js || echo "::warning::supabase/functions/_shared/live-src.js differs from js/live-src.js; copy it over and redeploy the refresh function"
+          for f in live-src.js latest-src.js; do cmp js/$f supabase/functions/_shared/$f || echo "::warning::supabase/functions/_shared/$f differs from js/$f; copy it over and redeploy the refresh function"; done
       # 2. The Vite build (bundled, hashed, map library loaded on demand) replaces the classic pages on top
       - name: Build with Vite and put it in place
         continue-on-error: true
@@ -65,6 +64,9 @@ jobs:
   deploy:
     needs: build
     runs-on: ubuntu-latest
+    concurrency:
+      group: pages
+      cancel-in-progress: false
     timeout-minutes: 10
     environment:
       name: github-pages

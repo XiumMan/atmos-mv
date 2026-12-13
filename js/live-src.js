@@ -8,7 +8,14 @@
     ['Malé', 'Kaafu', 4.1755, 73.5093], ['Felidhoo', 'Vaavu', 3.472, 73.546], ['Kudahuvadhoo', 'Dhaalu', 2.671, 72.894],
     ['Fonadhoo', 'Laamu', 1.833, 73.502], ['Thinadhoo', 'Gaafu Dhaalu', 0.530, 72.996], ['Fuvahmulah', 'Gnaviyani', -0.298, 73.424], ['Addu City', 'Seenu', -0.693, 73.155]
   ].map(([name, atoll, lat, lon]) => ({ name, atoll, lat, lon }));
-  const SEA = [['Northern atolls', 6.40, 73.60], ['Off Malé', 4.10, 73.62], ['Southern atolls', 0.20, 73.60]].map(([name, lat, lon]) => ({ name, lat, lon }));
+  // Sea state: open water just off each of the four regional hubs (north to south)
+  const SEA = [['North · off Hanimaadhoo', 6.75, 73.36], ['Central · off Malé', 4.10, 73.62], ['South-central · off Kadhdhoo', 1.86, 73.66], ['South · off Gan', -0.76, 73.30]].map(([name, lat, lon]) => ({ name, lat, lon }));
+  // The regional strip: four hubs, each with its airport (ICAO) for METAR observations
+  const HUBS = [['Hanimaadhoo', 'North', 6.748, 73.170, 'VRMH'], ['Malé', 'Central', 4.1755, 73.5093, 'VRMM'], ['Kadhdhoo', 'South-central', 1.859, 73.521, 'VRMK'], ['Gan', 'South', -0.693, 73.156, 'VRMG']]
+    .map(([name, region, lat, lon, icao], i) => ({ name, region, lat, lon, icao, sea: i }));
+  // Airports with METAR reports (Kaadedhdhoo has no hub of its own)
+  const AIRPORTS = [['VRMH', 'Hanimaadhoo', 6.744, 73.170], ['VRMM', 'Velana (Malé)', 4.192, 73.529], ['VRMT', 'Kaadedhdhoo', 0.489, 72.996], ['VRMK', 'Kadhdhoo', 1.859, 73.521], ['VRMG', 'Gan (Addu)', -0.693, 73.156]]
+    .map(([icao, name, lat, lon]) => ({ icao, name, lat, lon }));
   // The island tour: every atoll capital, north to south (Malé for Kaafu)
   const TOUR = [
     ['Dhidhdhoo', 'Haa Alif', 6.887, 73.114], ['Kulhudhuffushi', 'Haa Dhaalu', 6.622, 73.070], ['Funadhoo', 'Shaviyani', 6.150, 73.290],
@@ -28,7 +35,11 @@
   const tourURL = () => `https://api.open-meteo.com/v1/forecast?${ll(TOUR)}&timezone=Indian%2FMaldives&wind_speed_unit=kn&forecast_days=1&timeformat=unixtime` +
     '&current=temperature_2m,relative_humidity_2m,precipitation,weather_code,cloud_cover,wind_speed_10m,wind_direction_10m,wind_gusts_10m,is_day' +
     '&daily=temperature_2m_max,temperature_2m_min,precipitation_sum,precipitation_probability_max,wind_gusts_10m_max';
-  const api = { ST, SEA, TOUR, wxURL, seaURL, tourURL };
+  const hubURL = () => `https://api.open-meteo.com/v1/forecast?${ll(HUBS)}&timezone=Indian%2FMaldives&wind_speed_unit=kn&forecast_days=1&timeformat=unixtime` +
+    '&current=temperature_2m,weather_code,wind_speed_10m,wind_direction_10m,wind_gusts_10m,is_day&daily=wind_gusts_10m_max,precipitation_sum';
+  // aviationweather.gov (NOAA) data API: server side only, it sends no CORS headers. Limit 100 requests a minute.
+  const metarURL = () => `https://aviationweather.gov/api/data/metar?ids=${AIRPORTS.map(a => a.icao).join(',')}&format=json&hours=3`;
+  const api = { ST, SEA, TOUR, HUBS, AIRPORTS, wxURL, seaURL, tourURL, hubURL, metarURL };
   root.ATMOS_LIVE_SRC = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

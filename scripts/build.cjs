@@ -12,6 +12,7 @@
 const fs = require('fs'), path = require('path');
 const IMD = require('../js/imd-parse.js');
 const LIVE = require('../js/live-src.js');
+const LATEST = require('../js/latest-src.js');   // data/latest.json, shared with the Supabase function
 
 const ROOT = path.join(__dirname, '..'), OUT = path.join(ROOT, '_site'), DATA = path.join(OUT, 'data');
 const SITE_URL = (process.env.SITE_URL || '').replace(/\/?$/, '/');           // e.g. https://user.github.io/atmos-mv/
@@ -22,7 +23,7 @@ const SB_URL = (process.env.SUPABASE_URL || '').replace(/\/$/, ''), SB_KEY = pro
 const STORM_SINCE = Date.UTC(2026, 11, 5);
 const PARSER_VERSION = 3;                    // bump when js/imd-parse.js changes: every bulletin is read again    // archive entries older than this belong to earlier storms
 const UA = 'ATMOS-MV/7 (public, non-commercial cyclone dashboard; GitHub Actions)';
-const STATIC = ['index.html', 'live.html', 'css', 'js', 'fonts', 'manifest.webmanifest', 'icon.svg', 'icon-192.png', 'icon-512.png', 'og.png', 'sw.js', 'robots.txt', 'sitemap.xml'];
+const STATIC = ['index.html', 'live.html', 'css', 'js', 'fonts', 'audio', 'manifest.webmanifest', 'icon.svg', 'icon-192.png', 'icon-512.png', 'og.png', 'sw.js', 'robots.txt', 'sitemap.xml'];
 const log = (...a) => console.log('[build]', ...a);
 const BUILD_ID = process.env.ATMOS_BUILD || Date.now().toString(36);   // shared with `vite build` in the Action
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -312,16 +313,15 @@ async function islands() {
   log('islands:', atolls.length, 'atolls,', atolls.reduce((s, a) => s + a.i.length, 0), 'islands; from atoll areas:', Object.keys(C.osm).length, 'of', (C.rels || []).length);
 }
 
-/* ---------- ATMOS MV LIVE: station forecasts and sea state (must match js/live-src.js) ---------- */
-async function live() {
-  const prev = await previous('live.json'), out = { at: Date.now() };
-  try { const j = await get(LIVE.wxURL(), { tries: 2 }); out.wx = Array.isArray(j) ? j : [j]; out.wxAt = Date.now(); }
-  catch (e) { log('live forecast failed:', e.message); if (prev && prev.wx) { out.wx = prev.wx; out.wxAt = prev.wxAt || prev.at; } }
-  try { const j = await get(LIVE.seaURL(), { tries: 2 }); out.sea = Array.isArray(j) ? j : [j]; out.seaAt = Date.now(); }
-  catch (e) { log('live marine failed:', e.message); if (prev && prev.sea) { out.sea = prev.sea; out.seaAt = prev.seaAt || prev.at; } }
-  try { const j = await get(LIVE.tourURL(), { tries: 2 }); out.tour = Array.isArray(j) ? j : [j]; out.tourAt = Date.now(); }
-  catch (e) { log('live tour failed:', e.message); if (prev && prev.tour) { out.tour = prev.tour; out.tourAt = prev.tourAt || prev.at; } }
-  if (out.wx || out.sea || out.tour) save('live.json', out);
+/* ---------- ATMOS MV LIVE: data/latest.json (js/latest-src.js), with live.json kept for older pages ---------- */
+const readData = name => { try { return JSON.parse(fs.readFileSync(path.join(DATA, name), 'utf8')); } catch (_) { return null; } };
+async function latest() {
+  const prev = (await previous('latest.json')) || (await previous('live.json')), gd = readData('gdacs.json');
+  const out = await LATEST.build({ get: (u, o = {}) => get(u, { ms: 30000, ...o }), prev, by: 'github', gdacs: gd && gd.list, bulletins: readData('bulletins.json'), log: m => log('latest:', m) });
+  save('latest.json', out);
+  const { at, wx, wxAt, sea, seaAt, tour, tourAt } = out;
+  save('live.json', { at, wx, wxAt, sea, seaAt, tour, tourAt });
+  log('latest.json: METAR', (out.metar || []).filter(m => m.t).map(m => m.icao).join(' ') || 'none', '· systems', out.trop.systems.length, '· JTWC', out.trop.jtwc && out.trop.jtwc.ok ? out.trop.jtwc.items.length + ' lines' : 'unavailable');
 }
 
 /* ---------- run ---------- */
@@ -329,7 +329,7 @@ async function live() {
   if (DATA_ONLY) fs.mkdirSync(DATA, { recursive: true }); else buildStatic();
   if (NO_DATA) return;
   if (!DATA_ONLY) fs.writeFileSync(path.join(OUT, 'version.json'), JSON.stringify({ build: BUILD_ID, at: Date.now() }));
-  for (const [name, fn] of [['live', live], ['bulletins', bulletins], ['feeds', feeds], ['gdacs', gdacs], ['grids', grids], ['islands', islands]]) {
+  for (const [name, fn] of [['bulletins', bulletins], ['gdacs', gdacs], ['latest', latest], ['feeds', feeds], ['grids', grids], ['islands', islands]]) {
     try { await fn(); } catch (e) { log(name, 'failed (site still deploys; the app falls back to live requests):', e.message); }
   }
   await Promise.all(uploads);

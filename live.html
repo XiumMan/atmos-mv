@@ -40,7 +40,8 @@ if (/[?&]perf\b/.test(location.search)) { window.__perf = { fcp: 0, lt: 0, ln: 0
     <span class="tv-name">ATMOS<b>MV</b></span>
     <span class="onair"><i></i>LIVE</span>
   </a>
-  <div class="tv-clock"><div id="clkT" class="mono">--:--</div><div id="clkD">Maldives time</div></div>
+  <div class="tv-status" id="tvStatus" role="status"><i></i><span id="tvStatusT">Checking conditions</span></div>
+  <div class="tv-clock"><div id="clkT" class="mono"><i class="sk sk-w4"></i></div><div id="clkD">Maldives time</div></div>
 </header>
 
 <canvas id="tourCv" aria-hidden="true"></canvas>
@@ -51,12 +52,12 @@ if (/[?&]perf\b/.test(location.search)) { window.__perf = { fcp: 0, lt: 0, ln: 0
       <div class="now-main">
         <div class="now-ico" id="nowIco"></div>
         <div>
-          <div class="now-t"><span id="nowT">…</span><sup>°C</sup></div>
-          <div class="now-c" id="nowC">Loading the latest weather…</div>
-          <div class="now-f mono" id="nowF"></div>
+          <div class="now-t"><span id="nowT"><i class="sk sk-w2"></i></span><sup>°C</sup></div>
+          <div class="now-c" id="nowC"><i class="sk sk-w8"></i></div>
+          <div class="now-f mono" id="nowF"><i class="sk sk-w10"></i></div>
         </div>
       </div>
-      <div class="now-grid" id="nowGrid"></div>
+      <div class="now-grid" id="nowGrid"><div class="nk sk-card"></div><div class="nk sk-card"></div><div class="nk sk-card"></div><div class="nk sk-card"></div><div class="nk sk-card"></div><div class="nk sk-card"></div></div>
     </div>
   </section>
 
@@ -65,13 +66,18 @@ if (/[?&]perf\b/.test(location.search)) { window.__perf = { fcp: 0, lt: 0, ln: 0
     <div class="tour-ui">
       <div class="tour-top"><span class="tour-n mono" id="tourN">20 islands</span><span class="tour-go" id="tourGo"></span></div>
       <div class="tour-card" id="tourCard"></div>
-      <span class="tour-cr">Imagery: Esri, Maxar, Earthstar Geographics</span>
+      <span class="tour-cr">Imagery © Esri, Maxar, Earthstar Geographics · Map © OpenStreetMap contributors © CARTO</span>
     </div>
   </section>
 
   <!-- 2. Across the atolls -->
   <section class="scene" data-scene="atolls" data-title="Across the atolls" data-sub="North to south, right now">
-    <div class="atl-grid" id="atlGrid"></div>
+    <div class="atl-grid" id="atlGrid"><div class="atl sk-card"></div><div class="atl sk-card"></div><div class="atl sk-card"></div><div class="atl sk-card"></div><div class="atl sk-card"></div><div class="atl sk-card"></div><div class="atl sk-card"></div><div class="atl sk-card"></div><div class="atl sk-card"></div><div class="atl sk-card"></div></div>
+  </section>
+
+  <!-- 2b. Airports: METAR observations -->
+  <section class="scene" data-scene="metar" data-title="At the airports" data-sub="Observed now: airport weather reports (METAR)">
+    <div class="mt-grid" id="mtGrid"><div class="mt sk-card"></div><div class="mt sk-card"></div><div class="mt sk-card"></div><div class="mt sk-card"></div><div class="mt sk-card"></div></div>
   </section>
 
   <!-- 3. Satellite -->
@@ -79,38 +85,51 @@ if (/[?&]perf\b/.test(location.search)) { window.__perf = { fcp: 0, lt: 0, ln: 0
     <div class="sat-wrap">
       <canvas id="satCv" width="960" height="720"></canvas>
       <div class="sat-time mono" id="satTime">--</div>
-      <div class="sat-leg"><span>Warm / clear</span><i></i><span>Cold cloud tops (storms)</span></div>
+      <div class="sat-leg" aria-label="Cloud-top temperature">
+        <span class="sl-end">Warm / clear</span>
+        <div class="sl-bar"><i></i><b style="left:33.5%">0°C</b><b style="left:62%">−40°C<em>rain clouds</em></b><b style="left:83.5%">−70°C<em>deep storms, squalls</em></b></div>
+        <span class="sl-end">Coldest tops</span>
+      </div>
+      <span class="sat-cr">Himawari-9 (JMA) via NASA GIBS · Map © OpenStreetMap © CARTO</span>
     </div>
   </section>
 
   <!-- 4. Wind & sea -->
   <section class="scene" data-scene="sea" data-title="Wind and sea" data-sub="Malé and the open ocean">
     <div class="sea-wrap">
-      <div class="sea-dial"><svg id="windDial" viewBox="0 0 200 200"></svg><div class="dial-lab"><b id="windKt">--</b><span>knots</span><em id="windDir">--</em></div></div>
-      <div class="sea-cards" id="seaCards"></div>
+      <div class="sea-dial"><svg id="windDial" viewBox="0 0 200 200"></svg><div class="dial-lab"><b id="windKt"><i class="sk sk-w2"></i></b><span>knots · Malé</span><em id="windDir"><i class="sk sk-w6"></i></em></div></div>
+      <div class="sea-cards" id="seaCards"><div class="sc sk-card"></div><div class="sc sk-card"></div><div class="sc sk-card"></div><div class="sc sk-card"></div></div>
     </div>
   </section>
 
   <!-- 5. Next 24 hours -->
   <section class="scene" data-scene="h24" data-title="Next 24 hours" data-sub="Malé hour by hour">
-    <div class="h24-wrap"><svg id="h24Chart" viewBox="0 0 1200 420" preserveAspectRatio="none"></svg><div class="h24-strip" id="h24Strip"></div></div>
+    <div class="h24-wrap"><svg id="h24Chart" viewBox="0 0 1200 420" preserveAspectRatio="none"></svg><div class="h24-strip" id="h24Strip"><div class="sk-card"></div><div class="sk-card"></div><div class="sk-card"></div><div class="sk-card"></div><div class="sk-card"></div><div class="sk-card"></div><div class="sk-card"></div><div class="sk-card"></div><div class="sk-card"></div></div></div>
   </section>
 
   <!-- 6. Week ahead -->
   <section class="scene" data-scene="week" data-title="7-day outlook" data-sub="Malé">
-    <div class="wk-grid" id="wkGrid"></div>
+    <div class="wk-grid" id="wkGrid"><div class="wk sk-card"></div><div class="wk sk-card"></div><div class="wk sk-card"></div><div class="wk sk-card"></div><div class="wk sk-card"></div><div class="wk sk-card"></div><div class="wk sk-card"></div></div>
   </section>
 
   <!-- 7. Tropical watch -->
-  <section class="scene" data-scene="trop" data-title="Tropical watch" data-sub="North Indian Ocean and beyond">
-    <div class="trop-wrap" id="tropWrap"><div class="trop-msg">Checking for tropical systems…</div></div>
+  <section class="scene" data-scene="trop" data-title="Tropical watch" data-sub="Arabian Sea, Bay of Bengal and the South Indian Ocean">
+    <div class="trop-wrap">
+      <div class="trop-mapbox"><canvas id="tropCv" width="900" height="720"></canvas><span class="trop-cr">Infrared: Himawari-9 (JMA) via NASA GIBS · Map © OpenStreetMap © CARTO</span></div>
+      <div class="trop-side" id="tropSide"><div class="tl sk-card"></div><div class="tl sk-card"></div><div class="tl sk-card"></div></div>
+    </div>
   </section>
 </main>
 
 <div class="lower" id="lower">
   <div class="lw-tag" id="lwTag">NOW</div>
   <div class="lw-body"><div class="lw-t" id="lwT">ATMOS MV LIVE</div><div class="lw-s" id="lwS">Maldives weather, around the clock</div></div>
-  <div class="lw-dots" id="lwDots"></div>
+  <div class="lw-side"><div class="lw-next">UP NEXT <b id="lwNext">…</b></div><div class="lw-upd mono" id="lwUpd"><i class="sk sk-w8"></i></div></div>
+  <div class="lw-prog" aria-hidden="true"><i id="lwBar"></i></div>
+</div>
+
+<div class="hubs" id="hubs" aria-label="Right now across the Maldives">
+  <div class="hub sk-card"></div><div class="hub sk-card"></div><div class="hub sk-card"></div><div class="hub sk-card"></div>
 </div>
 
 <footer class="ticker" aria-label="Weather and news ticker">
@@ -122,16 +141,13 @@ if (/[?&]perf\b/.test(location.search)) { window.__perf = { fcp: 0, lt: 0, ln: 0
   <button id="cPrev" title="Previous scene (←)" aria-label="Previous scene"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M15 6l-6 6 6 6"/></svg></button>
   <button id="cPause" title="Pause or resume the scenes (Space)" aria-label="Pause scenes"><svg viewBox="0 0 24 24" fill="currentColor"><path id="cPauseP" d="M6 19h4V5H6zm8-14v14h4V5z"/></svg></button>
   <button id="cNext" title="Next scene (→)" aria-label="Next scene"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M9 6l6 6-6 6"/></svg></button>
+  <button id="cTrop" title="Jump to Tropical Watch (T)" aria-label="Jump to Tropical Watch"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 12m-2.5 0a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0-5 0"/><path d="M12 4c-4.5 0-8 3.5-8 8M12 20c4.5 0 8-3.5 8-8M4 12c0 2.5 1.5 4.5 3.5 5.5M20 12c0-2.5-1.5-4.5-3.5-5.5"/></svg></button>
   <button id="cMute" title="Music on or off (M)" aria-label="Music on or off"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H3v6h3l5 4z"/><path id="cMuteW" d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg></button>
   <button id="cFull" title="Full screen (F)" aria-label="Full screen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
   <a href="./" title="Back to the dashboard" aria-label="Back to the dashboard"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M3 12h18M3 12l6-6M3 12l6 6"/></svg></a>
 </nav>
 
 <div id="musicSt" class="mus-st hide" role="status" aria-live="polite"></div>
-<aside id="ytBox" class="yt-box hide" aria-label="Now playing">
-  <div class="yt-frame"><div id="ytPlayer"></div></div>
-  <div class="yt-meta"><span class="yt-np">Now playing</span><b class="ytTitle">Envaguvee</b><span class="ytBy">Zero Degree Atoll</span></div>
-</aside>
 
 <div id="tuneIn" role="dialog" aria-modal="true" aria-label="Tune in">
   <div class="ti-card">
@@ -139,17 +155,18 @@ if (/[?&]perf\b/.test(location.search)) { window.__perf = { fcp: 0, lt: 0, ln: 0
     <p class="ti-hi" id="tiHi">Welcome</p>
     <h1>ATMOS <b>MV</b> LIVE</h1>
     <p>Welcome to the Maldives weather channel. Live conditions, an island-by-island tour of every atoll, satellite, sea state and tropical watch, on a loop.</p>
+    <p class="ti-load mono" id="tiLoad"><i></i><span>Getting the latest weather…</span></p>
     <p class="ti-song" id="tiSong">♪ With music: <b class="ytTitle">Envaguvee</b> · <span class="ytBy">Zero Degree Atoll</span></p>
     <button id="tiGo" class="ti-go"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>Start the channel</button>
     <button id="tiQuiet" class="ti-q">Watch without sound</button>
-    <p class="ti-note"><b>Unofficial.</b> Not a warning service. For alerts follow the Maldives Meteorological Service and NDMA. Emergency 119 · 102 · 118 · 191.</p>
+    <p class="ti-note"><b>Unofficial.</b> Not a warning service. For alerts follow the Maldives Meteorological Service and NDMA. Emergency <b>911</b> · police 119 · fire 118 · ambulance 100 · coast guard 191.</p>
   </div>
 </div>
 
 <!--vite:remove-->
 <script src="js/live-src.js?v=__BUILD__"></script>
 <script src="js/live-music.js?v=__BUILD__"></script>
-<script src="js/live-yt.js?v=__BUILD__"></script>
+<script src="js/live-song.js?v=__BUILD__"></script>
 <script src="js/live.js?v=__BUILD__"></script>
 <!--/vite:remove-->
 <!--vite:entry /src/live.ts-->
