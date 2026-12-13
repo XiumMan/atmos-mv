@@ -310,7 +310,17 @@ function tileGet(z, x, y, req) {
 }
 const W0 = (lon, lat) => ({ x: wx(lon, 0), y: wy(lat, 0) });   // world position at zoom 0 (256 px wide)
 function stopZoom(w) { return Math.min(15.2, Math.log2(w * 40075 / (256 * 9))); }   // about 9 km across the screen
-function overviewCam(w, h) { const a = W0(72.6, 7.3), b = W0(73.8, -1.0); return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, z: Math.log2(Math.min(w / (b.x - a.x), h / (b.y - a.y)) * 0.86) }; }
+// Where on screen the map should put its subject: the stage's free area, clear of the weather card
+function focus(w, h, stop) {
+  const R = $('stage').getBoundingClientRect(), port = h > w;
+  if (!stop) return { x: R.left + R.width / 2, y: R.top + R.height / 2, w: R.width, h: R.height };
+  return port ? { x: R.left + R.width / 2, y: R.top + R.height * 0.24 } : { x: R.left + R.width * 0.72, y: R.top + R.height * 0.5 };
+}
+function overviewCam(w, h) {   // the whole country inside the stage
+  const a = W0(72.6, 7.3), b = W0(73.8, -1.0), F = focus(w, h, false), z = Math.log2(Math.min(F.w / (b.x - a.x), F.h / (b.y - a.y)) * 0.9);
+  return { x: (a.x + b.x) / 2 - (F.x - w / 2) / 2 ** z, y: (a.y + b.y) / 2 - (F.y - h / 2) / 2 ** z, z };
+}
+function stopCam(s, w, h) { const p = W0(s.lon, s.lat), z = stopZoom(w), F = focus(w, h, true); return { x: p.x - (F.x - w / 2) / 2 ** z, y: p.y - (F.y - h / 2) / 2 ** z, z }; }
 function flyPlan(a, b, w) {
   const w0 = w / 2 ** a.z, w1 = w / 2 ** b.z, dx = b.x - a.x, dy = b.y - a.y, u1 = Math.hypot(dx, dy), rho = 1.42, r2 = rho * rho;
   let S, fw, fu;
@@ -356,7 +366,7 @@ function drawTour(moving) {
   TOUR.dirty = false;
 }
 function preload(s) {   // the tiles of the next stop, so the landing is sharp
-  const { r, w, h } = tourSize(), z = Math.round(stopZoom(w) + Math.log2(r)), p = W0(s.lon, s.lat), cx = p.x * 2 ** z, cy = p.y * 2 ** z, hw = w * r / 2, hh = h * r / 2;
+  const { r, w, h } = tourSize(), z = Math.round(stopZoom(w) + Math.log2(r)), p = stopCam(s, w, h), cx = p.x * 2 ** z, cy = p.y * 2 ** z, hw = w * r / 2, hh = h * r / 2;
   for (let tx = Math.floor((cx - hw) / 256); tx <= Math.floor((cx + hw) / 256); tx++) for (let ty = Math.floor((cy - hh) / 256); ty <= Math.floor((cy + hh) / 256); ty++) tileGet(z, tx, ty, true);
 }
 function tourCard(i) {
@@ -381,8 +391,8 @@ function tourNext() {   // start the next leg of the trip
     TOUR.i = STOPS.length; TOUR.phase = 'out'; TOUR.plan = flyPlan(TOUR.cam, overviewCam(w, h), w); TOUR.dur = Math.max(2200, Math.min(4200, TOUR.plan.S * 700));
     $('tourGo').textContent = 'The Maldives, north to south'; return;
   }
-  const s = STOPS[TOUR.i + 1], p = W0(s.lon, s.lat);
-  TOUR.phase = 'fly'; TOUR.plan = flyPlan(TOUR.cam, { ...p, z: stopZoom(w) }, w);
+  const s = STOPS[TOUR.i + 1];
+  TOUR.phase = 'fly'; TOUR.plan = flyPlan(TOUR.cam, stopCam(s, w, h), w);
   TOUR.dur = Math.max(1900, Math.min(4600, TOUR.plan.S * 850));
   $('tourGo').innerHTML = `Flying to <b>${esc(s.name)}</b> · ${esc(s.atoll)}`;
 }

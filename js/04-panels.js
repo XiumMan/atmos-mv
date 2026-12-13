@@ -212,6 +212,7 @@ function evalWatch() {
   const hit = (v, r) => v != null && (r.op === '>=' ? v >= r.val : r.op === '<' ? v < r.val : v <= r.val);
   let worst = 'grn', active = 0, soon = 0;
   const rows = RULES.map(r => {
+    if (r.metric === 'dist' && CALM) return '';   // no storm to measure
     let state = 'CLEAR', cls = '', when = '';
     if (hit(curV[r.metric], r)) { state = 'ACTIVE'; cls = r.lvl; active++; }
     else if (r.metric === 'dist' && IMP && !CALM) { const w = IMP.cross(r.val); if (w) { state = 'FORECAST'; when = fmtMVT(lastRefresh + w[0] * 3600e3); soon++; } }

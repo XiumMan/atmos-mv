@@ -399,5 +399,5 @@ body.rd-picking .maplibregl-canvas-container canvas{cursor:crosshair!important}
 /* Calm mode: no active storm near the Maldives (see stormActive in js/01-core.js) */
 .calm-card{display:none}
 body.calm .calm-card{display:block}
-body.calm #pane-storm .card.hero,body.calm #etaBar,body.calm #btnStorm,body.calm #camStorm{display:none!important}
+body.calm .storm-only,body.calm #pane-storm .card.hero,body.calm #etaBar,body.calm #btnStorm,body.calm #camStorm{display:none!important}
 .calm-h{font-size:17px;font-weight:800;margin:10px 0 4px;color:#d1fae5}
