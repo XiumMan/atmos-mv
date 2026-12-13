@@ -49,14 +49,22 @@ scripts/serve.cjs     local preview server
 .github/workflows/deploy.yml
 ```
 
-The `js/` files are plain classic scripts loaded in order; there is no bundler.
+The `js/` files are still classic scripts that share top-level names. For production, Vite joins them in order into one module per page (`vite.config.ts`, `src/dashboard.ts`, `src/live.ts`), hashes the assets and loads the map library (`src/maplibre.ts`) only when the map starts. `src/data.ts` reads the data files from Supabase Storage first (`VITE_DATA_URL`), then `data/`, then the GitHub Pages copy (`VITE_DATA_MIRROR`). The classic build (`npm run build:static`) still works and is the fallback in the Action.
+
+```
+src/                  Vite entries, data client, types
+vite.config.ts        joins the classic scripts per page, copies icons, manifest and sw.js
+vercel.json           Vercel: static Vite build into _site/, cache headers
+supabase/             Edge Function `refresh`, pg_cron migration (data every 5 and 15 minutes)
+```
 
 ## Run locally
 
 ```
-npm ci
-npm run dev           # static build + http://localhost:8080 (no data files: live fallback)
-npm run build         # also fetches data into _site/data (takes ~4 min: grid requests are paced)
+npm install
+npm run dev           # Vite dev server (data from the GitHub Pages mirror)
+npm run build:web     # Vite build into _site/ (what Vercel runs)
+npm run build         # classic build that also fetches data into _site/data (~4 min: grid requests are paced)
 npm run serve
 ```
 
@@ -79,3 +87,24 @@ Open it over `http://localhost`, not as a file: browsers block the service worke
 The radar scope is *simulated* from forecast-model rain and wind (Marshall–Palmer Z = 200 R^1.6 for dBZ); it is not a weather-radar feed.
 
 Before any commercial use (ads, subscriptions, a paid app), get a paid Open-Meteo plan, check EOX and Esri tile licences, and get written permission from kaani.io / Dhiraagu for camera embeds.
+
+
+## Hosting on Vercel with data from Supabase
+
+The site can run on Vercel (static Vite build) with the frequently changing data made by Supabase. GitHub Pages keeps working the whole time and stays the data mirror.
+
+**Supabase** (`supabase/`): the Edge Function `refresh` writes `live.json` and `gdacs.json` every 5 minutes and `feeds.json` every 15 minutes to the public Storage bucket `atmos`; `pg_cron` calls it (`supabase/migrations/`). The heavier files (bulletins, forecast grids, islands) still come from the GitHub Action, which also uploads them to the same bucket when the `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` repository secrets exist.
+
+```
+supabase login
+supabase link --project-ref YOUR-PROJECT-REF
+supabase functions deploy refresh --no-verify-jwt
+supabase db push
+# then in the SQL editor:
+select vault.create_secret('https://YOUR-PROJECT-REF.supabase.co', 'atmos_project_url');
+```
+
+**Vercel:** import the repository (settings come from `vercel.json`) and add the environment variable
+`VITE_DATA_URL = https://YOUR-PROJECT-REF.supabase.co/storage/v1/object/public/atmos/`. Add the same value as a GitHub repository variable `VITE_DATA_URL` if the GitHub Pages copy should read from Supabase too.
+
+`supabase/functions/_shared/live-src.js` is a copy of `js/live-src.js`; the Action warns when they differ.

@@ -7,7 +7,8 @@ import path from 'node:path';
 
 const ROOT = process.cwd();
 const BUILD = process.env.ATMOS_BUILD || Date.now().toString(36);
-const SITE = (process.env.SITE_URL || '').replace(/\/?$/, '/');
+const VERCEL_HOST = process.env.VERCEL_PROJECT_PRODUCTION_URL || process.env.VERCEL_URL || '';
+const SITE = (process.env.SITE_URL || (VERCEL_HOST ? 'https://' + VERCEL_HOST : '')).replace(/\/?$/, '/');
 const LEGACY: Record<string, string[]> = {
   dashboard: ['imd-parse', '01-core', '02-map', '03-weather', '04-panels', 'clouds', '05-loop-feed', '06-history', '07-modes', '08-ui', '09-replay'],
   live: ['live-src', 'live-music', 'live']

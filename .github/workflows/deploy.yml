@@ -29,20 +29,33 @@ jobs:
       - run: npm install --no-audit --no-fund
       - id: pages
         uses: actions/configure-pages@v5
+      # 1. The classic build: copies the app and refreshes every data file into _site/data.
+      #    If the Vite step below fails, this is what gets deployed, so the site never goes down.
       - name: Build site and refresh data
         run: node scripts/build.cjs
         env:
           SITE_URL: ${{ steps.pages.outputs.base_url }}
           ATMOS_DEBUG: '1'
-      # The new Vite build, published under /next/ for testing until it replaces the site above
-      - name: Build the Vite version into /next/
+          ATMOS_BUILD: ${{ github.run_id }}${{ github.run_attempt }}
+          # Optional: also upload every data file to Supabase Storage (bucket "atmos") for the Vercel site
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+      - name: Type check
         continue-on-error: true
         run: |
-          npx tsc --noEmit || echo "::warning::TypeScript check failed"
-          VITE_OUT=_site/next npx vite build
-          cp -r _site/data _site/next/data
+          npx tsc --noEmit
+          cmp js/live-src.js supabase/functions/_shared/live-src.js || echo "::warning::supabase/functions/_shared/live-src.js differs from js/live-src.js; copy it over and redeploy the refresh function"
+      # 2. The Vite build (bundled, hashed, map library loaded on demand) replaces the classic pages on top
+      - name: Build with Vite and put it in place
+        continue-on-error: true
+        run: |
+          VITE_OUT=_vite npx vite build
+          cp -r _vite/. _site/
+          echo "Vite build in place"
         env:
-          SITE_URL: ${{ steps.pages.outputs.base_url }}/next
+          SITE_URL: ${{ steps.pages.outputs.base_url }}
+          ATMOS_BUILD: ${{ github.run_id }}${{ github.run_attempt }}
+          VITE_DATA_URL: ${{ vars.VITE_DATA_URL }}
       - uses: actions/upload-pages-artifact@v3
         with:
           path: _site

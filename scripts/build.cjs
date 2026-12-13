@@ -24,7 +24,7 @@ const PARSER_VERSION = 3;                    // bump when js/imd-parse.js change
 const UA = 'ATMOS-MV/7 (public, non-commercial cyclone dashboard; GitHub Actions)';
 const STATIC = ['index.html', 'live.html', 'css', 'js', 'manifest.webmanifest', 'icon.svg', 'icon-192.png', 'icon-512.png', 'og.png', 'sw.js', 'robots.txt', 'sitemap.xml'];
 const log = (...a) => console.log('[build]', ...a);
-const BUILD_ID = Date.now().toString(36);
+const BUILD_ID = process.env.ATMOS_BUILD || Date.now().toString(36);   // shared with `vite build` in the Action
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 /* ---------- static files ---------- */

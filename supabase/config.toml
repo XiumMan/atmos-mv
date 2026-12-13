@@ -1,0 +1,7 @@
+# ATMOS // MV — Supabase project settings used by the Supabase CLI (supabase link / db push / functions deploy).
+project_id = "atmos-mv"
+
+[functions.refresh]
+# Called by pg_cron (see supabase/migrations). It only refreshes public weather data and skips work when the
+# stored copy is still fresh, so it needs no key.
+verify_jwt = false
