@@ -2,7 +2,7 @@
    A full-screen, auto-cycling broadcast of live data:
      data/latest.json (built every 15 minutes by the GitHub Action, or by the Supabase function: Open-Meteo forecast
      and Marine, airport METARs from aviationweather.gov, GDACS and JTWC tropical systems, the latest IMD bulletin),
-     with direct Open-Meteo requests as the fallback; NASA GIBS Himawari-9 infrared, Esri imagery and CARTO dark maps;
+     with direct Open-Meteo requests as the fallback; NASA GIBS Himawari-9 infrared, Esri imagery and Esri dark grey maps;
      and the site's news feed.
    Music comes from js/live-music.js (generated in the browser).
    Unofficial: not a warning service.                                                                          */
@@ -318,7 +318,7 @@ function renderTrop() {
   const inB = name => D.cyc.filter(c => c.basin === name);
   const bas = ['Arabian Sea', 'Bay of Bengal', 'South Indian Ocean'].map(n => {
     const L = inB(n);
-    if (!L.length) return row('green', n, n === 'South Indian Ocean' ? 'No active system listed' : 'No active cyclone listed');
+    if (!L.length) return row('green', n, (n === 'South Indian Ocean' ? 'No active system' : 'No active cyclone') + ' listed by GDACS');
     return L.slice(0, 2).map(c => row(String(c.alert).toLowerCase() || 'orange', `${n}: ${esc(c.name)}`, `${Math.round(c.km).toLocaleString()} km ${c.dir} of Malé${c.wind != null ? ' · ' + Math.round(c.wind) + ' ' + esc(c.unit) : ''}${c.alert ? ' · GDACS ' + esc(c.alert) : ''}`)).join('');
   }).join('');
   const imdRow = imd ? row('red', `IMD (RSMC New Delhi): ${esc(imdCat(imd.obs.cat))}`, `${r1(imd.obs.lat)}°N ${r1(imd.obs.lon)}°E · ${Math.round(hav(MALE.lat, MALE.lon, imd.obs.lat, imd.obs.lon)).toLocaleString()} km ${compass(brg(MALE.lat, MALE.lon, imd.obs.lat, imd.obs.lon))} of Malé · bulletin ${hhmm(imd.obs.t)} MVT`) : '';
@@ -327,8 +327,8 @@ function renderTrop() {
   $('tropSide').innerHTML = head + '<div class="trop-list">' + imdRow + bas + jt + '</div><p class="mut trop-src">Sources: GDACS, JTWC and IMD / RSMC New Delhi, the official centre for the North Indian Ocean. Depressions can form before they are listed. Follow the Maldives Meteorological Service and NDMA for alerts.</p>';
   buildTropMap();
 }
-/* Tropical Watch map: CARTO dark basemap, latest Himawari-9 infrared, systems and the Maldives */
-const TROP = { z: 4, box: [38, -26, 108, 28], built: 0, busy: false };
+/* Tropical Watch map: Esri dark grey basemap, latest Himawari-9 infrared, systems and the Maldives */
+const TROP = { z: 4, box: [46, -24, 108, 26], built: 0, busy: false };
 async function buildTropMap() {
   if (TROP.busy || Date.now() - TROP.built < 10 * 60e3 && TROP.sig === tropSig()) return; TROP.busy = true;
   try {
@@ -357,7 +357,7 @@ async function buildTropMap() {
 const tropSig = () => D.cyc.map(c => c.name + c.lat + c.lon).join() + (D.imd ? D.imd.obs.t : '');
 
 /* ---------------- satellite loop ---------------- */
-const CARTO = 'https://a.basemaps.cartocdn.com/dark_nolabels/{z}/{x}/{y}.png';   // © OpenStreetMap contributors © CARTO
+const CARTO = 'https://services.arcgisonline.com/arcgis/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}';   // Esri World Dark Gray Base: © Esri, HERE, Garmin, © OpenStreetMap contributors
 const SAT = { z: 5, box: [66.5, -3.5, 80.5, 9.5], frames: [], idx: 0, timer: 0, built: 0, busy: false };
 const wx = (lon, z) => (lon + 180) / 360 * 256 * 2 ** z;
 const wy = (lat, z) => { const s = Math.sin(rad(lat)); return (0.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI)) * 256 * 2 ** z; };
@@ -419,7 +419,7 @@ const TOUR = { on: false, raf: 0, phase: 'idle', i: -1, t: 0, dur: 0, plan: null
 const PHONE = () => innerWidth < 760 || matchMedia('(orientation: portrait)').matches;
 const T_HOLD = 4600, T_INTRO = 2600, ESRI = 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}';
 const TC = new Map();
-const DARK = 'https://a.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}.png';   // the national overview: dark map, © OpenStreetMap © CARTO
+const DARK = CARTO;   // the national overview: the same Esri dark grey map
 function tileGet(z, x, y, req, src = ESRI) {
   const n = 2 ** z; x = ((x % n) + n) % n; if (y < 0 || y >= n) return null;
   const k = (src === ESRI ? '' : 'd') + z + '/' + x + '/' + y; let t = TC.get(k);
