@@ -106,6 +106,11 @@ supabase db push
 select vault.create_secret('https://YOUR-PROJECT-REF.supabase.co', 'atmos_project_url');
 ```
 
+**Set up (Dec 2026):** Supabase project `atmos-mv` (ref `prtoreekxhmvtqpycynu`, Singapore) has the bucket, the schedule, the
+vault entry and the `refresh` function. Vercel project `atmos-mv` (https://atmos-mv.vercel.app) builds every push to `main`
+and has `VITE_DATA_URL` (the bucket) and `VITE_DATA_MIRROR` (`https://xiumman.github.io/atmos-mv/data/`, for the files only the
+Action makes). After changing `js/live-src.js` or `js/latest-src.js`, copy them to `supabase/functions/_shared/` and redeploy `refresh`.
+
 **Vercel:** import the repository (settings come from `vercel.json`) and add the environment variable
 `VITE_DATA_URL = https://YOUR-PROJECT-REF.supabase.co/storage/v1/object/public/atmos/`. Add the same value as a GitHub repository variable `VITE_DATA_URL` if the GitHub Pages copy should read from Supabase too.
 

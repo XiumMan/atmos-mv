@@ -13,7 +13,8 @@ const LEGACY: Record<string, string[]> = {
   dashboard: ['imd-parse', '01-core', '02-map', '03-weather', '04-panels', 'clouds', '05-loop-feed', '06-history', '07-modes', '08-ui', '09-replay'],
   live: ['live-src', 'live-music', 'live-song', 'live']
 };
-const STATIC = ['manifest.webmanifest', 'icon.svg', 'icon-192.png', 'icon-512.png', 'og.png', 'sw.js', 'robots.txt', 'sitemap.xml'];
+const STATIC = ['manifest.webmanifest', 'icon.svg', 'icon-192.png', 'icon-512.png', 'og.png', 'sw.js', 'robots.txt', 'sitemap.xml',
+  'audio/envaguvee_loop.mp3'];   // the live channel's song, loaded by path from js/live-song.js
 const KEEP = 'https://atmos.keep/';   // an external-looking prefix, which Vite leaves alone
 const sub = (t: string) => t.replace(/__SITE_URL__/g, SITE === '/' ? '' : SITE).replace(/__BUILD__/g, BUILD);
 
