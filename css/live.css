@@ -194,17 +194,6 @@ body.idle .tv-ctl{opacity:0;pointer-events:none;transform:translateX(-50%) trans
 body.idle{cursor:none}
 
 /* ---------- tune in ---------- */
-#tuneIn{position:fixed;inset:0;z-index:10;display:grid;place-items:center;background:radial-gradient(circle at 50% 40%,rgba(10,30,70,.75),rgba(2,6,18,.92));backdrop-filter:blur(6px);transition:opacity .6s}
-#tuneIn.gone{opacity:0;pointer-events:none}
-.ti-card{text-align:center;max-width:min(92vw,calc(var(--u)*70));padding:calc(var(--u)*3)}
-.ti-card h1{font-size:calc(var(--u)*6);font-weight:800;letter-spacing:.02em;margin:calc(var(--u)*1.6) 0 calc(var(--u)*.8)}
-.ti-card h1 b{color:var(--sky)}
-.ti-card>p{font-size:calc(var(--u)*1.9);color:#cfe0ff}
-.ti-go{margin-top:calc(var(--u)*3);display:inline-flex;align-items:center;gap:.6em;font-weight:800;font-size:calc(var(--u)*2.2);padding:.8em 1.6em;border-radius:999px;background:linear-gradient(135deg,#e11d48,#f97316);box-shadow:0 0 calc(var(--u)*4) rgba(244,63,94,.55);animation:glow 2.4s infinite}
-.ti-go svg{width:1.1em;height:1.1em}
-.ti-q{display:block;margin:calc(var(--u)*1.6) auto 0;font-size:calc(var(--u)*1.6);color:var(--mut);text-decoration:underline;text-underline-offset:.25em}
-.ti-note{margin-top:calc(var(--u)*3);font-size:calc(var(--u)*1.35)!important;color:var(--mut)!important;background:rgba(245,158,11,.08);border:1px solid rgba(245,158,11,.3);border-radius:calc(var(--u)*1);padding:.7em 1em}
-.ti-note b{color:#fde68a}
 body.stale .lw-s::after{content:' · data unavailable, retrying';color:#fda4af}
 
 /* ---------- portrait (phones) ---------- */
@@ -276,9 +265,6 @@ body[data-scene=tour]::before{content:'';position:fixed;inset:0;z-index:1;pointe
   .tc-c{font-size:calc(var(--u)*2.6)}.tour-go{font-size:calc(var(--u)*2.3)}}
 .tour-card{transition:opacity .9s,transform 1s cubic-bezier(.2,.8,.2,1)}
 
-.ti-hi{font:700 calc(var(--u)*1.5) var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--sky);margin:calc(var(--u)*1.6) 0 calc(var(--u)*.4)!important}
-.ti-song{font-size:calc(var(--u)*1.45)!important;color:#cfe0ff!important;margin-top:calc(var(--u)*1)}
-.ti-song.hide{display:none}
 
 /* ---------- broadcast upgrade: skeletons, status, hubs, chyron, airports, tropics ---------- */
 /* skeleton loaders in place of empty values */
@@ -380,9 +366,6 @@ body.held #cPause{color:var(--amb)}
 .sl-bar b em{display:block;font:600 calc(var(--u)*.9) var(--sans);color:var(--mut);font-style:normal}
 
 /* welcome screen: loading line */
-.ti-load{display:inline-flex;align-items:center;gap:.6em;margin-top:calc(var(--u)*1.6);font-size:calc(var(--u)*1.35)!important;color:var(--mut)!important}
-.ti-load i{width:.7em;height:.7em;border-radius:50%;border:2px solid var(--sky);border-right-color:transparent;animation:spin 1s linear infinite}
-.ti-load.ok{color:#a7f3d0!important}.ti-load.ok i{border:0;background:#10b981;animation:none}
 
 @media (orientation:portrait){
   .tv-status{position:fixed;top:calc(var(--sy) + var(--u)*5.4);left:var(--sx);max-width:calc(100vw - var(--sx)*2)}
@@ -639,3 +622,57 @@ body[data-scene=tour] #isoCv.on{opacity:1}
 .sat-ui .sat-leg{bottom:calc(var(--u)*2.6);padding-bottom:3.1em}
 .sat-ui .sl-bar b em{white-space:nowrap}
 .sat-ui .sat-cr{bottom:calc(var(--u)*.2)}
+
+/* ---------- switching on: the TV intro (no welcome button) ---------- */
+#tvOn{position:fixed;inset:0;z-index:20;background:#000;display:grid;place-items:center;overflow:hidden;transition:opacity .6s}
+#tvOn.out{opacity:0;pointer-events:none}
+#tvNoise{position:absolute;inset:0;width:100%;height:100%;image-rendering:pixelated;opacity:0;transition:opacity .35s}
+.tvo-line{position:absolute;left:0;right:0;top:50%;height:2px;margin-top:-1px;background:#fff;box-shadow:0 0 18px 6px rgba(190,220,255,.9),0 0 60px 20px rgba(120,170,255,.45);transform:scaleX(0);transform-origin:50% 50%}
+#tvOn.p0 .tvo-line{animation:tvoLine .38s cubic-bezier(.2,.8,.2,1) forwards}
+#tvOn.p1 .tvo-line{animation:tvoOpen .5s ease-in forwards}
+#tvOn.p1 #tvNoise{opacity:.55}
+#tvOn.p2 #tvNoise{opacity:.16}
+#tvOn.p3 #tvNoise{opacity:.5}
+@keyframes tvoLine{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+@keyframes tvoOpen{0%{transform:scaleX(1) scaleY(1);opacity:1}55%{transform:scaleX(1) scaleY(260);opacity:.9}100%{transform:scaleX(1) scaleY(600);opacity:0}}
+.tvo-card{position:relative;text-align:center;padding:0 var(--sx);opacity:0;transform:scale(1.04)}
+#tvOn.p2 .tvo-card{animation:tvoIn .55s steps(6,end) forwards}
+#tvOn.p3 .tvo-card{animation:tvoGlitchOut .42s steps(5,end) forwards}
+@keyframes tvoIn{0%{opacity:0;transform:scale(1.04) translateX(-2%);filter:blur(4px)}40%{opacity:.7;transform:scale(1.02) translateX(1.5%)}70%{opacity:.4;transform:translateX(-.6%)}100%{opacity:1;transform:none;filter:none}}
+@keyframes tvoGlitchOut{0%{opacity:1;transform:none}30%{transform:translateX(3%) skewX(-6deg);opacity:.85}60%{transform:translateX(-4%) scaleY(.6);opacity:.6}100%{transform:scaleY(.02) scaleX(1.3);opacity:0}}
+.tvo-t{position:relative;font-size:calc(var(--u)*6.2);font-weight:800;line-height:1.08;letter-spacing:.01em;margin:calc(var(--u)*1.6) 0 calc(var(--u)*1);text-shadow:0 0 calc(var(--u)*3) rgba(91,157,255,.45)}
+.tvo-t span{position:relative;display:block;font-size:1.25em}
+.tvo-t b{color:var(--sky)}
+/* the glitch: red and cyan copies of the words, jumping in thin slices */
+.tvo-t span::before,.tvo-t span::after{content:attr(data-t);content:attr(data-t) / "";position:absolute;inset:0;opacity:0;pointer-events:none;mix-blend-mode:screen;white-space:nowrap}
+.tvo-t span::before{color:#ff2d55;transform:translate(-.04em,0)}
+.tvo-t span::after{color:#22d3ee;transform:translate(.04em,0)}
+#tvOn.p2 .tvo-t span::before{animation:tvoG1 2.2s steps(1,end) infinite}
+#tvOn.p2 .tvo-t span::after{animation:tvoG2 1.9s steps(1,end) infinite}
+@keyframes tvoG1{0%,8%{opacity:.8;clip-path:inset(10% 0 70% 0)}9%,30%{opacity:0}31%,34%{opacity:.8;clip-path:inset(55% 0 20% 0)}35%,72%{opacity:0}73%,76%{opacity:.8;clip-path:inset(30% 0 45% 0)}77%,100%{opacity:0}}
+@keyframes tvoG2{0%,5%{opacity:.8;clip-path:inset(60% 0 15% 0)}6%,44%{opacity:0}45%,49%{opacity:.8;clip-path:inset(5% 0 80% 0)}50%,86%{opacity:0}87%,90%{opacity:.8;clip-path:inset(38% 0 40% 0)}91%,100%{opacity:0}}
+.tvo-hi{font:700 calc(var(--u)*1.6) var(--mono);letter-spacing:.16em;text-transform:uppercase;color:var(--sky)}
+.tvo-load{display:inline-flex;align-items:center;gap:.6em;margin-top:calc(var(--u)*2);font-size:calc(var(--u)*1.35);color:var(--mut);opacity:0;transition:opacity .4s}
+#tvOn.wait .tvo-load{opacity:1}
+.tvo-load i{width:.7em;height:.7em;border-radius:50%;border:2px solid var(--sky);border-right-color:transparent;animation:spin 1s linear infinite}
+.tvo-load.ok{color:#a7f3d0}.tvo-load.ok i{border:0;background:#10b981;animation:none}
+.tvo-scan{position:absolute;inset:0;pointer-events:none;background:repeating-linear-gradient(0deg,rgba(0,0,0,.28) 0 1px,transparent 1px 3px),radial-gradient(ellipse at 50% 50%,transparent 55%,rgba(0,0,0,.7));opacity:0}
+#tvOn.p1 .tvo-scan{opacity:1}
+@media (prefers-reduced-motion:reduce){#tvOn .tvo-line{display:none}#tvOn .tvo-card{animation:none!important;opacity:1;transform:none}#tvOn .tvo-t span::before,#tvOn .tvo-t span::after{animation:none!important}#tvNoise{opacity:.08!important}}
+/* the sound note */
+.snd-hint{position:fixed;z-index:12;left:50%;bottom:calc(var(--sb) + var(--bot) + var(--u)*.6);transform:translateX(-50%);display:inline-flex;align-items:center;gap:.6em;padding:.6em 1.1em;border-radius:999px;font:700 calc(var(--u)*1.5) var(--sans);color:#fff;background:rgba(10,18,40,.55);border:1px solid rgba(255,255,255,.22);backdrop-filter:blur(14px) saturate(1.3);-webkit-backdrop-filter:blur(14px) saturate(1.3);box-shadow:0 calc(var(--u)*.8) calc(var(--u)*3) rgba(0,0,0,.4);animation:sndIn .5s ease-out;transition:opacity .8s}
+.snd-hint svg{width:1.2em;height:1.2em}
+.snd-hint.fade{opacity:0;pointer-events:none}
+@keyframes sndIn{from{opacity:0;transform:translate(-50%,40%)}to{opacity:1;transform:translate(-50%,0)}}
+/* iPhone full-screen help */
+.fs-help{position:fixed;inset:0;z-index:30;display:grid;place-items:center;background:rgba(2,6,18,.6);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+.fs-card{max-width:min(92vw,calc(var(--u)*64));padding:calc(var(--u)*3) calc(var(--u)*3.4);border-radius:calc(var(--u)*2);background:rgba(14,24,50,.72);border:1px solid rgba(255,255,255,.18);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);font-size:calc(var(--u)*1.7)}
+.fs-card h2{font-size:1.4em;margin-bottom:.5em}
+.fs-card p{color:#cfe0ff}
+.fs-card ol{margin:.8em 0 0 1.3em;display:grid;gap:.35em}
+.fs-x{margin-top:1.2em;font:800 1em var(--sans);color:#fff;padding:.6em 1.4em;border-radius:999px;background:var(--sky)}
+/* phones: the page that holds the channel turned to landscape (src/live.ts) */
+html.rot-host,html.rot-host body{background:#000}
+html.rot-host body>*:not(#rotHost){display:none!important}
+#rotHost{position:fixed;top:env(safe-area-inset-top,0px);bottom:env(safe-area-inset-bottom,0px);left:env(safe-area-inset-left,0px);right:env(safe-area-inset-right,0px);overflow:hidden;background:#000;z-index:100}
+#rotFrame{position:absolute;top:0;left:0;border:0;display:block;transform-origin:0 0;background:#000}

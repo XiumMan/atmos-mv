@@ -29,7 +29,8 @@ const hhmm = ms => { const d = mvt(ms); return p2(d.getUTCHours()) + ':' + p2(d.
 function hav(a, b, c, d) { const x = Math.sin(rad(c - a) / 2) ** 2 + Math.cos(rad(a)) * Math.cos(rad(c)) * Math.sin(rad(d - b) / 2) ** 2; return 6371 * 2 * Math.atan2(Math.sqrt(x), Math.sqrt(1 - x)); }
 function brg(a, b, c, d) { const y = Math.sin(rad(d - b)) * Math.cos(rad(c)), x = Math.cos(rad(a)) * Math.sin(rad(c)) - Math.sin(rad(a)) * Math.cos(rad(c)) * Math.cos(rad(d - b)); return (deg(Math.atan2(y, x)) + 360) % 360; }
 const Q = new URLSearchParams(location.search);
-const MOCK = Q.get('mock');            // tests only: ?mock=1 reads fixtures from the same paths (routes are faked by the test)
+const MOCK = Q.get('mock');
+const EMB = Q.get('embed') === 'rot';   // inside the turned frame that keeps phones in landscape (src/live.ts)            // tests only: ?mock=1 reads fixtures from the same paths (routes are faked by the test)
 
 /* ---------------- places ---------------- */
 const HP = cfg('home', {}), MALE = { lat: HP.lat, lon: HP.lon }, HN = HP.name || '';
@@ -510,7 +511,7 @@ function playSat(on) {
    A small 2D map renderer (Esri World Imagery tiles on a canvas, no WebGL), so it runs on any phone or TV.
    Flights use van Wijk & Nuij's smooth zoom-and-pan path (the same idea as a map's flyTo). */
 const TOUR = { on: false, raf: 0, phase: 'idle', i: -1, t: 0, dur: 0, plan: null, cam: null, from: null, last: 0, dirty: true, loops: 0 };
-const PHONE = () => innerWidth < 760 || matchMedia('(orientation: portrait)').matches;
+const PHONE = () => EMB || innerWidth < 760 || matchMedia('(orientation: portrait)').matches;   // phones get the lighter effects
 const T_HOLD = 4600, T_INTRO = cfg('tv.tour_intro_ms', 2600), ESRI = SRC.esri_imagery;
 const TC = new Map();
 const DARK = CARTO;   // the national overview: the same Esri dark grey map
@@ -537,7 +538,7 @@ function overviewCam(w, h) {   // the whole country inside the stage
   const OB = TV.overview_box || [72.6, -1.0, 73.8, 7.3], a = W0(OB[0], OB[3]), b = W0(OB[2], OB[1]), F = focus(w, h, false), z = Math.log2(Math.min(F.w / (b.x - a.x), F.h / (b.y - a.y)) * 0.9);
   return { x: (a.x + b.x) / 2 - (F.x - w / 2) / 2 ** z, y: (a.y + b.y) / 2 - (F.y - h / 2) / 2 ** z, z };
 }
-function stopCam(s, w, h) { const p = W0(s.lon, s.lat), z = stopZoom(w), F = focus(w, h, true); return { x: p.x - (F.x - w / 2) / 2 ** z, y: p.y - (F.y - h / 2) / 2 ** z, z }; }
+function stopCam(s, w, h, dz = 0) { const p = W0(s.lon, s.lat), z = stopZoom(w) + dz, F = focus(w, h, true); return { x: p.x - (F.x - w / 2) / 2 ** z, y: p.y - (F.y - h / 2) / 2 ** z, z }; }
 function flyPlan(a, b, w) {
   const w0 = w / 2 ** a.z, w1 = w / 2 ** b.z, dx = b.x - a.x, dy = b.y - a.y, u1 = Math.hypot(dx, dy), rho = 1.42, r2 = rho * rho;
   let S, fw, fu;
@@ -589,9 +590,10 @@ function drawTour(moving) {
   });
   c.restore(); TOUR.dirty = false;
 }
-function preload(s) {   // the tiles of the next stop, so the landing is sharp
-  const { r, w, h } = tourSize(), z = Math.round(stopZoom(w) + Math.log2(r)), p = stopCam(s, w, h), cx = p.x * 2 ** z, cy = p.y * 2 ** z, hw = w * r / 2, hh = h * r / 2;
-  for (let tx = Math.floor((cx - hw) / 256); tx <= Math.floor((cx + hw) / 256); tx++) for (let ty = Math.floor((cy - hh) / 256); ty <= Math.floor((cy + hh) / 256); ty++) tileGet(z, tx, ty, true);
+function preload(s) {   // the tiles of the next stop, so the landing is sharp, and of the wider 3D view over it
+  const { r, w, h } = tourSize();
+  [0, -isoZoomOut()].forEach(dz => { const z = Math.round(stopZoom(w) + dz + Math.log2(r)), p = stopCam(s, w, h, dz), cx = p.x * 2 ** z, cy = p.y * 2 ** z, hw = w * r / 2 * (dz ? 1.5 : 1), hh = h * r / 2 * (dz ? 1.5 : 1);
+    for (let tx = Math.floor((cx - hw) / 256); tx <= Math.floor((cx + hw) / 256); tx++) for (let ty = Math.floor((cy - hh) / 256); ty <= Math.floor((cy + hh) / 256); ty++) tileGet(z, tx, ty, true); });
 }
 function tourCard(i) {
   const s = STOPS[i], w = D.tour && D.tour[i], c = w && w.current, d = (w && w.daily) || {}, box = $('tourCard');
@@ -660,6 +662,8 @@ const tourDur = () => T_INTRO + STOPS.length * (holdMs() + 4000) + 6000;
    sprites rendered in Blender (scripts/blender/clouds.py); the 3D is a CSS perspective tilt of the map canvas plus a
    matching 2D canvas for the sky, so it needs no WebGL and stays light on phones. */
 const ISOC = () => cfg('tv.island3d', {});
+const isoZoomOut = () => ISOC().enabled === false ? 0 : num(ISOC().zoom_out) != null ? ISOC().zoom_out : 1;   // how far the camera pulls back over the island in 3D, in map zoom levels (1 = twice as wide)
+const isoCloud = () => num(ISOC().cloud_scale) != null ? ISOC().cloud_scale : .5;   // cloud size against the screen
 const ISO = { img: null, dark: null, ok: false, on: false, k: 0, th: 0, p: null, mode: '', day: true, cl: [], far: [], rain: [], spl: [], bolt: null, nextBolt: 0, flash: 0, t: 0, kind: '', stars: null };
 function isoLoad() {
   if (ISO.img || ISOC().enabled === false) return;
@@ -678,24 +682,24 @@ function isoStart(i) {   // set up the weather for this island
   ISO.wdir = num(c.wind_direction_10m) != null ? c.wind_direction_10m : 60; ISO.wkt = num(c.wind_speed_10m) || 8;
   const wet = /drizzle|rain|heavy|thunder/.test(k), cc = num(c.cloud_cover) != null ? c.cloud_cover : 50;
   const nFore = k === 'clear' ? 2 : k === 'partly' ? 4 : k === 'thunder' ? 7 : wet ? 6 : 6 + Math.round(cc / 40);
-  const F = focus(vw, vh, true), sp = m * .55;
+  const F = focus(vw, vh, true), sp = m * (num(ISOC().spread) != null ? ISOC().spread : .4), cs = isoCloud();   // clouds spread wide and shallow, so they stay inside the picture
   ISO.cl = [...Array(nFore)].map((_, j) => {   // clouds in 3D over the island, each with a shadow on the ground
     const cb = k === 'thunder' && j < 3, a = (j / nFore) * Math.PI * 2 + rnd(-.4, .4), rr = (wet ? rnd(.05, .55) : rnd(.35, 1)) * sp;
-    return { x: F.x + Math.cos(a) * rr, y: F.y + Math.sin(a) * rr * .8 - (wet ? sp * .15 : 0), h: (cb ? .2 : rnd(.16, .3)) * m * (k === 'fog' ? .45 : 1),
-      s: (cb ? rnd(.7, .85) : rnd(.42, .62)) * m, n: cb ? 'cb' + (1 + j % 3) : 'cu' + (1 + (j * 7 + i) % 4), vx: rnd(.6, 1.2), ph: rnd(0, 6) };
+    return { x: F.x + Math.cos(a) * rr * 1.25, y: F.y + Math.sin(a) * rr * .5 - (wet ? sp * .1 : 0), h: (cb ? .2 : rnd(.16, .3)) * m * cs * (k === 'fog' ? .45 : 1),
+      s: (cb ? rnd(.7, .85) : rnd(.42, .62)) * m * cs, n: cb ? 'cb' + (1 + j % 3) : 'cu' + (1 + (j * 7 + i) % 4), vx: rnd(.6, 1.2), ph: rnd(0, 6) };
   });
   // far clouds in front of the sun, which part to let it out on a fair day (or stay shut when it is overcast)
   const part = k === 'clear' || k === 'partly';
-  ISO.far = part || k === 'cloud' || k === 'fog' ? [...Array(part ? 4 : 5)].map((_, j) => ({ dx: (j - (part ? 1.5 : 2)) * m * .13, dy: rnd(-.03, .03) * m, s: rnd(.36, .5) * m, n: 'cu' + (1 + (j + i) % 4), dir: j < (part ? 2 : 2.5) ? -1 : 1, open: part })) : [];
+  ISO.far = part || k === 'cloud' || k === 'fog' ? [...Array(part ? 4 : 5)].map((_, j) => ({ dx: (j - (part ? 1.5 : 2)) * m * .13, dy: rnd(-.03, .03) * m, s: rnd(.36, .5) * m * cs, n: 'cu' + (1 + (j + i) % 4), dir: j < (part ? 2 : 2.5) ? -1 : 1, open: part })) : [];
   if (!ISO.stars) ISO.stars = [...Array(90)].map(() => [Math.random(), Math.random() * .9, rnd(.4, 1.4), rnd(0, 6)]);
 }
 function isoStop() { ISO.on = false; ISO.k = 0; ISO.th = 0; const cv = $('tourCv'); if (cv) cv.style.transform = ''; const o = $('isoCv'); if (o) { o.classList.remove('on'); o.getContext('2d').clearRect(0, 0, o.width, o.height); } }
 // the tilt at this moment of the stop: up over the first part, held, and back down before the next flight
 function isoTilt(t, dur) { const tin = ISOC().tilt_ms || 1600, tout = Math.min(1400, dur * .2), a = Math.min(1, t / tin), b = Math.min(1, Math.max(0, (dur - t) / tout)); return ease(a) * ease(b); }
 function isoParams(vw, vh, k) {
-  const F = focus(vw, vh, true), phi = rad((ISOC().tilt_deg || 55) * k), d = (ISOC().perspective || 1.5) * Math.max(vw, vh);
+  const F = focus(vw, vh, true), phi = rad((ISOC().tilt_deg || 38) * k), d = (ISOC().perspective || 1.5) * Math.max(vw, vh);
   const need = 1 / Math.max(.2, 1 - F.y * Math.sin(phi) / d);   // big enough that the map reaches both sides at the horizon
-  const s = 1 + (Math.max(ISOC().scale || 1.25, need * 1.05) - 1) * k;
+  const s = 1 + (Math.max(ISOC().scale || 1.08, need * 1.04) - 1) * k;
   return { ox: F.x, oy: F.y, phi, d, s };
 }
 function isoProj(x, y, h) {   // a point on (or h above) the map, in CSS pixels, to the screen
@@ -708,6 +712,7 @@ function isoFrame(dt) {   // called by the tour every frame while it holds at an
   const r = Math.min(PHONE() ? 1 : 1.25, devicePixelRatio || 1); if (o.width !== Math.round(vw * r) || o.height !== Math.round(vh * r)) { o.width = Math.round(vw * r); o.height = Math.round(vh * r); }
   if (!paused) ISO.t += dt;
   const k = reduce() ? Math.min(1, isoTilt(TOUR.t, TOUR.dur)) * .6 : isoTilt(TOUR.t, TOUR.dur), P = isoParams(vw, vh, k); ISO.k = k; ISO.p = P;
+  if (STOPS[TOUR.i]) TOUR.cam = stopCam(STOPS[TOUR.i], vw, vh, -isoZoomOut() * k);   // pull back so the whole island and the weather over it fit
   ISO.th = rad((ISOC().orbit_deg || 14) * (TOUR.t / TOUR.dur - .5)) * k;
   cv.style.transformOrigin = `${P.ox}px ${P.oy}px`; cv.style.transform = k > .001 ? `perspective(${P.d.toFixed(0)}px) rotateX(${P.phi.toFixed(4)}rad) scale(${P.s.toFixed(4)})` : '';
   TOUR.dirty = true; o.classList.add('on');
@@ -726,7 +731,8 @@ function isoFrame(dt) {   // called by the tour every frame while it holds at an
   // weather light over the map: darker under rain, grey under cloud
   if (wet || grey) { c.fillStyle = dark ? 'rgba(6,12,24,.42)' : wet ? 'rgba(10,18,32,.3)' : 'rgba(40,50,66,.18)'; c.fillRect(0, hz, vw, vh - hz); }
   // the sun or moon, behind the far clouds
-  const sx = Math.min(vw * .86, P.ox + vw * .06), sy = Math.max(vh * .07, hz - vh * .1), reveal = ISO.far.length && ISO.far[0].open ? ease(Math.min(1, Math.max(0, (TOUR.t - 1500) / 3200))) : 0;
+  const SR = $('stage').getBoundingClientRect(), sx = Math.min(vw * .86, P.ox + vw * .06), sy = Math.max(SR.top + Math.min(vw, vh) * .1, hz - vh * .1),   // below the header, never behind it
+    reveal = ISO.far.length && ISO.far[0].open ? ease(Math.min(1, Math.max(0, (TOUR.t - 1500) / 3200))) : 0;
   if (!wet) {
     const lit = kind === 'clear' || kind === 'partly' ? .35 + .65 * reveal : .25, R = Math.min(vw, vh) * (ISO.day ? .06 : .04);
     const g = c.createRadialGradient(sx, sy, 0, sx, sy, R * 7); g.addColorStop(0, ISO.day ? `rgba(255,244,214,${.9 * lit})` : `rgba(220,228,255,${.5 * lit})`); g.addColorStop(.18, ISO.day ? `rgba(255,214,140,${.45 * lit})` : `rgba(180,195,255,${.18 * lit})`); g.addColorStop(1, 'rgba(255,200,120,0)');
@@ -1223,28 +1229,72 @@ addEventListener('livesong', () => {
 });
 function greet() { const h = mvt(Date.now()).getUTCHours(), at = TV.greeting_place ? ' from ' + TV.greeting_place : ''; $('tiHi').textContent = (h < 5 ? 'Good night' : h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening') + at; }
 function emergencyLine() { const L = cfg('emergency', []).slice().sort((a, b) => (a.sort || 0) - (b.sort || 0)); return L.length ? L.map(e => `${e.label} ${e.number}`).join(' · ') : ''; }
-function welcome() {   // the welcome card's words: tv.welcome_*, tv.unofficial_note and the emergency numbers
-  if (TV.welcome_title) $('tiTitle').innerHTML = esc(TV.welcome_title).replace(/\bMV\b/, '<b>MV</b>');
-  if (TV.welcome_text) $('tiText').textContent = TV.welcome_text;
-  const em = emergencyLine(); $('tiNote').textContent = [TV.unofficial_note, em].filter(Boolean).join(' ');
+/* Switching on: the TV warms up (a line of light, static), says welcome with a glitch, and the programme starts by
+   itself, with no button to press. Browsers only play sound after a tap, so a small note offers it and the first tap
+   anywhere turns the music on. Settings (atmos_settings key tv): intro { enabled, title, ms, max_wait_ms, sound, sound_hint_ms }. */
+const INTRO = () => cfg('tv.intro', {});
+function welcome() {
+  const t = INTRO().title || 'Welcome to ATMOS MV TV', h = $('tiTitle'), m = t.match(/^(.*?\bto\b\s*)(.+)$/i);
+  h.innerHTML = m ? `${esc(m[1])}<span data-t="${esc(m[2])}">${esc(m[2]).replace(/\bMV\b/, '<b>MV</b>')}</span>` : `<span data-t="${esc(t)}">${esc(t).replace(/\bMV\b/, '<b>MV</b>')}</span>`;
 }
 greet(); welcome();
-function tune(music) {
-  $('tuneIn').classList.add('gone'); setTimeout(() => $('tuneIn').classList.add('hide'), 600);
-  if (music) { try { Mus.start(); } catch (e) { console.warn('[LIVE] music', e); } }
-  muteIcon(); keepAwake(); if (si < 0) show(pin ? Math.max(0, SCENES.findIndex(s => s.dataset.scene === pin)) : 0);
+const NZ = { raf: 0 };
+function noise(on) {   // the static on the picture tube, drawn small and stretched
+  cancelAnimationFrame(NZ.raf); if (!on) return;
+  const cv = $('tvNoise'), c = cv.getContext('2d'), im = c.createImageData(cv.width, cv.height), d = im.data;
+  const f = () => { for (let i = 0; i < d.length; i += 4) { const v = Math.random() * 255 | 0; d[i] = d[i + 1] = d[i + 2] = v; d[i + 3] = 255; } c.putImageData(im, 0, 0); NZ.raf = requestAnimationFrame(f); };
+  f();
 }
-$('tiGo').onclick = () => tune(true);
-$('tiQuiet').onclick = () => tune(false);
+let started = false;
+function tune() {   // the programme starts
+  if (started) return; started = true;
+  const el = $('tvOn'); el.classList.add('out'); setTimeout(() => { el.classList.add('hide'); noise(false); }, 650);
+  muteIcon(); keepAwake(); if (si < 0) show(pin ? Math.max(0, SCENES.findIndex(s => s.dataset.scene === pin)) : 0);
+  soundHint();
+}
+function intro() {
+  const el = $('tvOn'), I = INTRO(), R = reduce(), t0 = performance.now(), total = I.ms || 3600;
+  if (I.enabled === false) return tune();
+  noise(true); el.classList.add('p0');
+  setTimeout(() => el.classList.add('p1'), R ? 0 : 380);    // the line opens into a picture full of static
+  setTimeout(() => el.classList.add('p2'), R ? 150 : 1150); // the welcome comes through
+  const end = () => { el.classList.add('p3'); setTimeout(tune, R ? 0 : 420); };
+  const wait = () => { if (started) return; if (D.wx || performance.now() - t0 > (I.max_wait_ms || 8000)) end(); else { el.classList.add('wait'); setTimeout(wait, 250); } };   // hold on the welcome until the weather is in
+  setTimeout(wait, R ? 900 : Math.max(1600, total - 420));
+}
+function soundHint() {
+  if (INTRO().sound === false || Mus.on) return;
+  const b = $('sndHint'); b.classList.remove('hide', 'fade');
+  const off = () => { removeEventListener('pointerdown', go, true); removeEventListener('keydown', go, true); b.classList.add('hide'); };
+  function go(e) { const t = e && e.target; off(); if (t && t.closest && t.closest('#cMute')) return;   // the speaker button does it itself
+    if (!Mus.on) { try { Mus.start(); } catch (err) { console.warn('[LIVE] music', err); } muteIcon(); } }
+  addEventListener('pointerdown', go, true); addEventListener('keydown', go, true);
+  setTimeout(() => b.classList.add('fade'), INTRO().sound_hint_ms || 9000);   // the note fades, the first tap still turns the sound on
+}
 $('cNext').onclick = () => show(si + 1);
 $('cPrev').onclick = () => show(si - 1);
 $('cPause').onclick = () => setPaused(!paused);
 const goTrop = () => show(SCENES.findIndex(x => x.dataset.scene === 'trop'));
 $('cTrop').onclick = goTrop;
 $('cMute').onclick = () => { Mus.on ? Mus.stop() : Mus.start(); muteIcon(); };
-$('cFull').onclick = () => { const d = document; if (d.fullscreenElement) d.exitFullscreen(); else (d.documentElement.requestFullscreen || d.documentElement.webkitRequestFullscreen || (() => {})).call(d.documentElement); };
+/* Full screen. Android and computers: the whole page, turned to landscape where the phone allows it. iPhone Safari
+   has no full screen for web pages (only for videos), so there the button explains the home-screen app instead,
+   which opens with no browser bars (live.webmanifest). Inside the landscape frame on phones, the page around it does it. */
+const fsHelp = () => { $('fsHelp').classList.remove('hide'); $('fsHelpX').focus(); };
+$('fsHelpX').onclick = () => $('fsHelp').classList.add('hide');
+addEventListener('message', e => { if (e.origin === location.origin && e.source === parent && e.data && e.data.atmos === 'fs-help') fsHelp(); });
+$('cFull').onclick = () => {
+  if (EMB) return parent.postMessage({ atmos: 'fs' }, location.origin);
+  const d = document, el = d.documentElement;
+  if (d.fullscreenElement || d.webkitFullscreenElement) return (d.exitFullscreen || d.webkitExitFullscreen).call(d);
+  const req = el.requestFullscreen || el.webkitRequestFullscreen;
+  if (!req || !(d.fullscreenEnabled || d.webkitFullscreenEnabled)) return fsHelp();
+  Promise.resolve(req.call(el)).then(() => screen.orientation && screen.orientation.lock ? screen.orientation.lock('landscape') : null).catch(() => {});
+};
+if (matchMedia('(display-mode: fullscreen), (display-mode: standalone)').matches || navigator.standalone === true) $('cFull').hidden = true;   // opened from the home screen: already full screen
+if (EMB) document.querySelectorAll('a[href]').forEach(a => { a.target = '_top'; });   // links leave the frame
 addEventListener('keydown', e => {
-  if (!$('tuneIn').classList.contains('hide') && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); return tune(true); }
+  if (!started && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); return tune(); }
   if (e.key === 'ArrowRight') show(si + 1); else if (e.key === 'ArrowLeft') show(si - 1);
   else if (e.key === ' ') { e.preventDefault(); setPaused(!paused); } else if (e.key === 't' || e.key === 'T') goTrop(); else if (e.key === 'm' || e.key === 'M') $('cMute').onclick(); else if (e.key === 'f' || e.key === 'F') $('cFull').onclick();
 });
@@ -1275,6 +1325,6 @@ bgLoop();
 refresh(true).then(() => { if (si >= 0) return; renderNow(); });
 setInterval(refresh, 60e3);
 buildSat();   // the satellite loop and the maps load while the welcome screen is up
-function tiReady() { const el = $('tiLoad'); if (!el || !D.wx) return; el.classList.add('ok'); el.lastElementChild.textContent = `Latest weather ready · ${D.updated ? 'updated ' + hhmm(D.updated) + ' ' + TZL : 'live'}`; }
-if (Q.has('autoplay') || pin) tune(false);   // ?autoplay for screens with no one to tap (music still needs a tap)
+function tiReady() { const el = $('tiLoad'); if (!el || !D.wx) return; el.classList.add('ok'); el.lastElementChild.textContent = `Tuned in · ${D.updated ? 'updated ' + hhmm(D.updated) + ' ' + TZL : 'live'}`; }
+if (Q.has('autoplay') || pin) tune(); else intro();   // ?autoplay for screens with no one to tap (music still needs a tap)
 })();
