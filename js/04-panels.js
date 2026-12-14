@@ -24,12 +24,27 @@ function bldPaint() {
 function ensureBuildings() {
   if (!mapOK || map.getLayer('bld3d')) return;
   map.addLayer({ id: 'bld3d', type: 'fill-extrusion', source: 'omt', 'source-layer': 'building', minzoom: 13.5, layout: { visibility: st.bld ? 'visible' : 'none' }, paint: bldPaint() }, 'gm-gust');
+  // Greater Malé in 3D (js/city3d.js): the same model as the TV, with real outlines, heights and the big mosques.
+  // Over Malé, Villimalé, Hulhulé and Hulhumalé it takes the place of the plain grey buildings.
+  if (window.City3D && CSET('city3d.enabled', true) !== false && !map.getLayer('city3d')) {
+    map.addLayer(City3D.mapLayer({ id: 'city3d', minzoom: 13, roofs: () => CSET('sources.esri_imagery', ''), heightScale: () => st.bScale, night: () => st.basemap === 'dark' ? .55 : 0 }), 'gm-gust');
+    map.on('moveend', cityVis); cityVis();
+  }
+}
+// over Greater Malé the city model shows and the plain buildings hide; elsewhere the plain buildings show as before
+function cityVis() {
+  if (!mapOK || !map.getLayer('bld3d')) return;
+  const c = map.getCenter(), here = !!(window.City3D && map.getLayer('city3d') && City3D.covers(c.lng, c.lat, .03) && map.getZoom() >= 12.5), want = st.bld && !here ? 'visible' : 'none';
+  if (here) City3D.load();
+  if (map.getLayoutProperty('bld3d', 'visibility') !== want) map.setLayoutProperty('bld3d', 'visibility', want);
+  if (map.getLayer('city3d')) { const cv = st.bld ? 'visible' : 'none'; if (map.getLayoutProperty('city3d', 'visibility') !== cv) map.setLayoutProperty('city3d', 'visibility', cv); }
 }
 function applyBuildings() {
   ['lyBld', 't3Bld'].forEach(id => $(id).checked = st.bld);
   if (!mapOK || !map.getLayer('bld3d')) return;
   map.setLayoutProperty('bld3d', 'visibility', st.bld ? 'visible' : 'none');
   Object.entries(bldPaint()).forEach(([k, v]) => map.setPaintProperty('bld3d', k, v));
+  cityVis(); if (map.getLayer('city3d')) map.triggerRepaint();
 }
 function arrowPoly(lat, lon, toward, base, top, c) {
   const L = 230, w = 34, hl = 95, hw = 82, A = [[-L / 2, -w], [L / 2 - hl, -w], [L / 2 - hl, -hw], [L / 2, 0], [L / 2 - hl, hw], [L / 2 - hl, w], [-L / 2, w], [-L / 2, -w]];

@@ -10,8 +10,8 @@ const BUILD = process.env.ATMOS_BUILD || Date.now().toString(36);
 const VERCEL_HOST = process.env.VERCEL_PROJECT_PRODUCTION_URL || process.env.VERCEL_URL || '';
 const SITE = (process.env.SITE_URL || (VERCEL_HOST ? 'https://' + VERCEL_HOST : '')).replace(/\/?$/, '/');
 const LEGACY: Record<string, string[]> = {
-  dashboard: ['imd-parse', '01-core', '02-map', '03-weather', '04-panels', 'clouds', '05-loop-feed', '06-history', '07-modes', '08-ui', '09-replay', '10-fishing'],
-  live: ['suncalc', 'live-src', 'live-music', 'live-song', 'live-fish', 'live']
+  dashboard: ['imd-parse', '01-core', '02-map', '03-weather', '04-panels', 'clouds', 'city3d', '05-loop-feed', '06-history', '07-modes', '08-ui', '09-replay', '10-fishing'],
+  live: ['suncalc', 'live-src', 'live-music', 'live-song', 'live-fish', 'city3d', 'live']
 };
 const STATIC = ['manifest.webmanifest', 'live.webmanifest', 'icon.svg', 'icon-192.png', 'icon-512.png', 'og.png', 'sw.js', 'robots.txt', 'sitemap.xml',
   'audio/envaguvee_loop.mp3',   // the live channel's song, loaded by path from js/live-song.js
@@ -19,7 +19,9 @@ const STATIC = ['manifest.webmanifest', 'live.webmanifest', 'icon.svg', 'icon-19
   ...['cu1', 'cu2', 'cu3', 'cu4', 'cb1', 'cb2', 'cb3', 'fw1', 'fw2', 'fw3', 'fw4'].map(n => `img/clouds/${n}.webp`),
   ...['palm1', 'palm2', 'palm3', 'palm4', 'tree1', 'tree2'].map(n => `img/trees/${n}.webp`),
   // the swell scene's shore cut-away (scripts/blender/shore.py)
-  'img/shore/shore.webp', 'img/shore/shore_front.webp', 'img/shore/shore.json'];
+  'img/shore/shore.webp', 'img/shore/shore_front.webp', 'img/shore/shore.json',
+  // Greater Malé in 3D (scripts/city/build_city.py), read by js/city3d.js on the TV and the dashboard map
+  'city/greater-male.json', 'city/greater-male.bin', 'city/greater-male.bin.gz'];
 const KEEP = 'https://atmos.keep/';   // an external-looking prefix, which Vite leaves alone
 const sub = (t: string) => t.replace(/__SITE_URL__/g, SITE === '/' ? '' : SITE).replace(/__BUILD__/g, BUILD);
 

@@ -806,6 +806,7 @@ function drawLeaders(c, P, W, H, r, la) {
 }
 function preload(s) {   // the tiles of the next stop, so the landing is sharp, and of the wider 3D view over it
   const { r, w, h } = tourSize();
+  if (isCity(s)) City3D.load(CITYC().model).then(m => m && cityRoofs().forEach(q => City3D.roofPicture(q.key, ESRI, q.zoom)));
   dioGet(s).then(md => { if (!md || !TOUR.on) return; const c3 = dioCam(md, s, w, h), z = Math.round(c3.z + Math.log2(r)), cx = c3.x * 2 ** z, cy = c3.y * 2 ** z, hw = w * r * .75, hh = h * r * .75;
     for (let tx = Math.floor((cx - hw) / 256); tx <= Math.floor((cx + hw) / 256); tx++) for (let ty = Math.floor((cy - hh) / 256); ty <= Math.floor((cy + hh) / 256); ty++) tileGet(z, tx, ty, true); });
   [0, -isoZoomOut()].forEach(dz => { const z = Math.round(stopZoom(w) + dz + Math.log2(r)), p = stopCam(s, w, h, dz), cx = p.x * 2 ** z, cy = p.y * 2 ** z, hw = w * r / 2 * (dz ? 1.5 : 1), hh = h * r / 2 * (dz ? 1.5 : 1);
@@ -849,7 +850,7 @@ function tourFrame(ts) {
     TOUR.cam = TOUR.plan.at(ease(f)); drawTour(f < 1);
     if (f >= 1) {
       if (TOUR.phase === 'out') { TOUR.phase = 'end'; TOUR.t = 0; TOUR.dur = 1600; }
-      else { TOUR.i++; TOUR.phase = 'hold'; TOUR.t = 0; TOUR.dur = holdMs(); tourCard(TOUR.i); isoStart(TOUR.i); $('tourGo').textContent = ''; TOUR.dirty = true; if (STOPS[TOUR.i + 1]) setTimeout(() => TOUR.on && preload(STOPS[TOUR.i + 1]), 900); }
+      else { TOUR.i++; TOUR.phase = 'hold'; TOUR.t = 0; TOUR.dur = holdMs(TOUR.i); tourCard(TOUR.i); isoStart(TOUR.i); $('tourGo').textContent = ''; TOUR.dirty = true; if (STOPS[TOUR.i + 1]) setTimeout(() => TOUR.on && preload(STOPS[TOUR.i + 1]), 900); }
     }
   } else {
     if (TOUR.phase === 'hold') isoFrame(dt);
@@ -865,13 +866,14 @@ function playTour(on) {
   cancelAnimationFrame(TOUR.raf); TOUR.on = on; isoStop(); if (!on) return; isoLoad();
   const { w, h } = tourSize();
   TOUR.cam = overviewCam(w, h); TOUR.i = -1; TOUR.phase = 'intro'; TOUR.t = 0; TOUR.dur = T_INTRO; TOUR.last = 0; TOUR.dirty = true;
+  const go = Q.get('stop'), gi = go ? STOPS.findIndex(s => s.code === go || s.name.toLowerCase() === go.toLowerCase()) : -1; if (gi > 0) TOUR.i = gi - 1;   // ?stop=male starts the trip at that island
   $('tourCard').classList.remove('in'); $('tourN').textContent = `${STOPS.length} islands`; $('tourGo').textContent = TOUR_GO;
-  preload(STOPS[0]);
+  preload(STOPS[TOUR.i + 1] || STOPS[0]);
   TOUR.raf = requestAnimationFrame(tourFrame);
 }
 const TOUR_GO = (TV.greeting_place || HN).replace(/^./, c => c.toUpperCase()) + ', north to south';
-const holdMs = () => PHONE() ? cfg('tv.tour_hold_ms_phone', 10000) : cfg('tv.tour_hold_ms_tv', 8000);   // time at each island: longer on phones, where the card takes longer to read
-const tourDur = () => T_INTRO + STOPS.length * (holdMs() + 4000) + 6000;
+const holdMs = i => i != null && isCity(STOPS[i]) ? cfg('tv.city.hold_ms', 18000) : PHONE() ? cfg('tv.tour_hold_ms_phone', 10000) : cfg('tv.tour_hold_ms_tv', 8000);   // time at each island: longer on phones, where the card takes longer to read; longest at Malé, which glides on to Hulhumalé
+const tourDur = () => T_INTRO + STOPS.reduce((n, _, i) => n + holdMs(i) + 4000, 0) + 6000;
 
 /* 3D island stops: at each island the map tilts into a 3D view and slowly turns, while the weather plays above it:
    the sun coming out from behind clouds, drifting cloud, rain, or a thunderstorm with lightning. The clouds are
@@ -913,6 +915,7 @@ function isoStart(i) {   // set up the weather for this island
   // far clouds in front of the sun, which part to let it out on a fair day (or stay shut when it is overcast)
   const part = k === 'clear' || k === 'partly';
   ISO.far = part || k === 'cloud' || k === 'fog' ? [...Array(part ? 4 : 5)].map((_, j) => ({ dx: (j - (part ? 1.5 : 2)) * m * .13, dy: rnd(-.03, .03) * m, s: rnd(.36, .5) * m * cs, n: (fair ? 'fw' : 'cu') + (1 + (j + i) % 4), dir: j < (part ? 2 : 2.5) ? -1 : 1, open: part })) : [];
+  ISO.city = isCity(STOPS[i]); ISO.cityTrees = null; if (ISO.city) City3D.load(CITYC().model);
   ISO.dio = null; ISO.dk = 0; dioSprites(); dioGet(STOPS[i]).then(md => { if (md && ISO.on && TOUR.i === i) ISO.dio = dioPrep(md); });
   if (!ISO.stars) ISO.stars = [...Array(90)].map(() => [Math.random(), Math.random() * .9, rnd(.4, 1.4), rnd(0, 6)]);
 }
@@ -1050,7 +1053,7 @@ function dioPrep(m) {   // colours for this stop's light, worked out once
   return m;
 }
 function dioDraw(c, P, k, r, vw, vh, hz, T) {   // draw the raised island, buildings and trees on the 3D overlay
-  const m = ISO.dio, a = k * ease(Math.min(1, ISO.dk)); if (!m || a < .02) return;
+  const m = ISO.dio, a = k * ease(Math.min(1, ISO.dk)); if (!m && ISO.city && a >= .02) { cityDraw(c, ISO.p, r, vw, vh, a, T); return; } if (!m || a < .02) return;   // the city stands even if the island's picture could not be read
   const cam = TOUR.cam, Z = 2 ** cam.z, M = Z / m.mpp0, hx = DIOC().height_x || 2.4, mn = Math.min(vw, vh), X = wx => (wx - cam.x) * Z + vw / 2, Y = wy => (wy - cam.y) * Z + vh / 2;
   const out = (p, e = 60) => p[0] < -e || p[0] > vw + e || p[1] < hz - 10 || p[1] > vh + e;
   // 1. the island's side, from the land down to the sea, and a line of surf at its foot
@@ -1067,6 +1070,7 @@ function dioDraw(c, P, k, r, vw, vh, hz, T) {   // draw the raised island, build
   c.fill();
   c.strokeStyle = `rgba(240,248,255,${(.45 + .25 * Math.sin(T * 1.7)) * (m.night ? .4 : 1)})`; c.lineWidth = Math.max(1, mn * .0016); c.beginPath();
   for (let i = 0; i < foot.length; i += 2) { c.moveTo(foot[i][0], foot[i][1] + 1); c.lineTo(foot[i + 1][0], foot[i + 1][1] + 1); } c.stroke();
+  if (ISO.city && cityDraw(c, P, r, vw, vh, a, T)) { if (DIOC().wind_arrow !== false) dioArrow(c, m, X, Y, mn, a, T); return; }
   // 2. buildings and trees, far to near
   const L = DIO.list || (DIO.list = []); L.length = 0;
   const th = Math.max(mn * .011, (DIOC().tree_m || 16) * hx * M), fl = Math.max(mn * .0022, 3.2 * hx * M);
@@ -1156,6 +1160,48 @@ function dioPin(c, k, vw, vh, hz) {   // the capital's pin, standing above the i
     c.fillStyle = '#fff'; c.font = `800 ${fs}px "Plus Jakarta Sans",system-ui,sans-serif`; c.fillText(s.name, tx, g1[1] + fs * .06);
     c.fillStyle = '#fcd34d'; c.font = `700 ${fa}px "JetBrains Mono",ui-monospace,monospace`; c.fillText(at, tx, g1[1] + fs * .06 + fa * 1.3); } }
 }
+/* Greater Malé in 3D (js/city3d.js). At the Malé stop the boxes give way to the real city: every building at its real
+   outline and height (an estimate where none is recorded), the big mosques modelled, roofs coloured from the satellite
+   picture, and the camera glides from Malé past the airport to Hulhumalé. With no WebGL the stop keeps the boxes. */
+const CITYC = () => cfg('tv.city', {});
+const isCity = s => !!(s && window.City3D && CITYC().enabled !== false && City3D.covers(s.lon, s.lat));
+const cityRoofs = () => [{ key: 'male', zoom: PHONE() ? 16 : (CITYC().roof_zoom || 17) }, { key: 'hulhumale', zoom: 16 }];
+function cityCam(vw, vh) {   // Malé first, then a glide past the airport to Hulhumalé, then held there
+  const R = $('stage').getBoundingClientRect(), F = focus(vw, vh, true), port = vh > vw, fit = CITYC().fit || (port ? .9 : .62), sz = stopZoom(vw);
+  const box = k => { const b = City3D.islandBox(k); if (!b) return null; const bw = b[2] - b[0], bh = b[3] - b[1], cx = (b[0] + b[2]) / 2, cy = (b[1] + b[3]) / 2;   // the island filling most of the free part of the screen
+    const z = Math.max(sz - 1, Math.min(sz + 2, Math.log2(Math.min(R.width * fit / bw, R.height * (port ? .42 : .78) / bh)))); return { x: cx - (F.x - vw / 2) / 2 ** z, y: cy - (F.y - vh / 2) / 2 ** z, z }; };
+  const a = box(CITYC().first || 'male'), b = box(CITYC().second || 'hulhumale'); if (!a) return null; if (!b || CITYC().glide === false) return a;
+  const f = Q.has('cityf') ? +Q.get('cityf') : TOUR.t / TOUR.dur, g0 = CITYC().glide_from ?? .42, g1 = CITYC().glide_to ?? .74;
+  return mixCam(a, b, ease(Math.min(1, Math.max(0, (f - g0) / (g1 - g0)))));
+}
+function cityDraw(c, P, r, vw, vh, a, T) {
+  const m = ISO.dio, cc = CITYC(), wind = Math.min(1, (ISO.wkt || 8) / 30), to = rad((ISO.wdir || 60) + 180);
+  if (!ISO.cityTrees && m && DIO.tr && TREES.every(n => DIO.tr[n])) ISO.cityTrees = m.trees.map(t => [t.x, t.y, Math.max(0, TREES.indexOf(t.t)), (DIOC().tree_m || 16) * t.s * (cc.tree_scale || .75), t.ph]);
+  return City3D.drawTV({ c, vw, vh, r, cam: TOUR.cam, P, th: ISO.th, grow: a, hx: cc.height_x || 1.5, night: m && m.night ? 1 : 0, light: m && !m.night ? m.lm : .95,
+    roofs: cc.roofs === false ? '' : ESRI, roofSets: cityRoofs(), trees: ISO.cityTrees, treeImgs: ISO.cityTrees && TREES.map(n => DIO.tr[n]), dim: m && !m.night ? m.lm : 1,
+    sway: { lean: Math.sin(to - ISO.th) * .08 * wind, amp: reduce() ? 0 : .025 + .07 * wind, sp: 1.1 + 1.6 * wind, T } });
+}
+function cityLabels(c, k, vw, vh, hz) {   // the big mosques and the other islands, named on short leader lines
+  const M = City3D.meta, a = k * ease(Math.min(1, ISO.dk)); if (!M || !City3D.tvOK || a < .05 || CITYC().labels === false) return;
+  const [Lo, La] = M.origin, o = W0(Lo, La), M0 = mpp0(La), cam = TOUR.cam, Z = 2 ** cam.z, K = Z / M0, hx = CITYC().height_x || 1.5, mn = Math.min(vw, vh);
+  const L = [];
+  for (const l of M.landmarks) if (l.name && (l.t === 'dome' || l.t === 'tent')) L.push([l.name, l.at[0], l.at[1], l.base + (l.drum || 0) + l.h, 0]);
+  const mu = M.landmarks.find(l => l.name === 'Munnaaru'); if (mu) L.push(['Old Friday Mosque', mu.at[0], mu.at[1], mu.h, 0]);
+  for (const [key, I] of Object.entries(M.islands)) if (key !== 'male') { const s = I.stop, p = W0(s.lon, s.lat); L.push([key === 'hulhule' ? 'Hulhulé · Velana Airport' : I.name, (p.x - o.x) * M0, -(p.y - o.y) * M0, 40, 1]); }
+  c.textBaseline = 'middle'; c.textAlign = 'center'; const used = [];   // labels that would cover one another are lifted on longer lines
+  for (const [name, mx, my, h, big] of L) {
+    const x = (o.x + mx / M0 - cam.x) * Z + vw / 2, y = (o.y - my / M0 - cam.y) * Z + vh / 2, g = isoProj(x, y, h * hx * K), t = [g[0], g[1] - mn * (big ? .05 : .035)];
+    if (g[0] < 20 || g[0] > vw - 20 || g[1] < hz + 10 || g[1] > vh - 10) continue;
+    const fs = Math.round(mn * (big ? .026 : .019)); c.font = `${big ? 800 : 700} ${fs}px "Plus Jakarta Sans",system-ui,sans-serif`;
+    const tw = c.measureText(name).width + fs * .9, hit = () => used.find(u => Math.abs(u[0] - t[0]) < (u[2] + tw) / 2 + 4 && Math.abs(u[1] - t[1]) < (u[3] + fs * 1.4) / 2 + 3);
+    for (let n = 0, u; n < 6 && (u = hit()); n++) t[1] = u[1] - (u[3] + fs * 1.4) / 2 - 4;
+    used.push([t[0], t[1], tw, fs * 1.4]); c.globalAlpha = a;
+    c.strokeStyle = 'rgba(255,255,255,.75)'; c.lineWidth = 1.2; c.beginPath(); c.moveTo(g[0], g[1]); c.lineTo(t[0], t[1] + fs * .7); c.stroke();
+    c.fillStyle = 'rgba(8,14,28,.6)'; c.beginPath(); c.roundRect ? c.roundRect(t[0] - tw / 2, t[1] - fs * .7, tw, fs * 1.4, fs * .35) : c.rect(t[0] - tw / 2, t[1] - fs * .7, tw, fs * 1.4); c.fill();
+    c.fillStyle = big ? '#fff' : '#fde68a'; c.fillText(name, t[0], t[1] + 1);
+  }
+  c.globalAlpha = 1; c.textAlign = 'start'; c.textBaseline = 'alphabetic';
+}
 function isoStop() { ISO.on = false; ISO.k = 0; ISO.th = 0; ISO.dio = null; ISO.dk = 0; const cv = $('tourCv'); if (cv) cv.style.transform = ''; const o = $('isoCv'); if (o) { o.classList.remove('on'); o.getContext('2d').clearRect(0, 0, o.width, o.height); } }
 // the tilt at this moment of the stop: up over the first part, held, and back down before the next flight
 function isoTilt(t, dur) { const tin = ISOC().tilt_ms || 1600, tout = Math.min(1400, dur * .2), a = Math.min(1, t / tin), b = Math.min(1, Math.max(0, (dur - t) / tout)); return ease(a) * ease(b); }
@@ -1175,9 +1221,9 @@ function isoFrame(dt) {   // called by the tour every frame while it holds at an
   const r = Math.min(PHONE() ? 1 : 1.25, devicePixelRatio || 1); if (o.width !== Math.round(vw * r) || o.height !== Math.round(vh * r)) { o.width = Math.round(vw * r); o.height = Math.round(vh * r); }
   if (!paused) ISO.t += dt;
   const k = reduce() ? Math.min(1, isoTilt(TOUR.t, TOUR.dur)) * .6 : isoTilt(TOUR.t, TOUR.dur), P = isoParams(vw, vh, k); ISO.k = k; ISO.p = P;
-  if (ISO.dio && ISO.dk < 1) ISO.dk = Math.min(1, ISO.dk + dt / 1400);
+  if ((ISO.dio || (ISO.city && City3D.ready)) && ISO.dk < 1) ISO.dk = Math.min(1, ISO.dk + dt / 1400);
   const S0 = STOPS[TOUR.i];   // frame the whole island and the weather over it: fitted to the island once its model is ready
-  if (S0) { const far = stopCam(S0, vw, vh, -isoZoomOut()); TOUR.cam = mixCam(stopCam(S0, vw, vh, 0), ISO.dio ? mixCam(far, dioCam(ISO.dio, S0, vw, vh), ease(ISO.dk)) : far, k); }
+  if (S0) { const far = stopCam(S0, vw, vh, -isoZoomOut()), cc = ISO.city && City3D.ready && cityCam(vw, vh); TOUR.cam = mixCam(stopCam(S0, vw, vh, 0), cc ? mixCam(far, cc, ease(ISO.dk)) : ISO.dio ? mixCam(far, dioCam(ISO.dio, S0, vw, vh), ease(ISO.dk)) : far, k); }
   ISO.th = rad((ISOC().orbit_deg || 14) * (TOUR.t / TOUR.dur - .5)) * k;
   cv.style.transformOrigin = `${P.ox}px ${P.oy}px`; cv.style.transform = k > .001 ? `perspective(${P.d.toFixed(0)}px) rotateX(${P.phi.toFixed(4)}rad) scale(${P.s.toFixed(4)})` : '';
   TOUR.dirty = true; o.classList.add('on');
@@ -1268,6 +1314,7 @@ function isoFrame(dt) {   // called by the tour every frame while it holds at an
     if (ISO.flash > 0) { c.fillStyle = `rgba(214,224,255,${.22 * ISO.flash * k})`; c.fillRect(0, 0, vw, vh); ISO.flash = Math.max(0, ISO.flash - dt / 260); }
   }
   dioPin(c, k, vw, vh, hz);
+  if (ISO.city) cityLabels(c, k, vw, vh, hz);
 }
 
 /* ---------------- wind, swell, tide and nakaiy: split scenes, an animation on one side and plain words on the other ---------------- */
