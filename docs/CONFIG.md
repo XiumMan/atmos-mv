@@ -111,3 +111,51 @@ The nakaiy calendar is the traditional Maldivian calendar of 27 periods of about
 - The classic reference these draw on: Hassan Ahmed Maniku, *Vanavaru 2: Nakaiy* (1989).
 
 Dates differ by a day between sources, and the weather for each nakaiy is traditional knowledge, not a forecast.
+
+## Fishing (`supabase/migrations/20261215000000_atmos_fishing.sql`)
+
+The Supabase Edge Function `fishing` (`supabase/functions/fishing`) writes `fishing.json` to the public bucket. The
+dashboard's **Fishing** tab (`js/10-fishing.js`) and the TV's fishing scene (`js/live-fish.js`) read it.
+
+What is official and what is an estimate are kept apart:
+
+- **FAD positions are official.** They are copied from the Ministry of Fisheries and Ocean Resources' published FAD
+  lists (PDF, read once a day). Each position is checked against the half-degree square in its FAD code; a position
+  that does not fit is left out and listed in `atmos_fishing_sources.last_detail.rejected`.
+- **Area ratings are an estimate**, not a catch forecast. Each half-degree square is scored from forecast waves and
+  wind (Open-Meteo) and satellite water colour (NOAA chlorophyll, shallow reef water masked with ETOPO depths).
+
+| Table | What it holds |
+|---|---|
+| `atmos_fishing_sources` | Each data source: address, `config`, licence, credit (`attribution`), `official`, `enabled`, and the result of its last run (`last_ok`, `last_error`, `last_rows`, `last_detail`) |
+| `atmos_fishing_spots` | The spots. Rows copied from the ministry have `official = true`. A spot added by hand gets `manual = true` and is never changed by the copy. A FAD that drops off the ministry's list is switched off (`active = false`), not deleted |
+
+Any change to either table rebuilds `fishing.json` within seconds (trigger `atmos_fishing_changed`).
+
+Schedules (pg_cron, calling `atmos_fishing_run(part)`): `atmos-fishing-sync` once a day reads the ministry lists;
+`atmos-fishing-conditions` every 3 hours refreshes sea, wind and water colour. To read the lists again now:
+`update atmos_fishing_sources set last_ok = null where id = 'mofa_fad'; select atmos_fishing_run('sync');`
+
+### Fishing settings (`atmos_settings` key `fishing`)
+
+| Key | What it does |
+|---|---|
+| `enabled` | `false` stops the function |
+| `file` | Name of the file in the bucket (`fishing.json`) |
+| `grid` | `box` [west, south, east, north] and `cell_deg` (0.5, the ministry's own squares) |
+| `thresholds` | `wave_ok_m`, `wave_no_m`, `wind_ok_kt`, `wind_no_kt`, `gust_no_kt`: calm enough, and too rough |
+| `weights` | How much the sea (`sea`) and the water colour (`chl`) count in the score |
+| `ratings`, `rating_labels`, `rating_colors` | Score needed for good and fair; the words and colours shown |
+| `top_n`, `top_max_km` | How many best areas to list, and how far from an atoll's capital they may be (60 km) |
+| `daylight_h`, `days` | Hours of the day used for the days ahead, and how many days |
+| `kinds` | Label and colour for each kind of spot (`fad_tuna`, `fad_sport` …) |
+| `seasons`, `moon_note`, `note` | Season text by month, the moon line, and the note shown under the list |
+| `sync_every_h`, `conditions_every_h`, `chl_every_h` | Least time between runs |
+| `tv` | The TV scene: `list` (rows shown), `map_image` (satellite picture address) |
+
+The TV scene is the row `fish` in `atmos_tv_scenes`.
+
+Sources and licences: the ministry's FAD lists carry no open licence and are credited and linked; Open-Meteo is
+CC BY 4.0; NOAA CoastWatch chlorophyll and ETOPO are US government public domain; the satellite picture under the
+TV map is Esri World Imagery, credited on screen. Global Fishing Watch (`gfw`, switched off) needs an API token from
+an account.

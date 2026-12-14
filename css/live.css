@@ -735,3 +735,13 @@ html.rot-host body>*:not(#rotHost){display:none!important}
   .moon-glb{width:min(calc(var(--u)*44),40vh)}
   .moon-cards,.moon-strip{grid-template-columns:1fr 1fr}
 }
+
+/* Fishing scene (js/live-fish.js): official FADs over a satellite map, sea squares rated as an estimate */
+.fs-viz{background:#03101f;overflow:hidden}
+.fs-viz canvas{display:block;width:100%;height:100%}
+.fs-dot{display:inline-block;width:calc(var(--v)*1);height:calc(var(--v)*1);border-radius:50%;margin-right:calc(var(--v)*.6);vertical-align:middle}
+.fs-why{display:block;font-style:normal;font-size:calc(var(--v)*1.15);color:var(--mut);margin-top:calc(var(--v)*.25);line-height:1.3}
+.fs-leg{display:block;margin-bottom:calc(var(--v)*.5)}
+.fs-leg i{display:inline-block;width:calc(var(--v)*.95);height:calc(var(--v)*.95);border-radius:50%;margin:0 calc(var(--v)*.4) 0 calc(var(--v)*.9);vertical-align:-1px}
+.fs-leg i:first-child{margin-left:0}
+.fs-leg i.sq{border-radius:2px}

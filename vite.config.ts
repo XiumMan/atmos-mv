@@ -10,8 +10,8 @@ const BUILD = process.env.ATMOS_BUILD || Date.now().toString(36);
 const VERCEL_HOST = process.env.VERCEL_PROJECT_PRODUCTION_URL || process.env.VERCEL_URL || '';
 const SITE = (process.env.SITE_URL || (VERCEL_HOST ? 'https://' + VERCEL_HOST : '')).replace(/\/?$/, '/');
 const LEGACY: Record<string, string[]> = {
-  dashboard: ['imd-parse', '01-core', '02-map', '03-weather', '04-panels', 'clouds', '05-loop-feed', '06-history', '07-modes', '08-ui', '09-replay'],
-  live: ['suncalc', 'live-src', 'live-music', 'live-song', 'live']
+  dashboard: ['imd-parse', '01-core', '02-map', '03-weather', '04-panels', 'clouds', '05-loop-feed', '06-history', '07-modes', '08-ui', '09-replay', '10-fishing'],
+  live: ['suncalc', 'live-src', 'live-music', 'live-song', 'live-fish', 'live']
 };
 const STATIC = ['manifest.webmanifest', 'live.webmanifest', 'icon.svg', 'icon-192.png', 'icon-512.png', 'og.png', 'sw.js', 'robots.txt', 'sitemap.xml',
   'audio/envaguvee_loop.mp3',   // the live channel's song, loaded by path from js/live-song.js

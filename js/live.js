@@ -1685,7 +1685,8 @@ const SCENES = (() => {
   const all = [...document.querySelectorAll('.scene')], list = cfg('tv.scenes', null);
   if (!Array.isArray(list) || !list.length) return all;
   const stage = $('stage'), out = [];
-  list.filter(x => x && x.enabled !== false).sort((a, b) => (a.sort || 0) - (b.sort || 0)).forEach(x => {
+  const want = new URLSearchParams(location.search).get('scene');   // ?scene=x shows a switched-off scene too, for a preview
+  list.filter(x => x && (x.enabled !== false || x.id === want)).sort((a, b) => (a.sort || 0) - (b.sort || 0)).forEach(x => {
     const el = all.find(s => s.dataset.scene === x.id); if (!el || out.includes(el)) return;
     if (x.title) el.dataset.title = x.title; if (x.sub) el.dataset.sub = x.sub;
     if (x.seconds) DUR[x.id] = x.seconds * 1000; if (x.tag) TAGS[x.id] = x.tag;
@@ -1696,6 +1697,7 @@ const SCENES = (() => {
 })();
 const RENDER = { now: renderNow, tour: () => {}, atolls: renderAtolls, metar: renderMetar, sat: () => {}, sea: renderSea, h24: render24, week: renderWeek, trop: renderTrop,
   wind: renderWind, swell: renderSwell, tide: renderTide, nakaiy: renderNakaiy, moon: renderMoon };
+Object.assign(RENDER, window.ATMOS_SCENES || {});   // scenes kept in their own files (js/live-fish.js …)
 let si = -1, sTimer = 0, sDur = 0, sLeft = 0, sAt = 0, paused = false;
 if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { const s = SCENES[si]; if (s) fitInfo(s); });
 const pin = Q.get('scene');
