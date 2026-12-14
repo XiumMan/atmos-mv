@@ -304,21 +304,21 @@ function applyAlert() {
 }
 function render24() {   // three bands on one shared time axis: temperature, chance of rain, wind
   const w = D.wx && D.wx[MI], h = w && w.hourly, svg = $('h24Chart'); if (!h || !h.time || !svg) return;
-  const [W, H] = fitSvg(svg), fs = chartFs(svg), now = Date.now() - 3600e3;
+  const [W, H] = fitSvg(svg), now = Date.now() - 3600e3, ft = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+  ft.setAttribute('class', 'h-time'); svg.appendChild(ft); const fs = parseFloat(getComputedStyle(ft).fontSize) || 14; ft.remove();   // the size the time labels are drawn at
   const s0 = Math.max(0, h.time.findIndex(t => t * 1000 >= now)), n = Math.min(25, h.time.length - s0); if (n < 4) return;
   const at = (k, i) => (h[k] || [])[s0 + i], T = [...Array(n)].map((_, i) => at('temperature_2m', i));
   const L = fs * 1.4, R = fs * 1.4, cw = (W - L - R) / (n - 1), X = i => L + i * cw;
   const every = cw * 3 >= fs * 4.6 ? 3 : 6, lab = i => i % every === 0;
-  const icS = Math.min(fs * 3, cw * every * .7), timeH = fs * 2.2, icH = icS + fs * .3, body = H - timeH - icH, bt = fs * 1.6;
-  const b1 = [icH, icH + body * .46], b2 = [b1[1], b1[1] + body * .27], b3 = [b2[1], H - timeH];
+  const icS = Math.min(fs * 3, cw * every * .7), timeH = fs * 2.1, icH = icS + fs * .3, bt = fs * 1.6, aS = fs * 1.05, windH = bt + aS * 2 + fs * 3.1;
+  const rest = H - timeH - icH - windH, b1 = [icH, icH + rest * (W > H * 1.6 ? .5 : .58)], b2 = [b1[1], icH + rest], b3 = [b2[1], H - timeH];
   // temperature: a smooth line that never overshoots between hours (monotone cubic)
   const ok = T.filter(num), lo = Math.min(...ok) - .6, hi = Math.max(...ok) + .6, ty0 = b1[0] + bt + fs * 1.8, ty1 = b1[1] - fs * .8;
   const Y = t => ty1 - (t - lo) / Math.max(1, hi - lo) * (ty1 - ty0), P = T.map((t, i) => [X(i), Y(num(t) == null ? (lo + hi) / 2 : t)]);
   const m = P.map((p, i) => i === 0 ? (P[1][1] - p[1]) / cw : i === n - 1 ? (p[1] - P[n - 2][1]) / cw : (() => { const a = (p[1] - P[i - 1][1]) / cw, b = (P[i + 1][1] - p[1]) / cw; return a * b <= 0 ? 0 : 2 / (1 / a + 1 / b); })());
   let d = `M${P[0][0].toFixed(1)} ${P[0][1].toFixed(1)}`;
   for (let i = 1; i < n; i++) { const [x0, y0] = P[i - 1], [x1, y1] = P[i]; d += ` C${(x0 + cw / 3).toFixed(1)} ${(y0 + m[i - 1] * cw / 3).toFixed(1)} ${(x1 - cw / 3).toFixed(1)} ${(y1 - m[i] * cw / 3).toFixed(1)} ${x1.toFixed(1)} ${y1.toFixed(1)}`; }
-  const iMax = T.indexOf(Math.max(...ok)), iMin = T.indexOf(Math.min(...ok));
-  let o = `<defs><linearGradient id="h24g" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#fb923c" stop-opacity=".38"/><stop offset="1" stop-color="#fb923c" stop-opacity="0"/></linearGradient></defs>`;
+    let o = `<defs><linearGradient id="h24g" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#fb923c" stop-opacity=".38"/><stop offset="1" stop-color="#fb923c" stop-opacity="0"/></linearGradient></defs>`;
   // grid: a faint line at each labelled hour, a dashed one at midnight with the new day's name
   for (let i = 0; i < n; i++) {
     const dt = mvt(at('time', i) * 1000);
@@ -328,14 +328,13 @@ function render24() {   // three bands on one shared time axis: temperature, cha
   [b2[0], b3[0]].forEach(y => o += `<line class="h-sep" x1="${L - fs}" x2="${W - R + fs}" y1="${y}" y2="${y}"/>`);
   o += `<text class="h-band" x="${L - fs * .6}" y="${b1[0] + bt * .7}">Temperature °C</text><text class="h-band" x="${L - fs * .6}" y="${b2[0] + bt * .8}">Chance of rain</text><text class="h-band" x="${L - fs * .6}" y="${b3[0] + bt * .8}">Wind, knots</text>`;
   o += `<path class="h-ta" d="${d} L${X(n - 1)} ${b1[1]} L${X(0)} ${b1[1]} Z" fill="url(#h24g)"/><path class="h-tl" pathLength="1000" d="${d}"/>`;
-  for (let i = 0; i < n; i++) if (lab(i) || i === iMax || i === iMin) {
+  for (let i = 0; i < n; i++) if (lab(i)) {   // a number at each labelled hour; the warmest and coolest of them in colour
     const t = T[i]; if (num(t) == null) continue;
-    const cls = i === iMax ? ' mx' : i === iMin ? ' mn' : '', near = !lab(i) && [...Array(n)].some((_, j) => lab(j) && Math.abs(j - i) * cw < fs * 2.6);
-    if (near) continue;
+    const cls = Math.round(t) === Math.round(Math.max(...ok)) ? ' mx' : Math.round(t) === Math.round(Math.min(...ok)) ? ' mn' : '';
     o += `<circle class="h-dot" cx="${P[i][0]}" cy="${P[i][1]}" r="${fs * .32}"/><text class="h-t${cls}" x="${P[i][0]}" y="${P[i][1] - fs * .9}">${r0(t)}°</text>`;
   }
   // chance of rain: a bar for every hour, the number on the labelled hours
-  const ry0 = b2[0] + bt + fs * 1.3, ry1 = b2[1] - fs * .5, bw = Math.max(2, cw * .56);
+  const ry0 = b2[0] + bt + fs * 1.3, ry1 = b2[1] - fs * 1.5, bw = Math.max(2, cw * .56);
   for (let i = 0; i < n; i++) {
     const p = Math.max(0, at('precipitation_probability', i) || 0), mm = at('precipitation', i) || 0, bh = Math.max(1, p / 100 * (ry1 - ry0));
     o += `<rect class="h-bar" x="${(X(i) - bw / 2).toFixed(1)}" y="${(ry1 - bh).toFixed(1)}" width="${bw.toFixed(1)}" height="${bh.toFixed(1)}" rx="${Math.min(4, bw / 2)}" style="--d:${i * 22}ms;opacity:${(.35 + p / 160).toFixed(2)}"/>`;
@@ -343,11 +342,11 @@ function render24() {   // three bands on one shared time axis: temperature, cha
   }
   o += `<line class="h-sep" x1="${L - cw / 2}" x2="${W - R + cw / 2}" y1="${ry1}" y2="${ry1}"/>`;
   // wind: an arrow pointing where the wind blows, its speed and gusts under it
-  const wy = b3[0] + bt + (b3[1] - b3[0] - bt) * .36, aS = Math.min(fs * 1.5, (b3[1] - b3[0] - bt) * .3);
+  const wy = b3[0] + bt + aS * 1.1;
   for (let i = 0; i < n; i++) if (lab(i)) {
     const kt = at('wind_speed_10m', i), g = at('wind_gusts_10m', i), dir = at('wind_direction_10m', i) || 0;
     o += `<g transform="translate(${X(i)} ${wy}) rotate(${(dir + 180) % 360})"><path d="M0 ${-aS} L${aS * .62} ${aS * .7} L0 ${aS * .32} L${-aS * .62} ${aS * .7}Z" fill="${ktCol(kt)}" stroke="rgba(3,10,26,.5)" stroke-width="1.5" stroke-linejoin="round"/></g>`;
-    o += `<text class="h-kt" x="${X(i)}" y="${wy + aS + fs * 1.4}">${r0(kt)}</text>` + (num(g) != null ? `<text class="h-gu" x="${X(i)}" y="${wy + aS + fs * 2.5}">gust ${r0(g)}</text>` : '');
+    o += `<text class="h-kt" x="${X(i)}" y="${wy + aS + fs * 1.3}">${r0(kt)}</text>` + (num(g) != null ? `<text class="h-gu" x="${X(i)}" y="${wy + aS + fs * 2.4}">gust ${r0(g)}</text>` : '');
   }
   // weather icons above, times below
   for (let i = 0; i < n; i++) if (lab(i)) {
@@ -485,7 +484,8 @@ function satFrame(ts) {
   });
   c.globalAlpha = 1;
   D.cyc.forEach(cy => { const [x, y] = P(cy.lon, cy.lat); if (x < 0 || y < 0 || x > W || y > H) return; c.strokeStyle = '#f43f5e'; c.lineWidth = 3 * r; c.beginPath(); c.arc(x, y, 16 * r, 0, 7); c.stroke(); c.fillStyle = '#fff'; c.fillText(cy.name, x + 20 * r, y - 12 * r); });
-  if (best && best !== SAT.near) { SAT.near = best; satCard(best); }
+  const now = performance.now();
+  if (best && best !== SAT.near && (!SAT.near || (bd < .07 && now - (SAT.nearT || 0) > 2600))) { SAT.near = best; SAT.nearT = now; satCard(best); }
   SAT.raf = requestAnimationFrame(satFrame);
 }
 function satCard(s) {
@@ -853,8 +853,8 @@ function vnoise(x, y) { const xi = Math.floor(x), yi = Math.floor(y), xf = x - x
   const a = hsh(xi, yi), b = hsh(xi + 1, yi), c = hsh(xi, yi + 1), d = hsh(xi + 1, yi + 1); return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v; }
 function wirHeat(S) {   // the heat picture, worked out once per weather update over the whole country, in map coordinates
   const sig = S.map(s => s.kt + '/' + s.dir).join(','); if (WIR.heat && WIR.sig === sig) return WIR.heat;
-  const B = WIRC().box || [71.0, -2.6, 75.6, 8.9], mx = WIRC().max_kt || 30, a = W0(B[0], B[3]), b = W0(B[2], B[1]);
-  const w = PHONE() ? 150 : 220, h = Math.round(w * (b.y - a.y) / (b.x - a.x)), cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+  const B = WIRC().box || [62.0, -6.0, 84.5, 12.5], mx = WIRC().max_kt || 30, a = W0(B[0], B[3]), b = W0(B[2], B[1]);
+  const w = PHONE() ? 200 : 320, h = Math.round(w * (b.y - a.y) / (b.x - a.x)), cv = document.createElement('canvas'); cv.width = w; cv.height = h;
   const x = cv.getContext('2d'), im = x.createImageData(w, h), d = im.data;
   for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
     const lon = lon0(a.x + (i + .5) / w * (b.x - a.x)), lat = lat0(a.y + (j + .5) / h * (b.y - a.y)), [u, v] = S.length ? windAt(S, lat, lon) : [0, 0];
@@ -899,7 +899,7 @@ function wirUse(kt, g) {   // what this wind suits, from the settings (tv.wind_u
 }
 const dms = (v, p, n) => { const a = Math.abs(v), d = Math.floor(a), m = Math.round((a - d) * 60); return `${p2(d)}°${p2(m)}'${v >= 0 ? p : n}`; };
 function wirCard(i) {
-  const box = $('wirCard'), L = WIR.list; if (!box || WIR.seen === i) return; WIR.seen = i;
+  const box = $('wirCard'), L = WIR.list, key = i + ':' + L.length; if (!box || WIR.seen === key) return; WIR.seen = key;
   if (i < 0) {
     const top = L.slice().sort((a, b) => b.kt - a.kt)[0];
     box.innerHTML = `<div class="wc-k">Scanning ${L.length} stations</div><div class="wc-n">Wind across the Maldives</div>` + (top ? `<div class="wc-s">Strongest now: ${esc(top.name)}, ${Math.round(top.kt)} kt from the ${dirWord(top.dir)}.</div>` : '<div class="wc-s">Wind readings are loading.</div>');
@@ -966,7 +966,7 @@ function playWir(on) {
   $('wirMax').textContent = `${WIRC().max_kt || 30}+ kt`; wirCard(-1);
   WIR.raf = requestAnimationFrame(wirFrame);
 }
-function renderWind() { if (WIR.on) { WIR.list = WIR.list.length ? WIR.list : wirTargets(); } }
+function renderWind() { if (WIR.on && !WIR.list.length) { WIR.list = wirTargets(); if (WIR.phase === 'intro') wirCard(-1); } }
 
 /* SWELL: moving wave trains (main swell, second swell, wind waves) and the next two days as a graph */
 function swellNow(i) {

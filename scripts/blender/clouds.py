@@ -1,6 +1,6 @@
 # Renders cloud sprites (RGBA WebP) for the ATMOS MV live channel with Blender (bpy), Cycles volumes.
 import bpy, math, random, sys, os
-out = sys.argv[-1] if sys.argv[-1].endswith('/') else '/home/user/blend/out/'
+out = sys.argv[-1] if sys.argv[-1].endswith('/') else os.path.join(os.path.dirname(os.path.abspath(__file__)), 'out/')
 VARIANTS = [  # name, seed, kind
   ('cu1', 11, 'cu'), ('cu2', 23, 'cu'), ('cu3', 37, 'cu'), ('cu4', 51, 'cu'),
   ('cb1', 71, 'cb'), ('cb2', 89, 'cb'), ('cb3', 97, 'cb')]
