@@ -44,6 +44,11 @@ if (/[?&]perf\b/.test(location.search)) { window.__perf = { fcp: 0, lt: 0, ln: 0
 </header>
 
 <canvas id="tourCv" aria-hidden="true"></canvas>
+<canvas id="isoCv" aria-hidden="true"></canvas>
+<canvas id="wirCv" class="full-cv" aria-hidden="true"></canvas>
+<canvas id="satFull" class="full-cv" aria-hidden="true"></canvas>
+<div class="wir-fx" aria-hidden="true"></div>
+<div class="wir-x" id="wirX" aria-hidden="true"><svg viewBox="-50 -50 100 100"><g fill="none" stroke="#fef3c7" stroke-width="2"><circle r="30" stroke-dasharray="10 8"/><path d="M-46 0h12M34 0h12M0-46v12M0 34v12"/></g><circle r="3" fill="#fef3c7"/></svg></div>
 <main id="stage" aria-live="polite">
   <!-- 1. Malé now -->
   <section class="scene" data-scene="now" data-title="Malé right now" data-sub="Current conditions">
@@ -76,9 +81,13 @@ if (/[?&]perf\b/.test(location.search)) { window.__perf = { fcp: 0, lt: 0, ln: 0
 
   <!-- Split scenes: animation on one side, words on the other. Order, timing and titles come from the atmos_tv_scenes table. -->
   <section class="scene" data-scene="wind" data-title="Wind" data-sub="Speed, gusts and direction">
-    <div class="split">
-      <div class="sp-viz"><canvas id="windCv" aria-hidden="true"></canvas><div class="sp-leg mono" id="windLeg"></div></div>
-      <div class="sp-info" id="windInfo"><div class="ik"><i class="sk sk-w6"></i></div><div class="ib"><i class="sk sk-w4"></i></div><div class="is"><i class="sk sk-w10"></i></div></div>
+    <div class="wir-ui">
+      <div class="wir-hud"><i class="wir-c tl0"></i><i class="wir-c tr0"></i><i class="wir-c bl0"></i><i class="wir-c br0"></i>
+        <div class="wir-tl"><span class="wir-rec"></span><b>IR · WIND</b> <span id="wirTgt">SCAN</span><br><span id="wirPos">--</span></div>
+        <div class="wir-tr"><span id="wirClk">--</span><br>MODEL WIND 10 M</div>
+        <div class="wir-leg"><span>0</span><i></i><span id="wirMax">30+ kt</span></div>
+      </div>
+      <div class="wir-card" id="wirCard"></div>
     </div>
   </section>
   <section class="scene" data-scene="swell" data-title="Swell" data-sub="Height, period and direction">
@@ -107,8 +116,8 @@ if (/[?&]perf\b/.test(location.search)) { window.__perf = { fcp: 0, lt: 0, ln: 0
 
   <!-- 3. Satellite -->
   <section class="scene" data-scene="sat" data-title="Satellite" data-sub="Himawari-9 infrared, last 6 hours">
-    <div class="sat-wrap">
-      <canvas id="satCv" width="960" height="720"></canvas>
+    <div class="sat-wrap sat-ui">
+      <div class="sat-card" id="satCard"></div>
       <div class="sat-time mono" id="satTime">--</div>
       <div class="sat-leg" aria-label="Cloud-top temperature">
         <span class="sl-end">Warm / clear</span>
@@ -129,7 +138,7 @@ if (/[?&]perf\b/.test(location.search)) { window.__perf = { fcp: 0, lt: 0, ln: 0
 
   <!-- 5. Next 24 hours -->
   <section class="scene" data-scene="h24" data-title="Next 24 hours" data-sub="Malé hour by hour">
-    <div class="h24-wrap"><svg id="h24Chart" viewBox="0 0 1200 420" preserveAspectRatio="none"></svg><div class="h24-strip" id="h24Strip"><div class="sk-card"></div><div class="sk-card"></div><div class="sk-card"></div><div class="sk-card"></div><div class="sk-card"></div><div class="sk-card"></div><div class="sk-card"></div><div class="sk-card"></div><div class="sk-card"></div></div></div>
+    <div class="h24-card"><svg id="h24Chart" class="h24" role="img" aria-label="Temperature, chance of rain and wind in Malé for the next 24 hours"></svg></div>
   </section>
 
   <!-- 6. Week ahead -->

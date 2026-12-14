@@ -1255,6 +1255,10 @@
    }
   ],
   "tv": {
+   "island3d": {"enabled": true, "clouds_path": "img/clouds/", "tilt_deg": 55, "perspective": 1.5, "scale": 1.25, "orbit_deg": 14, "tilt_ms": 1600},
+   "wind_ir": {"box": [62.0, -6.0, 84.5, 12.5], "max_kt": 30, "max_targets": 6, "hold_ms_tv": 5200, "hold_ms_phone": 6500, "fly_ms": 2600, "land_mix": 0.5},
+   "wind_uses": [{"label": "Swimming and snorkelling", "max": 12}, {"label": "Fishing trips", "max": 16}, {"label": "Sailing and windsurfing", "min": 10, "max": 25}, {"label": "Kitesurfing", "min": 12, "max": 30}, {"label": "Ferries and speedboats", "max": 20, "warn_above": 20, "warn": "Rough for small boats"}],
+   "satellite_full": {"zoom": 6, "box": [69.5, -3, 77.5, 10], "lon": 73.3, "north": 7.4, "south": -0.9, "view_deg_tv": 7.5, "view_deg_phone": 4.2, "frame_ms": 650},
    "cyclone_red_km": 1000,
    "cyclone_amber_km": 2500,
    "imd_red_km": 1500,
