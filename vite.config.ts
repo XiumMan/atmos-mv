@@ -95,29 +95,44 @@ function statics(): Plugin {
   };
 }
 
-// The TV's moon and sun pictures, fetched from NASA when the site is built (both public domain):
-//  - moon: the CGI Moon Kit colour map (2025), NASA's Scientific Visualization Studio, https://svs.gsfc.nasa.gov/4720
+// The TV's moon and sun pictures, fetched when the site is built (all public domain):
+//  - moon: the CGI Moon Kit colour map (2025) and its 8-bit LOLA height map (craters, maria, mountains),
+//    NASA's Scientific Visualization Studio, https://svs.gsfc.nasa.gov/4720
 //  - sun: the latest SDO/HMI continuum picture, courtesy of NASA/SDO and the AIA, EVE, and HMI science teams
-// If a picture can't be fetched (an offline build), the TV draws a plain moon or sun instead.
+// Each picture is tried a few times, then from the backup copies of the site (GitHub Pages, then the live Vercel site),
+// so a NASA outage during a build doesn't ship a plain moon. With nothing at all, the TV draws a plain moon or sun.
+const MIRRORS = ['https://xiumman.github.io/atmos-mv/', 'https://atmos-mv.vercel.app/'];
 const SPACE: Record<string, string> = {
   'img/space/moon.jpg': 'https://svs.gsfc.nasa.gov/vis/a000000/a004700/a004720/lroc_color_2k.jpg',
+  'img/space/moon_height.jpg': 'https://svs.gsfc.nasa.gov/vis/a000000/a004700/a004720/ldem_3_8bit.jpg',
   'img/space/sun.jpg': 'https://sdo.gsfc.nasa.gov/assets/img/latest/latest_512_HMIIC.jpg'
 };
+async function getJpeg(url: string, tries: number): Promise<Buffer | null> {
+  for (let i = 0; i < tries; i++) {
+    if (i) await new Promise(r => setTimeout(r, 4000 * i));
+    try {
+      const r = await fetch(url, { signal: AbortSignal.timeout(30000), headers: { 'User-Agent': 'atmos-mv build' } });
+      const b = r.ok ? Buffer.from(await r.arrayBuffer()) : null;
+      if (b && b.length > 10000 && b[0] === 0xff && b[1] === 0xd8) return b;
+      console.warn('[atmos-space]', url, 'not fetched:', r.status);
+      if (r.status === 404) return null;
+    } catch (e) { console.warn('[atmos-space]', url, 'not fetched:', String(e)); }
+  }
+  return null;
+}
 function space(): Plugin {
   return {
     name: 'atmos-space',
     async generateBundle() {
-      for (const [f, url] of Object.entries(SPACE)) {
+      await Promise.all(Object.entries(SPACE).map(async ([f, url]) => {
         const local = path.join(ROOT, f);   // a copy in the repo, if someone put one there, wins (for offline builds)
-        let buf: Buffer | null = fs.existsSync(local) ? fs.readFileSync(local) : null;
-        if (!buf) try {
-          const r = await fetch(url, { signal: AbortSignal.timeout(30000), headers: { 'User-Agent': 'atmos-mv build' } });
-          const b = r.ok ? Buffer.from(await r.arrayBuffer()) : null;
-          if (b && b.length > 10000 && b[0] === 0xff && b[1] === 0xd8) buf = b;
-          else console.warn('[atmos-space]', f, 'not fetched:', r.status);
-        } catch (e) { console.warn('[atmos-space]', f, 'not fetched:', String(e)); }
-        if (buf) { this.emitFile({ type: 'asset', fileName: f, source: buf }); console.log('[atmos-space]', f, buf.length, 'bytes'); }
-      }
+        let buf: Buffer | null = fs.existsSync(local) ? fs.readFileSync(local) : null, from = buf ? 'repo' : url;
+        if (!buf) buf = await getJpeg(url, 3);
+        // the sun changes every day, so an old copy is only a last resort; the moon never changes
+        for (const m of MIRRORS) { if (buf) break; from = m + f; buf = await getJpeg(from, 2); }
+        if (buf) { this.emitFile({ type: 'asset', fileName: f, source: buf }); console.log('[atmos-space]', f, buf.length, 'bytes from', from); }
+        else console.warn('[atmos-space]', f, 'missing: the TV will draw a plain one');
+      }));
     }
   };
 }

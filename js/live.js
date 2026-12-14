@@ -249,18 +249,35 @@ function renderSea() {
 }
 /* ---------------- the moon and the sun: NASA pictures drawn as globes ----------------
    Moon: NASA's CGI Moon Kit colour map (LRO, 2025), wrapped on a sphere and lit for the real phase (SunCalc), with the
-   moon's own way of reflecting light (Lommel-Seeliger), so the full moon stays bright to its edge. Sun: the latest
-   SDO/HMI picture from the build. Both public domain; the build fetches them (vite.config.ts). Without them a plain
-   moon and sun are drawn. Settings (atmos_settings tv): moon_real_sky (true: no moon when it is below the horizon),
-   moon_place ([lat, lon], default home), space_hd_px (2048: the moon map's width on TVs; phones use 1024). */
-const SPC = { t: 0, px: null, w: 0, h: 0, sun: null, cache: new Map(), onload: null };
+   moon's own way of reflecting light (Lommel-Seeliger), so the full moon stays bright to its edge. The kit's LOLA height
+   map tilts the light on every crater wall, rim and mountain, so craters cast light and shade, most of all near the line
+   between day and night. Sun: the latest SDO/HMI picture from the build. All public domain; the build fetches them
+   (vite.config.ts), and if this site's copy is missing the GitHub Pages copy is tried. Without them a plain moon and sun
+   are drawn. Settings (atmos_settings tv): moon_real_sky (true: no moon when it is below the horizon), moon_place
+   ([lat, lon], default home), space_hd_px (2048: the moon map's width on TVs; phones use 1024), moon_relief (.6: how
+   strongly the height map shades craters, 0 = flat; the relief is drawn deeper than the real moon so it reads on a
+   screen), moon_contrast (1.15: the colour map's contrast, 1 = as NASA made it). */
+const SPC = { t: 0, px: null, px2: null, w: 0, h: 0, hpx: null, hw: 0, hh: 0, sun: null, cache: new Map(), onload: null };
+const SPACE_MIRROR = 'https://xiumman.github.io/atmos-mv/';
+function spaceImg(f, done) {   // this site's copy first, then the GitHub Pages copy (it sends CORS headers, so pixels can be read)
+  const m = new Image(); m.decoding = 'async'; let back = /github\.io$/.test(location.hostname);
+  m.onload = () => done(m);
+  m.onerror = () => { if (back) return; back = true; m.crossOrigin = 'anonymous'; m.src = SPACE_MIRROR + f; };
+  m.src = f + '?v=__BUILD__';
+}
+function spacePixels(m, w) {
+  const h = w / 2, cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+  const x = cv.getContext('2d', { willReadFrequently: true }); x.drawImage(m, 0, 0, w, h);
+  try { return x.getImageData(0, 0, w, h).data; } catch (_) { return null; }
+}
 function spaceLoad() {
   if (SPC.t) return; SPC.t = 1;
-  const m = new Image(); m.decoding = 'async';
-  m.onload = () => { const w = Math.min(m.width, PHONE() ? 1024 : (TV.space_hd_px || 2048)), h = w / 2, cv = document.createElement('canvas'); cv.width = w; cv.height = h;
-    const x = cv.getContext('2d', { willReadFrequently: true }); x.drawImage(m, 0, 0, w, h); try { SPC.px = x.getImageData(0, 0, w, h).data; SPC.w = w; SPC.h = h; SPC.cache.clear(); } catch (_) {} if (SPC.onload) SPC.onload(); };
-  m.src = 'img/space/moon.jpg?v=__BUILD__';
-  const s = new Image(); s.decoding = 'async'; s.onload = () => { SPC.sun = s; SPC.cache.clear(); }; s.src = 'img/space/sun.jpg?v=__BUILD__';
+  spaceImg('img/space/moon.jpg', m => { const w = Math.min(m.width, PHONE() ? 1024 : (TV.space_hd_px || 2048)), d = spacePixels(m, w);
+    if (d) { SPC.px = d; SPC.w = w; SPC.h = w / 2; SPC.px2 = spacePixels(m, w / 4); SPC.cache.clear(); } if (SPC.onload) SPC.onload(); });
+  spaceImg('img/space/moon_height.jpg', m => { const w = Math.min(m.width, 1024), d = spacePixels(m, w); if (!d) return;
+    const g = new Uint8Array(w * w / 2); for (let i = 0; i < g.length; i++) g[i] = d[i * 4];   // grey: one channel is enough
+    SPC.hpx = g; SPC.hw = w; SPC.hh = w / 2; SPC.cache.clear(); if (SPC.onload) SPC.onload(); });
+  spaceImg('img/space/sun.jpg', s => { SPC.sun = s; SPC.cache.clear(); });
 }
 const MPL = () => { const p = TV.moon_place; return Array.isArray(p) && p.length === 2 ? { lat: +p[0], lon: +p[1] } : MALE; };
 function moonNow(d = new Date()) {
@@ -273,24 +290,48 @@ const phaseName = p => PHASES[Math.floor(((p + 1 / 16) % 1) * 8)];
 // The moon as a globe, S pixels across. ph: phase 0..1 (0 new, .5 full). a: where the lit side points on screen
 // (radians; 0 right, PI left, y down). The result is cached by size, phase and angle.
 function moonGlobe(S, ph, a) {
-  S = Math.max(8, Math.round(S)); const key = `${S}|${ph.toFixed(3)}|${a.toFixed(2)}|${SPC.px ? 1 : 0}`;
+  S = Math.max(8, Math.round(S)); const key = `${S}|${ph.toFixed(3)}|${a.toFixed(2)}|${SPC.px ? 1 : 0}${SPC.hpx ? 1 : 0}`;
   let cv = SPC.cache.get(key); if (cv) return cv;
   cv = document.createElement('canvas'); cv.width = cv.height = S;
   const x = cv.getContext('2d'), id = x.createImageData(S, S), o = id.data, r = S / 2;
   const e = ph * 2 * Math.PI, sn = Math.abs(Math.sin(e)), Lx = Math.cos(a) * sn, Ly = Math.sin(a) * sn, Lz = -Math.cos(e);
-  const T = SPC.px, tw = SPC.w, th = SPC.h, PI2 = 2 * Math.PI;
+  const T = SPC.px, T2 = SPC.px2, tw = SPC.w, th = SPC.h, PI2 = 2 * Math.PI;
+  const H = SPC.hpx, hw = SPC.hw, hh = SPC.hh;
+  // relief: a height step of one grey level per texel tilts the surface by bump/255 of a radian-ish; smaller globes get
+  // less, so a thumbnail doesn't turn to noise
+  const bump = H ? (TV.moon_relief ?? .6) * Math.min(1, S / 300) * (.3 + .7 * sn) * hw / 64 : 0;   // a full moon, lit from behind us, shows little shade
+  const con = TV.moon_contrast ?? 1.15, mid = 118;
   for (let j = 0; j < S; j++) {
     const ny = (j + .5 - r) / r;
     for (let i = 0; i < S; i++) {
       const nx = (i + .5 - r) / r, q = nx * nx + ny * ny; if (q > 1) continue;
-      const nz = Math.sqrt(1 - q), mu0 = nx * Lx + ny * Ly + nz * Lz;
+      const nz = Math.sqrt(1 - q), lon = Math.atan2(nx, nz), lat = Math.asin(-ny);
+      let mx = nx, my = ny, mz = nz;
+      if (bump) {   // tilt the normal by the height map's slope east and north
+        const cl = Math.max(.3, Math.sqrt(nx * nx + nz * nz)), sl = -ny, so = nx / cl, co = nz / cl;
+        const fu = (lon / PI2 + .5) * hw, fv = (.5 - lat / Math.PI) * hh;
+        const u = Math.min(hw - 1, fu | 0), v = Math.min(hh - 1, fv | 0), u0 = (u + hw - 1) % hw, u1 = (u + 1) % hw;
+        const v0 = Math.max(0, v - 1), v1 = Math.min(hh - 1, v + 1);
+        const gE = (H[v * hw + u1] - H[v * hw + u0]) * .5 / cl, gN = (H[v0 * hw + u] - H[v1 * hw + u]) * .5;
+        const k = bump / 255 * Math.min(1, nz / .45);   // fade the relief out towards the edge, where the height map is squeezed
+        // east = (cos lon, 0, -sin lon); north = (-sin lat sin lon, -cos lat, -sin lat cos lon)
+        mx -= k * (gE * co - gN * sl * so); my -= k * (-gN * cl); mz -= k * (-gE * so - gN * sl * co);
+        const n = 1 / Math.sqrt(mx * mx + my * my + mz * mz); mx *= n; my *= n; mz *= n;
+      }
+      const mu0 = mx * Lx + my * Ly + mz * Lz;
       let L = mu0 > 0 ? Math.min(1.25, 2 * mu0 / (mu0 + nz + 1e-3)) : 0;
       L *= Math.min(1, Math.max(0, (mu0 + .015) / .07));   // a soft line between day and night
+      if (bump) { const g = nx * Lx + ny * Ly + nz * Lz; L *= Math.min(1, Math.max(0, (g + .07) / .1)); }   // peaks catch the sun just past the line, not deep in the night
       L = L * 1.32 + (TV.moon_earthshine ?? .09);           // earthshine on the dark side
       let R = 168, G = 166, B = 160;
-      if (T) { const lon = Math.atan2(nx, nz), lat = Math.asin(-ny), u = Math.min(tw - 1, ((lon / PI2 + .5) * tw) | 0), v = Math.min(th - 1, ((.5 - lat / Math.PI) * th) | 0), k = (v * tw + u) * 4; R = T[k]; G = T[k + 1]; B = T[k + 2]; }
+      if (T) {   // near the edge the map is squeezed, so blend in a smaller, smoother copy there instead of sparkling pixels
+        const fu = lon / PI2 + .5, fv = .5 - lat / Math.PI, u = Math.min(tw - 1, (fu * tw) | 0), v = Math.min(th - 1, (fv * th) | 0), k = (v * tw + u) * 4;
+        R = T[k]; G = T[k + 1]; B = T[k + 2];
+        if (T2 && nz < .4) { const w2 = tw >> 2, h2 = th >> 2, k2 = (Math.min(h2 - 1, (fv * h2) | 0) * w2 + Math.min(w2 - 1, (fu * w2) | 0)) * 4, f = Math.min(1, (.4 - nz) / .25);
+          R += (T2[k2] - R) * f; G += (T2[k2 + 1] - G) * f; B += (T2[k2 + 2] - B) * f; }
+        R = mid + (R - mid) * con; G = mid + (G - mid) * con; B = mid + (B - mid) * con; }
       const p = (j * S + i) * 4, edge = Math.min(1, (1 - Math.sqrt(q)) * r * 1.4);
-      o[p] = Math.min(255, R * L); o[p + 1] = Math.min(255, G * L); o[p + 2] = Math.min(255, B * L * 1.02); o[p + 3] = 255 * edge;
+      o[p] = Math.max(0, Math.min(255, R * L)); o[p + 1] = Math.max(0, Math.min(255, G * L)); o[p + 2] = Math.max(0, Math.min(255, B * L * 1.02)); o[p + 3] = 255 * edge;
     }
   }
   x.putImageData(id, 0, 0);
@@ -360,7 +401,7 @@ function renderMoon() {
   const PN = { 0: 'New moon', .25: 'First quarter', .5: 'Full moon', .75: 'Last quarter' }, mr = Math.round(r * 60);
   $('moonStrip').innerHTML = ev.map((e, i) => `<div class="mp" style="--i:${i + 4}"><canvas data-k="${e.k}"></canvas><div><b>${PN[e.k]}</b><span>${dayMon(e.t)}</span><span>${hhmm(e.t)} ${TZL}</span></div></div>`).join('');
   $('moonStrip').querySelectorAll('canvas').forEach(c => { const k = +c.dataset.k; c.width = c.height = mr; c.getContext('2d').drawImage(moonGlobe(mr, k === 0 ? .03 : k, k < .5 ? 0 : Math.PI), 0, 0); });
-  $('moonCr').textContent = `${up ? 'The moon is above the horizon now. ' : ''}Calculated for ${HN || 'the Maldives'}. Moon map: NASA LRO / Scientific Visualization Studio.`;
+  $('moonCr').textContent = `${up ? 'The moon is above the horizon now. ' : ''}Calculated for ${HN || 'the Maldives'}. Moon maps: NASA LRO and LOLA / Scientific Visualization Studio.`;
 }
 
 /* airport observations (METAR) */
