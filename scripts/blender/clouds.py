@@ -12,11 +12,11 @@ def reset():
     s = bpy.context.scene
     s.render.engine = 'CYCLES'; s.cycles.device = 'CPU'; s.cycles.samples = SAMPLES
     s.cycles.use_denoising = True
-    s.cycles.volume_bounces = 3; s.cycles.max_bounces = 6; s.cycles.transparent_max_bounces = 8
+    s.cycles.volume_bounces = 6; s.cycles.max_bounces = 6; s.cycles.transparent_max_bounces = 8
     s.render.film_transparent = True
     s.render.resolution_x = RES; s.render.resolution_y = RES
     s.render.image_settings.file_format = 'PNG'; s.render.image_settings.color_mode = 'RGBA'
-    s.view_settings.view_transform = 'Standard'; s.view_settings.exposure = 0.35
+    s.view_settings.view_transform = 'Standard'; s.view_settings.exposure = float(os.environ.get('EXPO', '0.0'))
     s.render.threads_mode = 'AUTO'
     w = bpy.data.worlds.new('sky'); s.world = w; w.use_nodes = True
     bg = w.node_tree.nodes['Background']; bg.inputs[0].default_value = (0.42, 0.58, 0.85, 1); bg.inputs[1].default_value = 0.9
@@ -54,17 +54,28 @@ def cloud(seed, kind):
     bpy.ops.object.volume_add(location=(0, 0, 0)); vol = bpy.context.active_object
     m = vol.modifiers.new('m2v', 'MESH_TO_VOLUME'); m.object = mesh; m.resolution_mode = 'VOXEL_SIZE'; m.voxel_size = 0.035; m.interior_band_width = 0.12; m.density = 1.0
     tex = bpy.data.textures.new('cl', 'CLOUDS'); tex.noise_scale = 0.22; tex.noise_depth = 4; tex.noise_basis = 'BLENDER_ORIGINAL'
-    d = vol.modifiers.new('disp', 'VOLUME_DISPLACE'); d.texture = tex; d.strength = 0.22; d.texture_mid_level = (0.5, 0.5, 0.5)
+    d = vol.modifiers.new('disp', 'VOLUME_DISPLACE'); d.texture = tex; d.strength = 0.3; d.texture_mid_level = (0.5, 0.5, 0.5)
     t2 = bpy.data.textures.new('cl2', 'CLOUDS'); t2.noise_scale = 0.07; t2.noise_depth = 2
     d2 = vol.modifiers.new('disp2', 'VOLUME_DISPLACE'); d2.texture = t2; d2.strength = 0.07; d2.texture_mid_level = (0.5, 0.5, 0.5)
     mesh.hide_render = True; mesh.hide_viewport = True
     mat = bpy.data.materials.new('cloud'); mat.use_nodes = True; nt = mat.node_tree
     for nd in list(nt.nodes): nt.nodes.remove(nd)
     pv = nt.nodes.new('ShaderNodeVolumePrincipled'); outn = nt.nodes.new('ShaderNodeOutputMaterial')
-    pv.inputs['Density'].default_value = 40.0 if kind == 'cu' else 90.0
-    pv.inputs['Anisotropy'].default_value = 0.55
+    # Soft, feathered edges (round 3): a thinner volume, broken up by 3D noise that eats the outer layer of the
+    # shape, so the edge frays into wisps instead of ending on a hard 'plastic' surface.
+    pv.inputs['Density'].default_value = 1.0
+    pv.inputs['Anisotropy'].default_value = 0.45
     pv.inputs['Color'].default_value = (1, 1, 1, 1) if kind == 'cu' else (0.86, 0.88, 0.92, 1)
-    pv.inputs['Density Attribute'].default_value = 'density'
+    att = nt.nodes.new('ShaderNodeAttribute'); att.attribute_name = 'density'; att.attribute_type = 'GEOMETRY'
+    tc = nt.nodes.new('ShaderNodeTexCoord')
+    nz = nt.nodes.new('ShaderNodeTexNoise'); nz.inputs['Scale'].default_value = 2.2; nz.inputs['Detail'].default_value = 12.0; nz.inputs['Roughness'].default_value = 0.62
+    nt.links.new(tc.outputs['Object'], nz.inputs['Vector'])
+    ramp = nt.nodes.new('ShaderNodeValToRGB'); ramp.color_ramp.elements[0].position = 0.34; ramp.color_ramp.elements[1].position = 0.62
+    nt.links.new(nz.outputs['Fac'], ramp.inputs['Fac'])
+    m1 = nt.nodes.new('ShaderNodeMath'); m1.operation = 'MULTIPLY'
+    nt.links.new(att.outputs['Fac'], m1.inputs[0]); nt.links.new(ramp.outputs['Color'], m1.inputs[1])
+    m2 = nt.nodes.new('ShaderNodeMath'); m2.operation = 'MULTIPLY'; m2.inputs[1].default_value = float(os.environ.get('DEN', '28')) if kind == 'cu' else float(os.environ.get('DENB', '45'))
+    nt.links.new(m1.outputs[0], m2.inputs[0]); nt.links.new(m2.outputs[0], pv.inputs['Density'])
     nt.links.new(pv.outputs['Volume'], outn.inputs['Volume'])
     vol.data.materials.append(mat)
     return vol, (3.4 if kind == 'cb' else 1.4)

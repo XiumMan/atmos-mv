@@ -552,7 +552,14 @@ body[data-scene=wind] .wir-fx{opacity:1}
 .wir-leg i{display:block;width:calc(var(--u)*22);height:.7em;border-radius:.3em;background:linear-gradient(90deg,#000004,#1b0c41,#4a0c6b,#781c6d,#a52c60,#cf4446,#ed6925,#fb9b06,#f7d13d,#fcffa4);border:1px solid rgba(255,255,255,.35)}
 .wir-x{position:fixed;z-index:3;left:0;top:0;width:calc(var(--u)*9);height:calc(var(--u)*9);margin:calc(var(--u)*-4.5) 0 0 calc(var(--u)*-4.5);pointer-events:none;opacity:0;transition:opacity .5s}
 body[data-scene=wind] .wir-x.on{opacity:1}
-.wir-x svg{width:100%;height:100%;overflow:visible;animation:spin 14s linear infinite}
+.wir-x{width:calc(var(--u)*13);height:calc(var(--u)*13);margin:calc(var(--u)*-6.5) 0 0 calc(var(--u)*-6.5)}
+.wir-x svg{width:100%;height:100%;overflow:visible;filter:drop-shadow(0 0 6px rgba(0,0,0,.55))}
+.wir-x .wx-l text{font:700 11px "JetBrains Mono",monospace;text-anchor:middle;dominant-baseline:middle}
+.wir-x .wx-a{transform:rotate(var(--wd,0deg));transition:transform 1.4s cubic-bezier(.2,.9,.25,1.15)}
+.wir-x .wx-w{animation:wxWob 3.2s ease-in-out infinite}
+@keyframes wxWob{0%,100%{transform:rotate(-3deg)}50%{transform:rotate(3deg)}}
+.wir-x .wx-t{position:absolute;left:50%;top:100%;transform:translate(-50%,calc(var(--u)*.4));white-space:nowrap;font:700 calc(var(--u)*.95)/1 "JetBrains Mono",monospace;letter-spacing:.08em;color:#fef3c7;background:rgba(5,1,15,.55);padding:calc(var(--u)*.3) calc(var(--u)*.6);border-radius:calc(var(--u)*.4)}
+@media (prefers-reduced-motion:reduce){.wir-x .wx-w{animation:none}.wir-x .wx-a{transition:none}}
 .wir-card{position:absolute;left:calc(var(--u)*1.6);bottom:calc(var(--u)*1.4);width:min(calc(100% - var(--u)*3.2),calc(var(--u)*46));border-radius:calc(var(--u)*1.4);padding:calc(var(--u)*1.6) calc(var(--u)*2);font-family:var(--sans);opacity:0;transform:translateY(calc(var(--u)*2));transition:opacity .6s,transform .8s cubic-bezier(.2,.8,.2,1)}
 .wir-card.in{opacity:1;transform:none}
 .wc-k{font:700 calc(var(--u)*1.2) var(--mono);letter-spacing:.14em;text-transform:uppercase;color:#fcd34d}
