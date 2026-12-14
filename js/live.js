@@ -741,7 +741,7 @@ async function dioBuild(s) {
     tex[j * N + i] = Math.sqrt(Math.max(0, q / m - (a / m) ** 2)); }
   for (let k = 0; k < N * N; k++) { const r = col[k * 3], gg = col[k * 3 + 1], b = col[k * 3 + 2], L = .3 * r + .59 * gg + .11 * b, t = tex[k];
     cls[k] = (b - r > 22 && b > gg * .82) || r + gg + b < 36 ? 0
-      : (gg >= r - 6 && gg > b + 6 && L < 150) ? (t >= TX[0] ? 2 : 0)   // green: trees and bush (a flat green is sea grass)
+      : (gg >= r - 6 && gg > b + 10 && L < 135) ? (t >= (L < 70 ? 0 : TX[0]) ? 2 : 0)   // green: trees and bush (a flat green is sea grass)
       : t >= TX[1] ? 3                                                  // busy: roofs, streets, harbour walls
       : (r > b + 12 && L > 165) ? 1 : 0; }                              // smooth and bright: beach; smooth and dull: reef flat
   const at = (i, j) => i < 0 || j < 0 || i >= N || j >= N ? 0 : cls[j * N + i], land = (i, j) => at(i, j) > 0;
@@ -754,11 +754,11 @@ async function dioBuild(s) {
   for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const k = j * N + i; if (cls[k] !== 3) continue;   // ground next to the sea is beach
     let sea = false; for (let v = -2; v <= 2 && !sea; v++) for (let u = -2; u <= 2; u++) if (!land(i + u, j + v)) { sea = true; break; } if (sea) cls[k] = 1; }
   // land that is all edge (a reef crest, a line of surf, a sand spit under water) is not an island: each piece of land
-  // stays only if some of it lies a good 25 m from the sea
-  { const inner = k => { const i = k % N, j = (k / N) | 0; for (let v = -2; v <= 2; v++) for (let u = -2; u <= 2; u++) if (!land(i + u, j + v)) return false; return true; };
+  // stays only if some of it lies a good 30 m from the sea
+  { const inner = k => { const i = k % N, j = (k / N) | 0; for (let v = -3; v <= 3; v++) for (let u = -3; u <= 3; u++) if (!land(i + u, j + v)) return false; return true; };
     const vis = new Uint8Array(N * N); for (let k0 = 0; k0 < N * N; k0++) { if (vis[k0] || !cls[k0]) continue; const comp = [k0], st2 = [k0]; vis[k0] = 1; let core = 0;
       while (st2.length) { const k = st2.pop(), i = k % N, j = (k / N) | 0; if (inner(k)) core++; for (let v = -1; v <= 1; v++) for (let u = -1; u <= 1; u++) { const a = i + u, b = j + v; if (a < 0 || b < 0 || a >= N || b >= N) continue; const q = b * N + a; if (!vis[q] && cls[q]) { vis[q] = 1; st2.push(q); comp.push(q); } } }
-      if (core < 4) for (const q of comp) cls[q] = 0; } }
+      if (core < 6) for (const q of comp) cls[q] = 0; } }
   // 2. the island itself: the land joined to the capital's own spot, for framing the camera
   let best = -1, bd = 1e9; for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) if (cls[j * N + i]) { const d = (i - N / 2) ** 2 + (j - N / 2) ** 2; if (d < bd) { bd = d; best = j * N + i; } }
   if (best < 0) return null;
