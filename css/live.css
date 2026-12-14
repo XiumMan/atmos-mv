@@ -644,7 +644,7 @@ body[data-scene=tour] #isoCv.on{opacity:1}
 .tvo-t span{position:relative;display:block;font-size:1.25em}
 .tvo-t b{color:var(--sky)}
 /* the glitch: red and cyan copies of the words, jumping in thin slices */
-.tvo-t span::before,.tvo-t span::after{content:attr(data-t);position:absolute;inset:0;opacity:0;pointer-events:none;mix-blend-mode:screen;white-space:nowrap}
+.tvo-t span::before,.tvo-t span::after{content:attr(data-t);content:attr(data-t) / "";position:absolute;inset:0;opacity:0;pointer-events:none;mix-blend-mode:screen;white-space:nowrap}
 .tvo-t span::before{color:#ff2d55;transform:translate(-.04em,0)}
 .tvo-t span::after{color:#22d3ee;transform:translate(.04em,0)}
 #tvOn.p2 .tvo-t span::before{animation:tvoG1 2.2s steps(1,end) infinite}
