@@ -45,7 +45,7 @@
     if (S.imgOk) { c.globalAlpha = 0.95; c.drawImage(S.img, g.x0, g.y0, g.w, g.h); c.globalAlpha = 1; }
     else { c.fillStyle = 'rgba(8,30,70,.6)'; c.fillRect(g.x0, g.y0, g.w, g.h); }
     if (!d) return;
-    const t = Math.min(1, (now - S.t0) / 1400), ease = 1 - Math.pow(1 - t, 3);
+    const t = Math.max(0, Math.min(1, (now - S.t0) / 1400)), ease = 1 - Math.pow(1 - t, 3);
     const top = d.top || [], dx = g.X(BOX[0] + STEP) - g.X(BOX[0]), dy = g.Y(BOX[3] - STEP) - g.Y(BOX[3]);
     // rated squares (estimate): fill by rating, faint so the islands stay visible
     for (const a of d.areas) {
