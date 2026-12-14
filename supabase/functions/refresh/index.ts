@@ -93,7 +93,8 @@ async function config(): Promise<Json> {   // what the other jobs use: the saved
 }
 async function configJob(force: boolean) {
   const prev = await previous('config.json');
-  if (!force && fresh(prev, 55 * 60e3)) return 'config.json still fresh';
+  // building it is one query, so a table edit shows at once; the short wait only stops bursts of calls
+  if (!force && fresh(prev, 20e3)) return 'config.json still fresh';
   const c = await buildConfig(prev); CFG = c;
   await save('config.json', c, 30);
   return `config.json saved from ${c.src}`;
