@@ -302,17 +302,59 @@ function applyAlert() {
   $('tvStatusT').textContent = a.lvl === 'red' ? 'WARNING · ' + a.why[0] : a.lvl === 'amber' ? 'ADVISORY · ' + a.why[0] + (a.why.length > 1 ? ` +${a.why.length - 1}` : '') : D.wx ? 'Calm conditions' : 'Checking conditions';
   return a;
 }
-function render24() {
-  const w = D.wx && D.wx[MI], h = w && w.hourly; if (!h || !h.time) return;
-  const n = Math.min(25, h.time.length), T = h.temperature_2m.slice(0, n), P = h.precipitation_probability.slice(0, n), R = h.precipitation.slice(0, n);
-  const lo = Math.floor(Math.min(...T.filter(num)) - 1), hi = Math.ceil(Math.max(...T.filter(num)) + 1), W = 1200, H = 420, top = 60, bot = 340;
-  const X = i => 40 + i * (W - 80) / (n - 1), Y = t => bot - (t - lo) / Math.max(1, hi - lo) * (bot - top);
-  const line = T.map((t, i) => `${i ? 'L' : 'M'}${X(i).toFixed(1)} ${Y(t).toFixed(1)}`).join(' ');
-  const bars = P.map((p, i) => `<rect class="c-bar" x="${X(i) - 14}" y="${bot - (p || 0) * 1.6}" width="28" height="${(p || 0) * 1.6}" rx="4" style="--d:${i * 25}ms"/>`).join('');
-  const labs = T.map((t, i) => i % 3 ? '' : `<text class="c-t" x="${X(i)}" y="${Y(t) - 16}">${r0(t)}°</text><text class="c-h" x="${X(i)}" y="${H - 30}">${hhmm(h.time[i] * 1000)}</text>${R[i] >= 0.2 ? `<text class="c-r" x="${X(i)}" y="${bot + 0}">${r1(R[i])}mm</text>` : ''}`).join('');
-  $('h24Chart').innerHTML = `<defs><linearGradient id="tg" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#fb923c" stop-opacity=".45"/><stop offset="1" stop-color="#fb923c" stop-opacity="0"/></linearGradient></defs>
-    ${bars}<path class="c-area" d="${line} L${X(n - 1)} ${bot} L${X(0)} ${bot} Z" fill="url(#tg)"/><path class="c-line" d="${line}"/>${T.map((t, i) => i % 3 ? '' : `<circle class="c-dot" cx="${X(i)}" cy="${Y(t)}" r="6"/>`).join('')}${labs}`;
-  $('h24Strip').innerHTML = [0, 3, 6, 9, 12, 15, 18, 21, 24].filter(i => i < n).map(i => `<div><span class="mono">${hhmm(h.time[i] * 1000)}</span>${icon(wmo(h.weather_code[i])[1], !!h.is_day[i])}<b>${r0(h.wind_speed_10m[i])} kt</b><em>${compass(h.wind_direction_10m[i])}</em></div>`).join('');
+function render24() {   // three bands on one shared time axis: temperature, chance of rain, wind
+  const w = D.wx && D.wx[MI], h = w && w.hourly, svg = $('h24Chart'); if (!h || !h.time || !svg) return;
+  const [W, H] = fitSvg(svg), fs = chartFs(svg), now = Date.now() - 3600e3;
+  const s0 = Math.max(0, h.time.findIndex(t => t * 1000 >= now)), n = Math.min(25, h.time.length - s0); if (n < 4) return;
+  const at = (k, i) => (h[k] || [])[s0 + i], T = [...Array(n)].map((_, i) => at('temperature_2m', i));
+  const L = fs * 1.4, R = fs * 1.4, cw = (W - L - R) / (n - 1), X = i => L + i * cw;
+  const every = cw * 3 >= fs * 4.6 ? 3 : 6, lab = i => i % every === 0;
+  const icS = Math.min(fs * 3, cw * every * .7), timeH = fs * 2.2, icH = icS + fs * .3, body = H - timeH - icH, bt = fs * 1.6;
+  const b1 = [icH, icH + body * .46], b2 = [b1[1], b1[1] + body * .27], b3 = [b2[1], H - timeH];
+  // temperature: a smooth line that never overshoots between hours (monotone cubic)
+  const ok = T.filter(num), lo = Math.min(...ok) - .6, hi = Math.max(...ok) + .6, ty0 = b1[0] + bt + fs * 1.8, ty1 = b1[1] - fs * .8;
+  const Y = t => ty1 - (t - lo) / Math.max(1, hi - lo) * (ty1 - ty0), P = T.map((t, i) => [X(i), Y(num(t) == null ? (lo + hi) / 2 : t)]);
+  const m = P.map((p, i) => i === 0 ? (P[1][1] - p[1]) / cw : i === n - 1 ? (p[1] - P[n - 2][1]) / cw : (() => { const a = (p[1] - P[i - 1][1]) / cw, b = (P[i + 1][1] - p[1]) / cw; return a * b <= 0 ? 0 : 2 / (1 / a + 1 / b); })());
+  let d = `M${P[0][0].toFixed(1)} ${P[0][1].toFixed(1)}`;
+  for (let i = 1; i < n; i++) { const [x0, y0] = P[i - 1], [x1, y1] = P[i]; d += ` C${(x0 + cw / 3).toFixed(1)} ${(y0 + m[i - 1] * cw / 3).toFixed(1)} ${(x1 - cw / 3).toFixed(1)} ${(y1 - m[i] * cw / 3).toFixed(1)} ${x1.toFixed(1)} ${y1.toFixed(1)}`; }
+  const iMax = T.indexOf(Math.max(...ok)), iMin = T.indexOf(Math.min(...ok));
+  let o = `<defs><linearGradient id="h24g" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#fb923c" stop-opacity=".38"/><stop offset="1" stop-color="#fb923c" stop-opacity="0"/></linearGradient></defs>`;
+  // grid: a faint line at each labelled hour, a dashed one at midnight with the new day's name
+  for (let i = 0; i < n; i++) {
+    const dt = mvt(at('time', i) * 1000);
+    if (lab(i)) o += `<line class="h-grid" x1="${X(i)}" x2="${X(i)}" y1="${b1[0] + bt}" y2="${b3[1]}"/>`;
+    if (i && dt.getUTCHours() === 0) o += `<line class="h-mid" x1="${X(i)}" x2="${X(i)}" y1="${b1[0]}" y2="${b3[1]}"/><text class="h-midl" x="${X(i) + fs * .4}" y="${b1[0] + bt * .7}">${DAYS[dt.getUTCDay()].toUpperCase()}</text>`;
+  }
+  [b2[0], b3[0]].forEach(y => o += `<line class="h-sep" x1="${L - fs}" x2="${W - R + fs}" y1="${y}" y2="${y}"/>`);
+  o += `<text class="h-band" x="${L - fs * .6}" y="${b1[0] + bt * .7}">Temperature °C</text><text class="h-band" x="${L - fs * .6}" y="${b2[0] + bt * .8}">Chance of rain</text><text class="h-band" x="${L - fs * .6}" y="${b3[0] + bt * .8}">Wind, knots</text>`;
+  o += `<path class="h-ta" d="${d} L${X(n - 1)} ${b1[1]} L${X(0)} ${b1[1]} Z" fill="url(#h24g)"/><path class="h-tl" pathLength="1000" d="${d}"/>`;
+  for (let i = 0; i < n; i++) if (lab(i) || i === iMax || i === iMin) {
+    const t = T[i]; if (num(t) == null) continue;
+    const cls = i === iMax ? ' mx' : i === iMin ? ' mn' : '', near = !lab(i) && [...Array(n)].some((_, j) => lab(j) && Math.abs(j - i) * cw < fs * 2.6);
+    if (near) continue;
+    o += `<circle class="h-dot" cx="${P[i][0]}" cy="${P[i][1]}" r="${fs * .32}"/><text class="h-t${cls}" x="${P[i][0]}" y="${P[i][1] - fs * .9}">${r0(t)}°</text>`;
+  }
+  // chance of rain: a bar for every hour, the number on the labelled hours
+  const ry0 = b2[0] + bt + fs * 1.3, ry1 = b2[1] - fs * .5, bw = Math.max(2, cw * .56);
+  for (let i = 0; i < n; i++) {
+    const p = Math.max(0, at('precipitation_probability', i) || 0), mm = at('precipitation', i) || 0, bh = Math.max(1, p / 100 * (ry1 - ry0));
+    o += `<rect class="h-bar" x="${(X(i) - bw / 2).toFixed(1)}" y="${(ry1 - bh).toFixed(1)}" width="${bw.toFixed(1)}" height="${bh.toFixed(1)}" rx="${Math.min(4, bw / 2)}" style="--d:${i * 22}ms;opacity:${(.35 + p / 160).toFixed(2)}"/>`;
+    if (lab(i)) o += `<text class="h-bart" x="${X(i)}" y="${ry1 - bh - fs * .35}">${Math.round(p)}%</text>` + (mm >= .2 ? `<text class="h-mm" x="${X(i)}" y="${ry1 + fs * 1.05}">${r1(mm)} mm</text>` : '');
+  }
+  o += `<line class="h-sep" x1="${L - cw / 2}" x2="${W - R + cw / 2}" y1="${ry1}" y2="${ry1}"/>`;
+  // wind: an arrow pointing where the wind blows, its speed and gusts under it
+  const wy = b3[0] + bt + (b3[1] - b3[0] - bt) * .36, aS = Math.min(fs * 1.5, (b3[1] - b3[0] - bt) * .3);
+  for (let i = 0; i < n; i++) if (lab(i)) {
+    const kt = at('wind_speed_10m', i), g = at('wind_gusts_10m', i), dir = at('wind_direction_10m', i) || 0;
+    o += `<g transform="translate(${X(i)} ${wy}) rotate(${(dir + 180) % 360})"><path d="M0 ${-aS} L${aS * .62} ${aS * .7} L0 ${aS * .32} L${-aS * .62} ${aS * .7}Z" fill="${ktCol(kt)}" stroke="rgba(3,10,26,.5)" stroke-width="1.5" stroke-linejoin="round"/></g>`;
+    o += `<text class="h-kt" x="${X(i)}" y="${wy + aS + fs * 1.4}">${r0(kt)}</text>` + (num(g) != null ? `<text class="h-gu" x="${X(i)}" y="${wy + aS + fs * 2.5}">gust ${r0(g)}</text>` : '');
+  }
+  // weather icons above, times below
+  for (let i = 0; i < n; i++) if (lab(i)) {
+    o += icon(wmo(at('weather_code', i))[1], !!at('is_day', i)).replace('<svg class="wxi ', `<svg x="${(X(i) - icS / 2).toFixed(1)}" y="0" width="${icS.toFixed(1)}" height="${icS.toFixed(1)}" style="width:${icS.toFixed(1)}px;height:${icS.toFixed(1)}px" class="wxi `);
+    o += `<text class="h-time${i ? '' : ' h-now'}" x="${X(i)}" y="${H - fs * .5}">${i ? hhmm(at('time', i) * 1000) : 'Now'}</text>`;
+  }
+  svg.innerHTML = o;
 }
 function renderWeek() {
   const d = D.wx && D.wx[MI] && D.wx[MI].daily; if (!d || !d.time) return;
@@ -373,7 +415,7 @@ const tropSig = () => D.cyc.map(c => c.name + c.lat + c.lon).join() + (D.imd ? D
 
 /* ---------------- satellite loop ---------------- */
 const CARTO = SRC.esri_dark, irURL = t => String(SRC.gibs_himawari_ir || '').replace('{time}', new Date(t).toISOString().slice(0, 19));   // Esri World Dark Gray Base: © Esri, HERE, Garmin, © OpenStreetMap contributors
-const SAT = { z: 5, box: TV.satellite_box || [66.5, -3.5, 80.5, 9.5], frames: [], idx: 0, timer: 0, built: 0, busy: false };
+const SAT = { z: 6, o: { x: 0, y: 0 }, frames: [], idx: 0, built: 0, busy: false, on: false, raf: 0, t: 0, ft: 0, last: 0, near: null };
 const wx = (lon, z) => (lon + 180) / 360 * 256 * 2 ** z;
 const wy = (lat, z) => { const s = Math.sin(rad(lat)); return (0.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI)) * 256 * 2 ** z; };
 function img(url) { return new Promise(res => { const i = new Image(); i.crossOrigin = 'anonymous'; i.onload = () => res(i); i.onerror = () => res(null); i.src = url; }); }
@@ -382,49 +424,85 @@ async function drawTiles(ctx, tpl, z, x0, y0, sc) {
   for (let x = tx0; x <= tx1; x++) for (let y = ty0; y <= ty1; y++) jobs.push(img(tpl.replace('{z}', z).replace('{x}', x).replace('{y}', y)).then(im => { if (im) ctx.drawImage(im, (x * 256 - x0) * sc, (y * 256 - y0) * sc, 256 * sc, 256 * sc); return !!im; }));
   const ok = (await Promise.all(jobs)).filter(Boolean).length; return ok;
 }
+/* SATELLITE, full screen: the infrared loop over a sharp dark map, the camera drifting slowly down the island chain
+   with the atoll and island names coming up as it passes them. Frames are fetched once at the satellite's own detail. */
+const SATC = () => cfg('tv.satellite_full', {});
 async function buildSat() {
   if (SAT.busy) return; SAT.busy = true;
   try {
-    const cv = $('satCv'), z = SAT.z, [w0, s0, e0, n0] = SAT.box;
-    const x0 = wx(w0, z), y0 = wy(n0, z), sc = cv.width / (wx(e0, z) - x0);
-    cv.height = Math.round((wy(s0, z) - y0) * sc);
-    const base = document.createElement('canvas'); base.width = cv.width; base.height = cv.height;
-    const bc = base.getContext('2d'); bc.fillStyle = '#071630'; bc.fillRect(0, 0, base.width, base.height);
-    await drawTiles(bc, CARTO, z, x0, y0, sc);   // dark map: cold cloud tops stand out
+    const z = SATC().zoom || 6, [w0, s0, e0, n0] = SATC().box || [69.5, -3.0, 77.5, 10.0];
+    const x0 = wx(w0, z), y0 = wy(n0, z), W = Math.round(wx(e0, z) - x0), H = Math.round(wy(s0, z) - y0);
     const end = Math.floor((Date.now() - 70 * 60e3) / 600e3) * 600e3, frames = [];
     const NF = cfg('tv.satellite_frames', 13), STEP = cfg('tv.satellite_step_minutes', 30) * 60e3;
     for (let i = 0; i < NF; i++) {
-      const t = end - (NF - 1 - i) * STEP, f = document.createElement('canvas'); f.width = cv.width; f.height = cv.height;
-      const fc = f.getContext('2d'); fc.drawImage(base, 0, 0); fc.globalCompositeOperation = 'screen';
-      const ok = await drawTiles(fc, irURL(t), z, x0, y0, sc);
-      fc.globalCompositeOperation = 'source-over'; overlay(fc, z, x0, y0, sc);
-      if (ok) frames.push({ t, c: f });
+      const t = end - (NF - 1 - i) * STEP, f = document.createElement('canvas'); f.width = W; f.height = H;
+      const fc = f.getContext('2d'); fc.fillStyle = '#000'; fc.fillRect(0, 0, W, H);
+      if (await drawTiles(fc, irURL(t), z, x0, y0, 1)) frames.push({ t, c: f });
     }
-    if (!frames.length) { const f = document.createElement('canvas'); f.width = cv.width; f.height = cv.height; const fc = f.getContext('2d'); fc.drawImage(base, 0, 0); overlay(fc, z, x0, y0, sc); frames.push({ t: 0, c: f }); }
-    SAT.frames = frames; SAT.idx = 0; SAT.built = Date.now(); paintSat();
+    SAT.frames = frames; SAT.z = z; SAT.o = { x: x0 / 2 ** z, y: y0 / 2 ** z }; SAT.idx = Math.max(0, frames.length - 1); SAT.built = Date.now();
   } finally { SAT.busy = false; }
 }
-function overlay(c, z, x0, y0, sc) {
-  const P = (lat, lon) => [(wx(lon, z) - x0) * sc, (wy(lat, z) - y0) * sc];
-  c.strokeStyle = 'rgba(147,197,253,.16)'; c.lineWidth = 1; c.font = '600 13px "JetBrains Mono",monospace'; c.fillStyle = 'rgba(191,219,254,.55)';
-  for (let lon = 68; lon <= 80; lon += 4) { const [x] = P(0, lon); c.beginPath(); c.moveTo(x, 0); c.lineTo(x, c.canvas.height); c.stroke(); c.fillText(lon + '°E', x + 4, c.canvas.height - 8); }
-  for (let lat = -2; lat <= 8; lat += 2) { const [, y] = P(lat, 0); c.beginPath(); c.moveTo(0, y); c.lineTo(c.canvas.width, y); c.stroke(); c.fillText(lat === 0 ? 'EQ' : Math.abs(lat) + '°' + (lat > 0 ? 'N' : 'S'), 6, y - 4); }
-  c.font = '700 15px "Plus Jakarta Sans",system-ui,sans-serif';
-  ST.forEach((s, i) => {
-    const [x, y] = P(s.lat, s.lon); c.beginPath(); c.arc(x, y, i === MI ? 7 : 4.5, 0, 7); c.fillStyle = i === MI ? '#f43f5e' : '#5b9dff'; c.fill(); c.lineWidth = 2; c.strokeStyle = '#fff'; c.stroke();
-    if (i % 2 === 1 || i === MI || i === 0 || i === ST.length - 1) { c.fillStyle = 'rgba(0,0,0,.6)'; c.fillText(s.name, x + 13, y + 6); c.fillStyle = '#fff'; c.fillText(s.name, x + 12, y + 5); }
-  });
-  D.cyc.forEach(cy => { const [x, y] = P(cy.lat, cy.lon); if (x < 0 || y < 0 || x > c.canvas.width || y > c.canvas.height) return; c.strokeStyle = '#f43f5e'; c.lineWidth = 3; c.beginPath(); c.arc(x, y, 16, 0, 7); c.stroke(); c.fillStyle = '#fff'; c.fillText(cy.name, x + 20, y - 12); });
+function satPlaces() {   // every named place once: the stations, then the tour's capitals
+  const seen = new Set(), out = [];
+  [...ST.map((s, i) => ({ ...s, wi: i })), ...STOPS.map((s, i) => ({ ...s, ti: i }))].forEach(s => { if (seen.has(s.name)) return; seen.add(s.name); out.push(s); });
+  return out;
 }
-function paintSat() {
-  const f = SAT.frames[SAT.idx]; if (!f) return;
-  const cv = $('satCv'), ctx = cv.getContext('2d'); ctx.drawImage(f.c, 0, 0);
-  $('satTime').textContent = f.t ? `${DAYS[mvt(f.t).getUTCDay()]} ${hhmm(f.t)} ${TZL} · frame ${SAT.idx + 1}/${SAT.frames.length}` : 'Satellite images unavailable right now';
+function satFrame(ts) {
+  if (!SAT.on) return;
+  const cv = $('satFull'), { r, w, h } = fullSize(cv), c = cv.getContext('2d'), W = cv.width, H = cv.height;
+  const dt = Math.min(100, ts - (SAT.last || ts)); SAT.last = ts; if (!paused) { SAT.t += dt; SAT.ft += dt; }
+  // camera: a fixed width of the sea, gliding from the north of the chain to the south over the whole scene
+  const port = h > w, span = port ? (SATC().view_deg_phone || 4.2) : (SATC().view_deg_tv || 7.5), z = Math.log2(w * 360 / (256 * span));
+  const halfLat = h / 2 / 2 ** z / 256 * 360 * .98, N = SATC().north != null ? SATC().north : 7.4, Sx = SATC().south != null ? SATC().south : -0.9;
+  let cN = N - halfLat * .62, cS = Sx + halfLat * .62; if (cN < cS) cN = cS = (N + Sx) / 2;
+  const f = Math.min(1, SAT.t / Math.max(4000, sDur - 1200)), e = f < .5 ? 2 * f * f : 1 - Math.pow(-2 * f + 2, 2) / 2, lat = cN + (cS - cN) * e;
+  const p = W0(SATC().lon || 73.3, lat), cam = { x: p.x, y: p.y + (port ? 0 : h * .03 / 2 ** z), z };
+  c.globalCompositeOperation = 'source-over'; c.globalAlpha = 1; c.fillStyle = '#050c1c'; c.fillRect(0, 0, W, H);
+  mapLayer(c, cam, r, DARK, false);
+  // the infrared frames, cross-faded so the clouds move smoothly
+  const F = SAT.frames, step = SATC().frame_ms || 650;
+  if (F.length) {
+    if (SAT.ft >= step) { SAT.ft = 0; SAT.idx = (SAT.idx + 1) % (F.length + 4); satTime(); }
+    const i = Math.min(SAT.idx, F.length - 1), j = SAT.idx >= F.length - 1 ? i : i + 1, a = SAT.idx >= F.length - 1 ? 0 : SAT.ft / step, k = 2 ** (cam.z - SAT.z) * r;
+    const X = (SAT.o.x - cam.x) * 2 ** cam.z * r + W / 2, Y = (SAT.o.y - cam.y) * 2 ** cam.z * r + H / 2;
+    c.imageSmoothingEnabled = true; c.imageSmoothingQuality = 'high'; c.globalCompositeOperation = 'screen';
+    c.globalAlpha = .92 * (1 - a); c.drawImage(F[i].c, X, Y, F[i].c.width * k, F[i].c.height * k);
+    if (a > 0) { c.globalAlpha = .92 * a; c.drawImage(F[j].c, X, Y, F[j].c.width * k, F[j].c.height * k); }
+    c.globalAlpha = 1; c.globalCompositeOperation = 'source-over';
+  }
+  // a light grid and the names, brightest near the middle of the screen
+  const P = camPt(cam, r, W, H), fs = Math.round(Math.max(12, Math.min(w, h) * .02) * r);
+  c.strokeStyle = 'rgba(147,197,253,.13)'; c.lineWidth = 1; c.font = `600 ${Math.round(fs * .75)}px "JetBrains Mono",monospace`; c.fillStyle = 'rgba(191,219,254,.55)'; c.textBaseline = 'alphabetic';
+  for (let la = -4; la <= 12; la++) { const [, y] = P(0, la); if (y < 0 || y > H) continue; c.beginPath(); c.moveTo(0, y); c.lineTo(W, y); c.stroke(); c.fillText(la === 0 ? 'EQ' : Math.abs(la) + '°' + (la > 0 ? 'N' : 'S'), 8 * r, y - 5 * r); }
+  for (let lo = 68; lo <= 79; lo++) { const [x] = P(lo, 0); if (x < 0 || x > W) continue; c.beginPath(); c.moveTo(x, 0); c.lineTo(x, H); c.stroke(); }
+  let best = null, bd = 1e9;
+  satPlaces().forEach(s => {
+    const [x, y] = P(s.lon, s.lat); if (x < -100 || y < -40 || x > W + 100 || y > H + 40) return;
+    const d = Math.abs(y - H * (port ? .45 : .5)) / H, al = Math.max(.25, 1 - d * 1.9); if (d < bd) { bd = d; best = s; }
+    c.globalAlpha = al; c.beginPath(); c.arc(x, y, (s.name === HN ? 6 : 4) * r, 0, 7); c.fillStyle = s.name === HN ? '#f43f5e' : '#5b9dff'; c.fill(); c.lineWidth = 1.8 * r; c.strokeStyle = '#fff'; c.stroke();
+    c.font = `${d < .12 ? 800 : 700} ${Math.round(fs * (d < .12 ? 1.15 : .9))}px "Plus Jakarta Sans",system-ui,sans-serif`; c.textBaseline = 'middle';
+    c.fillStyle = 'rgba(0,0,0,.65)'; c.fillText(s.name, x + 10 * r + 1, y + 1); c.fillStyle = '#fff'; c.fillText(s.name, x + 10 * r, y);
+  });
+  c.globalAlpha = 1;
+  D.cyc.forEach(cy => { const [x, y] = P(cy.lon, cy.lat); if (x < 0 || y < 0 || x > W || y > H) return; c.strokeStyle = '#f43f5e'; c.lineWidth = 3 * r; c.beginPath(); c.arc(x, y, 16 * r, 0, 7); c.stroke(); c.fillStyle = '#fff'; c.fillText(cy.name, x + 20 * r, y - 12 * r); });
+  if (best && best !== SAT.near) { SAT.near = best; satCard(best); }
+  SAT.raf = requestAnimationFrame(satFrame);
+}
+function satCard(s) {
+  const box = $('satCard'); if (!box) return;
+  const w = s.ti != null && D.tour && D.tour[s.ti] ? D.tour[s.ti].current : s.wi != null ? cur(s.wi) : null, wt = w ? wmo(w.weather_code)[0] : '';
+  box.innerHTML = `<span>Passing over</span><b>${esc(s.atoll ? s.atoll + ' Atoll' : s.name)}</b><em>${esc(s.name)}${w ? ` · ${r0(w.temperature_2m)}° · ${esc(lc(wt))}, cloud ${r0(w.cloud_cover)}%` : ''}</em>`;
+  box.classList.remove('in'); void box.offsetWidth; box.classList.add('in');
+}
+function satTime() {
+  const f = SAT.frames[Math.min(SAT.idx, SAT.frames.length - 1)];
+  $('satTime').textContent = f ? `${DAYS[mvt(f.t).getUTCDay()]} ${hhmm(f.t)} ${TZL} · frame ${Math.min(SAT.idx, SAT.frames.length - 1) + 1}/${SAT.frames.length}` : SAT.busy ? 'Loading satellite images…' : 'Satellite images unavailable right now';
 }
 function playSat(on) {
-  clearInterval(SAT.timer); if (!on) return;
-  if (!SAT.frames.length || Date.now() - SAT.built > 20 * 60e3) buildSat();
-  SAT.timer = setInterval(() => { if (!SAT.frames.length) return; SAT.idx = (SAT.idx + 1) % (SAT.frames.length + 3); if (SAT.idx >= SAT.frames.length) return; paintSat(); }, 420);   // holds on the latest frame briefly
+  cancelAnimationFrame(SAT.raf); SAT.on = on; if (!on) return;
+  if (!SAT.frames.length || Date.now() - SAT.built > 20 * 60e3) buildSat().then(satTime);
+  SAT.t = 0; SAT.ft = 0; SAT.last = 0; SAT.near = null; SAT.idx = 0; satTime();
+  SAT.raf = requestAnimationFrame(satFrame);
 }
 
 
@@ -483,9 +561,10 @@ function drawTour(moving) {
   const zr = cam.z + Math.log2(r), tz = Math.max(2, Math.min(17, moving ? Math.floor(zr - 0.4) : Math.round(zr)));
   const sc = 2 ** (zr - tz), cx = cam.x * 2 ** tz, cy = cam.y * 2 ** tz, x0 = cx - W / 2 / sc, y0 = cy - H / 2 / sc, sz = 256 * sc;
   // Dark map for the national overview, satellite imagery once the camera is down over the islands
-  const mix = Math.max(0, Math.min(1, (cam.z - 8.2) / 1.6));
+  const mix = Math.max(0, Math.min(1, (cam.z - 8.2) / 1.6)), M = ISO.k > 0 ? Math.max(W, H) * .4 : 0;   // in the 3D view the map turns, so draw past the edges
+  c.save(); if (ISO.k > 0 && ISO.p) { c.translate(ISO.p.ox * r, ISO.p.oy * r); c.rotate(ISO.th); c.translate(-ISO.p.ox * r, -ISO.p.oy * r); }
   const layer = (src, req) => {
-    for (let tx = Math.floor(x0 / 256); tx <= Math.floor((x0 + W / sc) / 256); tx++) for (let ty = Math.floor(y0 / 256); ty <= Math.floor((y0 + H / sc) / 256); ty++) {
+    for (let tx = Math.floor((x0 - M / sc) / 256); tx <= Math.floor((x0 + (W + M) / sc) / 256); tx++) for (let ty = Math.floor((y0 - M / sc) / 256); ty <= Math.floor((y0 + (H + M) / sc) / 256); ty++) {
       const dx = (tx * 256 - x0) * sc, dy = (ty * 256 - y0) * sc, t = tileGet(tz, tx, ty, req, src);
       if (t && t.ok) { c.drawImage(t.im, dx, dy, sz + .6, sz + .6); continue; }
       for (let k = 1; k <= 6 && tz - k >= 1; k++) {   // still loading: stretch a parent tile that is ready
@@ -508,7 +587,7 @@ function drawTour(moving) {
       c.fillStyle = 'rgba(0,0,0,.65)'; c.fillText(s.name, x + rr + 7 * r, y + 1.5 * r); c.fillStyle = '#fff'; c.fillText(s.name, x + rr + 6 * r, y);
     }
   });
-  TOUR.dirty = false;
+  c.restore(); TOUR.dirty = false;
 }
 function preload(s) {   // the tiles of the next stop, so the landing is sharp
   const { r, w, h } = tourSize(), z = Math.round(stopZoom(w) + Math.log2(r)), p = stopCam(s, w, h), cx = p.x * 2 ** z, cy = p.y * 2 ** z, hw = w * r / 2, hh = h * r / 2;
@@ -531,7 +610,7 @@ function tourCard(i) {
 }
 function tourNext() {   // start the next leg of the trip
   const { w, h } = tourSize();
-  TOUR.from = TOUR.cam; TOUR.t = 0; $('tourCard').classList.remove('in');
+  TOUR.from = TOUR.cam; TOUR.t = 0; $('tourCard').classList.remove('in'); isoStop();
   if (TOUR.i + 1 >= STOPS.length) {   // back out over the whole country, then the next scene
     TOUR.i = STOPS.length; TOUR.phase = 'out'; TOUR.plan = flyPlan(TOUR.cam, overviewCam(w, h), w); TOUR.dur = Math.max(2600, Math.min(5200, TOUR.plan.S * 900));
     $('tourGo').textContent = TOUR_GO; return;
@@ -552,9 +631,10 @@ function tourFrame(ts) {
     TOUR.cam = TOUR.plan.at(ease(f)); drawTour(f < 1);
     if (f >= 1) {
       if (TOUR.phase === 'out') { TOUR.phase = 'end'; TOUR.t = 0; TOUR.dur = 1600; }
-      else { TOUR.i++; TOUR.phase = 'hold'; TOUR.t = 0; TOUR.dur = holdMs(); tourCard(TOUR.i); $('tourGo').textContent = ''; TOUR.dirty = true; if (STOPS[TOUR.i + 1]) setTimeout(() => TOUR.on && preload(STOPS[TOUR.i + 1]), 900); }
+      else { TOUR.i++; TOUR.phase = 'hold'; TOUR.t = 0; TOUR.dur = holdMs(); tourCard(TOUR.i); isoStart(TOUR.i); $('tourGo').textContent = ''; TOUR.dirty = true; if (STOPS[TOUR.i + 1]) setTimeout(() => TOUR.on && preload(STOPS[TOUR.i + 1]), 900); }
     }
   } else {
+    if (TOUR.phase === 'hold') isoFrame(dt);
     if (TOUR.dirty) drawTour(false);
     if (f >= 1) {
       if (TOUR.phase === 'end') { if (pin) { TOUR.i = -1; TOUR.loops++; tourNext(); } else { TOUR.on = false; show(si + 1); return; } }
@@ -564,7 +644,7 @@ function tourFrame(ts) {
   TOUR.raf = requestAnimationFrame(tourFrame);
 }
 function playTour(on) {
-  cancelAnimationFrame(TOUR.raf); TOUR.on = on; if (!on) return;
+  cancelAnimationFrame(TOUR.raf); TOUR.on = on; isoStop(); if (!on) return; isoLoad();
   const { w, h } = tourSize();
   TOUR.cam = overviewCam(w, h); TOUR.i = -1; TOUR.phase = 'intro'; TOUR.t = 0; TOUR.dur = T_INTRO; TOUR.last = 0; TOUR.dirty = true;
   $('tourCard').classList.remove('in'); $('tourN').textContent = `${STOPS.length} islands`; $('tourGo').textContent = TOUR_GO;
@@ -574,6 +654,136 @@ function playTour(on) {
 const TOUR_GO = (TV.greeting_place || HN).replace(/^./, c => c.toUpperCase()) + ', north to south';
 const holdMs = () => PHONE() ? cfg('tv.tour_hold_ms_phone', 10000) : cfg('tv.tour_hold_ms_tv', 8000);   // time at each island: longer on phones, where the card takes longer to read
 const tourDur = () => T_INTRO + STOPS.length * (holdMs() + 4000) + 6000;
+
+/* 3D island stops: at each island the map tilts into a 3D view and slowly turns, while the weather plays above it:
+   the sun coming out from behind clouds, drifting cloud, rain, or a thunderstorm with lightning. The clouds are
+   sprites rendered in Blender (scripts/blender/clouds.py); the 3D is a CSS perspective tilt of the map canvas plus a
+   matching 2D canvas for the sky, so it needs no WebGL and stays light on phones. */
+const ISOC = () => cfg('tv.island3d', {});
+const ISO = { img: null, dark: null, ok: false, on: false, k: 0, th: 0, p: null, mode: '', day: true, cl: [], far: [], rain: [], spl: [], bolt: null, nextBolt: 0, flash: 0, t: 0, kind: '', stars: null };
+function isoLoad() {
+  if (ISO.img || ISOC().enabled === false) return;
+  const base = ISOC().clouds_path || 'img/clouds/', N = ['cu1', 'cu2', 'cu3', 'cu4', 'cb1', 'cb2', 'cb3']; ISO.img = {}; ISO.dark = {}; let left = N.length;
+  N.forEach(n => { const im = new Image(); im.decoding = 'async';
+    im.onload = () => { ISO.img[n] = im; const c = document.createElement('canvas'); c.width = im.width; c.height = im.height; const x = c.getContext('2d');   // a rain-cloud copy: the same shape, slate grey
+      x.drawImage(im, 0, 0); x.globalCompositeOperation = 'source-atop'; x.fillStyle = n[1] === 'b' ? 'rgba(38,46,62,.62)' : 'rgba(52,62,80,.55)'; x.fillRect(0, 0, c.width, c.height); ISO.dark[n] = c; if (!--left) ISO.ok = true; };
+    im.onerror = () => { if (!--left) ISO.ok = Object.keys(ISO.img).length > 0; };
+    im.src = base + n + '.webp?v=__BUILD__'; });
+}
+const rnd = (a, b) => a + Math.random() * (b - a);
+function isoStart(i) {   // set up the weather for this island
+  ISO.on = ISOC().enabled !== false; if (!ISO.on) return; isoLoad();
+  const w = D.tour && D.tour[i], c = (w && w.current) || {}, k = wmo(c.weather_code)[1], { w: vw, h: vh } = tourSize(), m = Math.min(vw, vh);
+  ISO.kind = k; ISO.day = c.is_day !== 0; ISO.t = 0; ISO.rain = []; ISO.spl = []; ISO.bolt = null; ISO.nextBolt = rnd(900, 2200); ISO.flash = 0;
+  ISO.wdir = num(c.wind_direction_10m) != null ? c.wind_direction_10m : 60; ISO.wkt = num(c.wind_speed_10m) || 8;
+  const wet = /drizzle|rain|heavy|thunder/.test(k), cc = num(c.cloud_cover) != null ? c.cloud_cover : 50;
+  const nFore = k === 'clear' ? 2 : k === 'partly' ? 4 : k === 'thunder' ? 7 : wet ? 6 : 6 + Math.round(cc / 40);
+  const F = focus(vw, vh, true), sp = m * .55;
+  ISO.cl = [...Array(nFore)].map((_, j) => {   // clouds in 3D over the island, each with a shadow on the ground
+    const cb = k === 'thunder' && j < 3, a = (j / nFore) * Math.PI * 2 + rnd(-.4, .4), rr = (wet ? rnd(.05, .55) : rnd(.35, 1)) * sp;
+    return { x: F.x + Math.cos(a) * rr, y: F.y + Math.sin(a) * rr * .8 - (wet ? sp * .15 : 0), h: (cb ? .2 : rnd(.16, .3)) * m * (k === 'fog' ? .45 : 1),
+      s: (cb ? rnd(.7, .85) : rnd(.42, .62)) * m, n: cb ? 'cb' + (1 + j % 3) : 'cu' + (1 + (j * 7 + i) % 4), vx: rnd(.6, 1.2), ph: rnd(0, 6) };
+  });
+  // far clouds in front of the sun, which part to let it out on a fair day (or stay shut when it is overcast)
+  const part = k === 'clear' || k === 'partly';
+  ISO.far = part || k === 'cloud' || k === 'fog' ? [...Array(part ? 4 : 5)].map((_, j) => ({ dx: (j - (part ? 1.5 : 2)) * m * .13, dy: rnd(-.03, .03) * m, s: rnd(.36, .5) * m, n: 'cu' + (1 + (j + i) % 4), dir: j < (part ? 2 : 2.5) ? -1 : 1, open: part })) : [];
+  if (!ISO.stars) ISO.stars = [...Array(90)].map(() => [Math.random(), Math.random() * .9, rnd(.4, 1.4), rnd(0, 6)]);
+}
+function isoStop() { ISO.on = false; ISO.k = 0; ISO.th = 0; const cv = $('tourCv'); if (cv) cv.style.transform = ''; const o = $('isoCv'); if (o) { o.classList.remove('on'); o.getContext('2d').clearRect(0, 0, o.width, o.height); } }
+// the tilt at this moment of the stop: up over the first part, held, and back down before the next flight
+function isoTilt(t, dur) { const tin = ISOC().tilt_ms || 1600, tout = Math.min(1400, dur * .2), a = Math.min(1, t / tin), b = Math.min(1, Math.max(0, (dur - t) / tout)); return ease(a) * ease(b); }
+function isoParams(vw, vh, k) {
+  const F = focus(vw, vh, true), phi = rad((ISOC().tilt_deg || 55) * k), d = (ISOC().perspective || 1.5) * Math.max(vw, vh);
+  const need = 1 / Math.max(.2, 1 - F.y * Math.sin(phi) / d);   // big enough that the map reaches both sides at the horizon
+  const s = 1 + (Math.max(ISOC().scale || 1.25, need * 1.05) - 1) * k;
+  return { ox: F.x, oy: F.y, phi, d, s };
+}
+function isoProj(x, y, h) {   // a point on (or h above) the map, in CSS pixels, to the screen
+  const P = ISO.p, c = Math.cos(ISO.th), sn = Math.sin(ISO.th), rx = x - P.ox, ry = y - P.oy, X = (rx * c - ry * sn) * P.s, Y = (rx * sn + ry * c) * P.s;
+  const y2 = Y * Math.cos(P.phi) - h * P.s * Math.sin(P.phi), z = Y * Math.sin(P.phi) + h * P.s * Math.cos(P.phi), w = Math.max(.08, 1 - z / P.d);
+  return [P.ox + X / w, P.oy + y2 / w, P.s / w, z];
+}
+function isoFrame(dt) {   // called by the tour every frame while it holds at an island
+  const cv = $('tourCv'), o = $('isoCv'), { w: vw, h: vh } = tourSize(); if (!ISO.on || !o) return;
+  const r = Math.min(PHONE() ? 1 : 1.25, devicePixelRatio || 1); if (o.width !== Math.round(vw * r) || o.height !== Math.round(vh * r)) { o.width = Math.round(vw * r); o.height = Math.round(vh * r); }
+  if (!paused) ISO.t += dt;
+  const k = reduce() ? Math.min(1, isoTilt(TOUR.t, TOUR.dur)) * .6 : isoTilt(TOUR.t, TOUR.dur), P = isoParams(vw, vh, k); ISO.k = k; ISO.p = P;
+  ISO.th = rad((ISOC().orbit_deg || 14) * (TOUR.t / TOUR.dur - .5)) * k;
+  cv.style.transformOrigin = `${P.ox}px ${P.oy}px`; cv.style.transform = k > .001 ? `perspective(${P.d.toFixed(0)}px) rotateX(${P.phi.toFixed(4)}rad) scale(${P.s.toFixed(4)})` : '';
+  TOUR.dirty = true; o.classList.add('on');
+  const c = o.getContext('2d'); c.setTransform(r, 0, 0, r, 0, 0); c.clearRect(0, 0, vw, vh); if (k < .01) return;
+  const kind = ISO.kind, wet = /drizzle|rain|heavy|thunder/.test(kind), dark = kind === 'heavy' || kind === 'thunder', grey = wet || kind === 'cloud' || kind === 'fog', T = ISO.t / 1000;
+  // sky above the far edge of the tilted map
+  const hz = isoProj(vw / 2, 0, 0)[1] + 2, sky = c.createLinearGradient(0, 0, 0, Math.max(10, hz));
+  if (!ISO.day) { sky.addColorStop(0, '#02050f'); sky.addColorStop(1, grey ? '#1a2234' : '#16234a'); }
+  else if (dark) { sky.addColorStop(0, '#1d2433'); sky.addColorStop(1, '#4a5466'); }
+  else if (grey) { sky.addColorStop(0, '#5d6b80'); sky.addColorStop(1, '#a9b4c2'); }
+  else { sky.addColorStop(0, '#3f7fd6'); sky.addColorStop(.7, '#8fbdf0'); sky.addColorStop(1, '#d8eaf9'); }
+  c.globalAlpha = k; c.fillStyle = sky; c.fillRect(0, 0, vw, hz);
+  if (!ISO.day && !grey) { c.fillStyle = '#fff'; ISO.stars.forEach(([x, y, s, p]) => { if (y * hz > hz - 6) return; c.globalAlpha = k * (.4 + .4 * Math.sin(T * 1.5 + p)); c.fillRect(x * vw, y * hz, s, s); }); c.globalAlpha = k; }
+  const haze = c.createLinearGradient(0, hz - vh * .05, 0, hz + vh * .12), hc = !ISO.day ? '14,22,44' : dark ? '70,80,96' : grey ? '170,180,192' : '205,226,246';
+  haze.addColorStop(0, `rgba(${hc},0)`); haze.addColorStop(.3, `rgba(${hc},.85)`); haze.addColorStop(1, `rgba(${hc},0)`); c.fillStyle = haze; c.fillRect(0, hz - vh * .05, vw, vh * .17);
+  // weather light over the map: darker under rain, grey under cloud
+  if (wet || grey) { c.fillStyle = dark ? 'rgba(6,12,24,.42)' : wet ? 'rgba(10,18,32,.3)' : 'rgba(40,50,66,.18)'; c.fillRect(0, hz, vw, vh - hz); }
+  // the sun or moon, behind the far clouds
+  const sx = Math.min(vw * .86, P.ox + vw * .06), sy = Math.max(vh * .07, hz - vh * .1), reveal = ISO.far.length && ISO.far[0].open ? ease(Math.min(1, Math.max(0, (TOUR.t - 1500) / 3200))) : 0;
+  if (!wet) {
+    const lit = kind === 'clear' || kind === 'partly' ? .35 + .65 * reveal : .25, R = Math.min(vw, vh) * (ISO.day ? .06 : .04);
+    const g = c.createRadialGradient(sx, sy, 0, sx, sy, R * 7); g.addColorStop(0, ISO.day ? `rgba(255,244,214,${.9 * lit})` : `rgba(220,228,255,${.5 * lit})`); g.addColorStop(.18, ISO.day ? `rgba(255,214,140,${.45 * lit})` : `rgba(180,195,255,${.18 * lit})`); g.addColorStop(1, 'rgba(255,200,120,0)');
+    c.globalCompositeOperation = 'lighter'; c.fillStyle = g; c.fillRect(sx - R * 7, sy - R * 7, R * 14, R * 14);
+    if (ISO.day && reveal > .05) { c.save(); c.translate(sx, sy); c.rotate(T * .05); for (let j = 0; j < 12; j++) { c.rotate(Math.PI / 6); const L = R * (6 + 3 * Math.sin(T * .7 + j)); c.fillStyle = `rgba(255,236,190,${.07 * reveal * k})`; c.beginPath(); c.moveTo(0, 0); c.lineTo(L, -R * .35); c.lineTo(L, R * .35); c.closePath(); c.fill(); } c.restore(); }
+    c.globalCompositeOperation = 'source-over'; c.fillStyle = ISO.day ? '#fff8e6' : '#e6ecff'; c.beginPath(); c.arc(sx, sy, R, 0, 7); c.fill();
+    if (!ISO.day) { c.fillStyle = '#0b1430'; c.beginPath(); c.arc(sx + R * .45, sy - R * .25, R * .9, 0, 7); c.fill(); }
+  }
+  const spr = (n, dk) => (dk ? ISO.dark[n] : ISO.img[n]) || ISO.img[n];
+  if (ISO.ok) {
+    // far clouds in front of the sun: on a fair day they drift apart and let it out
+    ISO.far.forEach(f => { const im = spr(f.n, dark || (grey && !ISO.day)); if (!im) return; const op = f.open ? reveal : 0, x = sx + f.dx + f.dir * op * vw * .2 + Math.sin(T * .2 + f.dx) * 6, y = sy + f.dy + vh * .01, W = f.s, H = W * im.height / im.width;
+      c.globalAlpha = k * (f.open ? 1 - op * .35 : .95); c.drawImage(im, x - W / 2, y - H * .62, W, H); });
+    // clouds in 3D, far ones first, each with its shadow on the sea and the island
+    const to = rad(ISO.wdir + 180), drift = Math.min(28, 6 + ISO.wkt) * T, list = ISO.cl.map(q => { const x = q.x + Math.sin(to) * drift * q.vx, y = q.y - Math.cos(to) * drift * q.vx * .6; return { q, x, y, g: isoProj(x, y, 0), p: isoProj(x, y, q.h + Math.sin(T * .6 + q.ph) * 4) }; }).sort((a, b) => a.p[3] - b.p[3]);
+    list.forEach(({ q, g }) => { if (g[1] < hz) return; const W = q.s * g[2] * .7; c.globalAlpha = k * (dark ? .38 : .26); c.fillStyle = '#020814'; c.beginPath(); c.ellipse(g[0], g[1], W * .5, W * .5 * Math.cos(P.phi) * .8 + 2, 0, 0, 7); c.fill(); });
+    list.forEach(({ q, p }) => { const im = spr(q.n, wet || (grey && !ISO.day)); if (!im) return; const W = q.s * p[2], H = W * im.height / im.width; if (p[1] + H * .4 < hz - vh * .05) return; c.globalAlpha = k * (kind === 'fog' ? .8 : 1); c.drawImage(im, p[0] - W / 2, p[1] - H * .72, W, H); });
+    c.globalAlpha = 1;
+    // rain falling from the cloud bases to the ground, and splashes where it lands
+    if (wet) {
+      const want = (kind === 'drizzle' ? 140 : kind === 'rain' ? 260 : 420) * (PHONE() ? .6 : 1) * k, rc = ISO.cl.filter(q => q.h > 10);
+      while (ISO.rain.length < want && rc.length) { const q = rc[Math.random() * rc.length | 0]; ISO.rain.push({ q, ox: rnd(-.32, .32) * q.s, oy: rnd(-.18, .18) * q.s, h: q.h * rnd(.2, .8), v: rnd(.55, .8) * Math.min(vw, vh) }); }
+      c.strokeStyle = kind === 'drizzle' ? 'rgba(200,215,235,.45)' : 'rgba(190,205,230,.6)'; c.lineWidth = kind === 'heavy' || kind === 'thunder' ? 1.6 : 1.1; c.beginPath();
+      for (const d of ISO.rain) {
+        const x = d.q.x + d.ox + Math.sin(to) * drift * d.q.vx, y = d.q.y + d.oy - Math.cos(to) * drift * d.q.vx * .6, a = isoProj(x, y, d.h), b = isoProj(x, y, d.h + d.q.h * .12);
+        c.moveTo(a[0], a[1]); c.lineTo(b[0], b[1]);
+        if (!paused) d.h -= d.v * dt / 1000;
+        if (d.h <= 0) { if (ISO.spl.length < 120) ISO.spl.push({ x, y, t: 0 }); d.h = d.q.h * rnd(.6, .95); d.ox = rnd(-.32, .32) * d.q.s; d.oy = rnd(-.18, .18) * d.q.s; }
+      }
+      c.stroke();
+      c.strokeStyle = 'rgba(210,225,245,.5)'; c.lineWidth = 1;
+      ISO.spl = ISO.spl.filter(s => { s.t += dt; const g = isoProj(s.x, s.y, 0), rr = (2 + s.t * .03) * g[2]; c.globalAlpha = Math.max(0, 1 - s.t / 260) * k; c.beginPath(); c.ellipse(g[0], g[1], rr, rr * Math.cos(P.phi) * .7 + .5, 0, 0, 7); c.stroke(); return s.t < 260; });
+      c.globalAlpha = 1;
+      // close rain across the whole screen, slanting with the wind
+      const nn = (kind === 'drizzle' ? 40 : 90) * (PHONE() ? .6 : 1), sl = Math.sin(to) * .35;
+      c.strokeStyle = 'rgba(220,230,245,.18)'; c.lineWidth = 1.4; c.beginPath();
+      for (let j = 0; j < nn; j++) { const x = (hsh(j, 1) * vw + T * 90 * sl * 3 + j * 37) % vw, y = (hsh(j, 2) * vh + T * vh * 1.6 * (.7 + hsh(j, 3) * .6)) % vh, L = vh * (.03 + hsh(j, 4) * .04); c.moveTo(x, y); c.lineTo(x - sl * L, y - L); }
+      c.stroke();
+    }
+    // lightning: a forked bolt from a storm cloud to the sea, and a soft flash
+    if (kind === 'thunder' && !paused) {
+      ISO.nextBolt -= dt;
+      if (ISO.nextBolt <= 0) { const cb = ISO.cl.filter(q => q.n[1] === 'b'), q = cb[Math.random() * cb.length | 0] || ISO.cl[0];
+        const top = isoProj(q.x, q.y, q.h * .9), bot = isoProj(q.x + rnd(-.15, .15) * q.s, q.y + rnd(-.1, .1) * q.s, 0), pts = [[top[0], top[1]]], N = 9;
+        for (let j = 1; j < N; j++) { const f = j / N; pts.push([top[0] + (bot[0] - top[0]) * f + rnd(-1, 1) * vw * .015, top[1] + (bot[1] - top[1]) * f]); } pts.push([bot[0], bot[1]]);
+        const br = pts.slice(3, 6).map(([x, y]) => [x + rnd(-1, 1) * vw * .04, y + vh * rnd(.03, .07)]);
+        ISO.bolt = { pts, br, t: 0 }; ISO.flash = reduce() ? 0 : 1; ISO.nextBolt = rnd(1400, 3800);
+      }
+    }
+    if (ISO.bolt) { const b = ISO.bolt; b.t += dt; const a = b.t < 90 ? 1 : b.t < 150 ? .3 : b.t < 230 ? .85 : Math.max(0, 1 - (b.t - 230) / 160);
+      c.save(); c.globalAlpha = a * k; c.strokeStyle = '#f5f8ff'; c.shadowColor = '#a5b4fc'; c.shadowBlur = 18; c.lineJoin = 'round';
+      c.lineWidth = 3; c.beginPath(); b.pts.forEach(([x, y], j) => j ? c.lineTo(x, y) : c.moveTo(x, y)); c.stroke();
+      c.lineWidth = 1.4; c.beginPath(); c.moveTo(b.pts[3][0], b.pts[3][1]); b.br.forEach(([x, y]) => c.lineTo(x, y)); c.stroke(); c.restore();
+      if (b.t > 400) ISO.bolt = null; }
+    if (ISO.flash > 0) { c.fillStyle = `rgba(214,224,255,${.22 * ISO.flash * k})`; c.fillRect(0, 0, vw, vh); ISO.flash = Math.max(0, ISO.flash - dt / 260); }
+  }
+}
 
 /* ---------------- wind, swell, tide and nakaiy: split scenes, an animation on one side and plain words on the other ---------------- */
 const lc = t => String(t || '').replace(/^./, c => c.toLowerCase());
@@ -615,73 +825,148 @@ const VIZ = { k: '', raf: 0 };
 const reduce = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 function playViz(k) {
   cancelAnimationFrame(VIZ.raf); VIZ.k = k;
-  const f = { wind: windFrame, swell: swellFrame }[k]; if (!f) return;
+  const f = { swell: swellFrame }[k]; if (!f) return;
   const loop = t => { if (VIZ.k !== k) return; f(t); if (!reduce()) VIZ.raf = requestAnimationFrame(loop); };
   VIZ.raf = requestAnimationFrame(loop);
 }
 
 /* WIND: particles drift with the wind measured at the stations (blended by distance), over the atolls */
-const WIND = { parts: [], trail: null, field: null, sig: '' };
+/* WIND as an infrared camera: the whole screen is a heat picture of the wind (hot = strong), the camera flies
+   from station to station, north to south, and a card says what that wind means for things people do on the water. */
+const WIRC = () => cfg('tv.wind_ir', {});
+const WIR = { on: false, raf: 0, t: 0, last: 0, phase: 'intro', i: -1, dur: 0, plan: null, cam: null, list: [], heat: null, sig: '', parts: [], seen: -2 };
 function windStations() {
   return (D.wx || []).map((w, i) => { const c = w && w.current; return c && ST[i] ? { name: ST[i].name, atoll: ST[i].atoll, lat: ST[i].lat, lon: ST[i].lon, kt: c.wind_speed_10m, g: c.wind_gusts_10m, dir: c.wind_direction_10m } : null; }).filter(x => x && num(x.kt) != null);
-}
-function windProj(W, H) {   // fit the overview box, same scale both ways
-  const OB = TV.overview_box || [72.6, -1.0, 73.8, 7.3], padX = W * 0.12, padY = H * 0.08;
-  const sc = Math.min((W - padX * 2) / (OB[2] - OB[0]), (H - padY * 2) / (OB[3] - OB[1])), cx = (OB[0] + OB[2]) / 2, cy = (OB[1] + OB[3]) / 2;
-  return { x: lon => W / 2 + (lon - cx) * sc, y: lat => H / 2 - (lat - cy) * sc, lon: x => cx + (x - W / 2) / sc, lat: y => cy - (y - H / 2) / sc };
 }
 function windAt(S, lat, lon) {   // inverse-distance blend of the station winds, as a vector (east, north) in knots
   let u = 0, v = 0, ws = 0;
   for (const s of S) { const d2 = (s.lat - lat) ** 2 + (s.lon - lon) ** 2 + 0.02, w = 1 / d2, h = rad(s.dir + 180); u += Math.sin(h) * s.kt * w; v += Math.cos(h) * s.kt * w; ws += w; }
   return ws ? [u / ws, v / ws] : [0, 0];
 }
-function windFrame() {
-  const cv = $('windCv'); if (!cv) return;
-  const resized = fitCanvas(cv), W = cv.width, H = cv.height, c = cv.getContext('2d'), S = windStations(), P = windProj(W, H);
-  if (!WIND.trail || resized) { WIND.trail = document.createElement('canvas'); WIND.trail.width = W; WIND.trail.height = H; WIND.parts = []; }
-  const sig = S.map(s => s.kt + '/' + s.dir).join(',') + W + 'x' + H;
-  if (sig !== WIND.sig) {   // a coarse grid of wind vectors, worked out once per update
-    WIND.sig = sig; const gx = 24, gy = 32, F = [];
-    for (let j = 0; j <= gy; j++) for (let i = 0; i <= gx; i++) F.push(S.length ? windAt(S, P.lat(j * H / gy), P.lon(i * W / gx)) : [0, 0]);
-    WIND.field = { gx, gy, F };
+const lat0 = y => deg(Math.atan(Math.sinh(Math.PI * (1 - 2 * y / 256))));   // world y at zoom 0 back to latitude
+const lon0 = x => x / 256 * 360 - 180;
+// thermal camera colours (an "inferno" ramp): black-purple for calm, through red and orange, to near-white for strong wind
+const IRP = ['#000004', '#1b0c41', '#4a0c6b', '#781c6d', '#a52c60', '#cf4446', '#ed6925', '#fb9b06', '#f7d13d', '#fcffa4'];
+const IRLUT = (() => { const c = document.createElement('canvas'); c.width = 256; c.height = 1; const x = c.getContext('2d'), g = x.createLinearGradient(0, 0, 256, 0); IRP.forEach((h, i) => g.addColorStop(i / (IRP.length - 1), h)); x.fillStyle = g; x.fillRect(0, 0, 256, 1); return x.getImageData(0, 0, 256, 1).data; })();
+const hsh = (x, y) => { const s = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return s - Math.floor(s); };
+function vnoise(x, y) { const xi = Math.floor(x), yi = Math.floor(y), xf = x - xi, yf = y - yi, u = xf * xf * (3 - 2 * xf), v = yf * yf * (3 - 2 * yf);
+  const a = hsh(xi, yi), b = hsh(xi + 1, yi), c = hsh(xi, yi + 1), d = hsh(xi + 1, yi + 1); return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v; }
+function wirHeat(S) {   // the heat picture, worked out once per weather update over the whole country, in map coordinates
+  const sig = S.map(s => s.kt + '/' + s.dir).join(','); if (WIR.heat && WIR.sig === sig) return WIR.heat;
+  const B = WIRC().box || [71.0, -2.6, 75.6, 8.9], mx = WIRC().max_kt || 30, a = W0(B[0], B[3]), b = W0(B[2], B[1]);
+  const w = PHONE() ? 150 : 220, h = Math.round(w * (b.y - a.y) / (b.x - a.x)), cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+  const x = cv.getContext('2d'), im = x.createImageData(w, h), d = im.data;
+  for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
+    const lon = lon0(a.x + (i + .5) / w * (b.x - a.x)), lat = lat0(a.y + (j + .5) / h * (b.y - a.y)), [u, v] = S.length ? windAt(S, lat, lon) : [0, 0];
+    const n = vnoise(i / 9, j / 9) * .6 + vnoise(i / 3.5, j / 3.5) * .4, k = Math.max(0, Math.min(255, Math.round((Math.hypot(u, v) / mx * .92 + (n - .5) * .12) * 255))), o = (j * w + i) * 4;
+    d[o] = IRLUT[k * 4]; d[o + 1] = IRLUT[k * 4 + 1]; d[o + 2] = IRLUT[k * 4 + 2]; d[o + 3] = 255;
   }
-  const n = PHONE() ? 260 : 520, sp = Math.min(W, H) * 0.00055, fd = WIND.field;
-  while (WIND.parts.length < n) WIND.parts.push({ x: Math.random() * W, y: Math.random() * H, a: Math.random() * 90 });
-  const t = WIND.trail.getContext('2d');
-  t.globalCompositeOperation = 'destination-out'; t.fillStyle = 'rgba(0,0,0,.075)'; t.fillRect(0, 0, W, H); t.globalCompositeOperation = 'source-over';
-  t.lineWidth = Math.max(1, W / 700); t.lineCap = 'round';
-  for (const p of WIND.parts) {
-    const i = Math.max(0, Math.min(fd.gx, Math.round(p.x / W * fd.gx))), j = Math.max(0, Math.min(fd.gy, Math.round(p.y / H * fd.gy))), [u, v] = fd.F[j * (fd.gx + 1) + i];
-    const kt = Math.hypot(u, v), nx = p.x + u * sp, ny = p.y - v * sp;
-    t.strokeStyle = ktCol(kt); t.globalAlpha = 0.75; t.beginPath(); t.moveTo(p.x, p.y); t.lineTo(nx, ny); t.stroke();
-    p.x = nx; p.y = ny; p.a++;
-    if (p.a > 90 || p.x < 0 || p.x > W || p.y < 0 || p.y > H) { p.x = Math.random() * W; p.y = Math.random() * H; p.a = 0; }
+  x.putImageData(im, 0, 0); WIR.heat = { cv, a, b }; WIR.sig = sig; return WIR.heat;
+}
+// draw one map layer for any camera (same tiles and cache as the island tour)
+function mapLayer(c, cam, r, src, moving, alpha = 1) {
+  const W = c.canvas.width, H = c.canvas.height, zr = cam.z + Math.log2(r), tz = Math.max(2, Math.min(17, moving ? Math.floor(zr - 0.4) : Math.round(zr)));
+  const sc = 2 ** (zr - tz), x0 = cam.x * 2 ** tz - W / 2 / sc, y0 = cam.y * 2 ** tz - H / 2 / sc, sz = 256 * sc; c.globalAlpha = alpha;
+  for (let tx = Math.floor(x0 / 256); tx <= Math.floor((x0 + W / sc) / 256); tx++) for (let ty = Math.floor(y0 / 256); ty <= Math.floor((y0 + H / sc) / 256); ty++) {
+    const dx = (tx * 256 - x0) * sc, dy = (ty * 256 - y0) * sc, t = tileGet(tz, tx, ty, true, src);
+    if (t && t.ok) { c.drawImage(t.im, dx, dy, sz + .6, sz + .6); continue; }
+    for (let k = 1; k <= 6 && tz - k >= 1; k++) { const p = tileGet(tz - k, tx >> k, ty >> k, k <= 2, src); if (!p || !p.ok) continue; const sub = 256 / 2 ** k; c.drawImage(p.im, (tx - ((tx >> k) << k)) * sub, (ty - ((ty >> k) << k)) * sub, sub, sub, dx, dy, sz + .6, sz + .6); break; }
   }
-  t.globalAlpha = 1;
-  c.clearRect(0, 0, W, H); c.drawImage(WIND.trail, 0, 0);
-  const fs = Math.max(11, Math.min(W, H) * 0.028);
-  c.fillStyle = 'rgba(226,232,240,.35)'; STOPS.forEach(s => { c.beginPath(); c.arc(P.x(s.lon), P.y(s.lat), fs * 0.18, 0, 7); c.fill(); });
-  S.forEach(s => {   // each station: an arrow pointing where the wind blows to, and its speed
-    const x = P.x(s.lon), y = P.y(s.lat), h = rad(s.dir + 180), L = fs * 1.6;
-    c.save(); c.translate(x, y); c.rotate(h); c.fillStyle = ktCol(s.kt); c.beginPath(); c.moveTo(0, -L); c.lineTo(L * 0.42, -L * 0.2); c.lineTo(L * 0.14, -L * 0.2); c.lineTo(L * 0.14, L * 0.6); c.lineTo(-L * 0.14, L * 0.6); c.lineTo(-L * 0.14, -L * 0.2); c.lineTo(-L * 0.42, -L * 0.2); c.closePath(); c.fill(); c.restore();
-    c.font = `700 ${fs}px ${getComputedStyle(document.body).fontFamily}`; c.textBaseline = 'middle'; c.fillStyle = '#fff'; c.shadowColor = 'rgba(0,0,0,.8)'; c.shadowBlur = 4;
-    c.fillText(`${s.name} ${Math.round(s.kt)} kt`, x + L * 0.9, y); c.shadowBlur = 0;
+  c.globalAlpha = 1;
+}
+const camPt = (cam, r, W, H) => (lon, lat) => { const p = W0(lon, lat), k = 2 ** cam.z * r; return [(p.x - cam.x) * k + W / 2, (p.y - cam.y) * k + H / 2]; };
+function fullSize(cv) { const r = Math.min(PHONE() ? 1 : 1.25, devicePixelRatio || 1), w = innerWidth, h = innerHeight; if (cv.width !== Math.round(w * r) || cv.height !== Math.round(h * r)) { cv.width = Math.round(w * r); cv.height = Math.round(h * r); } return { r, w, h }; }
+function wirTargets() {
+  const S = windStations().sort((a, b) => b.lat - a.lat), m = Math.max(2, WIRC().max_targets || 6); if (S.length <= m) return S;
+  return [...Array(m)].map((_, k) => S[Math.round(k * (S.length - 1) / (m - 1))]);
+}
+const wirHold = () => PHONE() ? (WIRC().hold_ms_phone || 6500) : (WIRC().hold_ms_tv || 5200);
+const wirFly = () => WIRC().fly_ms || 2600, WIR_INTRO = 2400;
+const wirDur = () => WIR_INTRO + Math.max(1, Math.min(Math.max(2, WIRC().max_targets || 6), windStations().length || 6)) * (wirFly() + wirHold()) + 900;
+function wirOverview(w, h) {
+  const OB = TV.overview_box || [72.6, -1.0, 73.8, 7.3], a = W0(OB[0], OB[3]), b = W0(OB[2], OB[1]), z = Math.log2(Math.min(w * .8 / (b.x - a.x), h * .78 / (b.y - a.y)));
+  return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 + (h * .02) / 2 ** z, z };
+}
+function wirCam(s, w, h) {   // the station sits right of the card on a TV, above it on a phone
+  const p = W0(s.lon, s.lat), z = Math.log2(w * 40075 / (256 * (WIRC().view_km || (PHONE() ? 70 : 110)))), fx = h > w ? .5 : .63, fy = h > w ? .36 : .45;
+  return { x: p.x - (fx - .5) * w / 2 ** z, y: p.y - (fy - .5) * h / 2 ** z, z };
+}
+function wirUse(kt, g) {   // what this wind suits, from the settings (tv.wind_uses)
+  const U = cfg('tv.wind_uses', [{ label: 'Swimming and snorkelling', max: 12 }, { label: 'Fishing trips', max: 16 }, { label: 'Sailing and windsurfing', min: 10, max: 25 }, { label: 'Kitesurfing', min: 12, max: 30 }, { label: 'Ferries and speedboats', max: 20, warn_above: 20, warn: 'Rough for small boats' }]);
+  return U.map(u => { const ok = kt >= (u.min || 0) && kt <= (u.max == null ? 99 : u.max) && (u.max_gust == null || !(g > u.max_gust));
+    if (!ok && u.warn_above != null && kt > u.warn_above) return `<span class="warn">${esc(u.warn || u.label)}</span>`;
+    return `<span class="${ok ? '' : 'no'}">${esc(u.label)}</span>`; }).join('');
+}
+const dms = (v, p, n) => { const a = Math.abs(v), d = Math.floor(a), m = Math.round((a - d) * 60); return `${p2(d)}°${p2(m)}'${v >= 0 ? p : n}`; };
+function wirCard(i) {
+  const box = $('wirCard'), L = WIR.list; if (!box || WIR.seen === i) return; WIR.seen = i;
+  if (i < 0) {
+    const top = L.slice().sort((a, b) => b.kt - a.kt)[0];
+    box.innerHTML = `<div class="wc-k">Scanning ${L.length} stations</div><div class="wc-n">Wind across the Maldives</div>` + (top ? `<div class="wc-s">Strongest now: ${esc(top.name)}, ${Math.round(top.kt)} kt from the ${dirWord(top.dir)}.</div>` : '<div class="wc-s">Wind readings are loading.</div>');
+  } else {
+    const s = L[i];
+    box.innerHTML = `<div class="wc-k">Target ${i + 1} of ${L.length} · ${esc(s.atoll)} Atoll</div><div class="wc-n">${esc(s.name)}</div>
+      <div class="wc-m"><div class="wc-v">${Math.round(s.kt)}<small>kt</small></div><div class="wc-d">from the ${dirWord(s.dir)}<div class="wc-s" style="margin:0">gusts ${r0(s.g)} kt · ${esc(beaufort(s.kt))}</div></div></div>
+      <div class="wc-use">${wirUse(s.kt, s.g)}</div>`;
+  }
+  box.classList.remove('in'); void box.offsetWidth; box.classList.add('in');
+  $('wirTgt').textContent = i < 0 ? 'SCAN' : `TGT ${i + 1}/${L.length} · ${L[i].name.toUpperCase()}`;
+  $('wirPos').textContent = i < 0 ? `${L.length} STATIONS` : `${dms(L[i].lat, 'N', 'S')} ${dms(L[i].lon, 'E', 'W')}`;
+}
+function wirNext() {
+  const { w, h } = fullSize($('wirCv'));
+  if (WIR.i + 1 >= WIR.list.length) { WIR.phase = 'end'; WIR.t = 0; WIR.dur = 1e9; return; }
+  WIR.phase = 'fly'; WIR.t = 0; WIR.plan = flyPlan(WIR.cam, wirCam(WIR.list[WIR.i + 1], w, h), w); WIR.dur = wirFly(); $('wirCard').classList.remove('in'); $('wirX').classList.remove('on');
+}
+function wirFrame(ts) {
+  if (!WIR.on) return;
+  const cv = $('wirCv'), { r, w, h } = fullSize(cv), c = cv.getContext('2d'), W = cv.width, H = cv.height;
+  const dt = Math.min(100, ts - (WIR.last || ts)); WIR.last = ts; if (!paused) WIR.t += dt;
+  const f = Math.min(1, WIR.t / WIR.dur);
+  if (WIR.phase === 'fly') { WIR.cam = WIR.plan.at(ease(f)); if (f >= 1) { WIR.i++; WIR.phase = 'hold'; WIR.t = 0; WIR.dur = wirHold(); wirCard(WIR.i); } }
+  else if (f >= 1 && WIR.phase !== 'end') wirNext();
+  const cam = WIR.cam, S = windStations(), heat = wirHeat(S), P = camPt(cam, r, W, H), k = 2 ** cam.z * r, moving = WIR.phase === 'fly';
+  // 1. the heat picture of the wind
+  c.globalCompositeOperation = 'source-over'; c.fillStyle = '#05010f'; c.fillRect(0, 0, W, H);
+  c.imageSmoothingEnabled = true; c.imageSmoothingQuality = 'high';
+  c.drawImage(heat.cv, (heat.a.x - cam.x) * k + W / 2, (heat.a.y - cam.y) * k + H / 2, (heat.b.x - heat.a.x) * k, (heat.b.y - heat.a.y) * k);
+  // 2. the islands and reefs from satellite imagery, as brightness only, so land glows like warm ground in a thermal camera
+  c.globalCompositeOperation = 'luminosity'; mapLayer(c, cam, r, ESRI, moving, WIRC().land_mix || .5);
+  c.globalCompositeOperation = 'screen'; mapLayer(c, cam, r, ESRI, moving, .22);
+  // 3. moving streaks along the wind
+  c.globalCompositeOperation = 'lighter'; c.lineCap = 'round';
+  const n = PHONE() ? 170 : 360, vx0 = cam.x - W / 2 / k, vy0 = cam.y - H / 2 / k, sp = Math.min(W, H) * .0011 * (dt / 16.7), len = Math.min(W, H) * .0034;
+  while (WIR.parts.length < n) WIR.parts.push({ x: vx0 + Math.random() * W / k, y: vy0 + Math.random() * H / k, a: Math.random() * 120 | 0, life: 80 + Math.random() * 80 });
+  c.lineWidth = Math.max(1.2, W / 900);
+  for (const p of WIR.parts) {
+    const [u, v] = S.length ? windAt(S, lat0(p.y), lon0(p.x)) : [0, 0], kt = Math.hypot(u, v), sx = (p.x - cam.x) * k + W / 2, sy = (p.y - cam.y) * k + H / 2;
+    const fade = Math.min(1, p.a / 20, (p.life - p.a) / 20), m = kt / (WIRC().max_kt || 30);
+    c.strokeStyle = `rgba(255,${Math.round(214 + 40 * m)},${Math.round(150 + 100 * m)},${(.18 + .5 * Math.min(1, m)) * Math.max(0, fade)})`;
+    c.beginPath(); c.moveTo(sx, sy); c.lineTo(sx - u * len, sy + v * len); c.stroke();
+    if (!paused) { p.x += u * sp / k; p.y -= v * sp / k; p.a++; }
+    if (p.a > p.life || sx < -40 || sy < -40 || sx > W + 40 || sy > H + 40) { p.x = vx0 + Math.random() * W / k; p.y = vy0 + Math.random() * H / k; p.a = 0; }
+  }
+  // 4. every station: a ring and its reading, the target brightest
+  c.globalCompositeOperation = 'source-over'; const fs = Math.round(Math.max(11, Math.min(w, h) * .017) * r);
+  c.font = `700 ${fs}px "JetBrains Mono",monospace`; c.textBaseline = 'middle';
+  S.forEach(s => { const [x, y] = P(s.lon, s.lat); if (x < -80 || y < -40 || x > W + 80 || y > H + 40) return;
+    const me = WIR.list[WIR.i] && WIR.list[WIR.i].name === s.name && WIR.phase === 'hold';
+    c.strokeStyle = me ? '#fef3c7' : 'rgba(254,243,199,.7)'; c.lineWidth = 1.6 * r; c.beginPath(); c.arc(x, y, (me ? 7 : 4.5) * r, 0, 7); c.stroke();
+    if (!me) { c.fillStyle = 'rgba(0,0,0,.6)'; c.fillText(`${s.name.toUpperCase()} ${Math.round(s.kt)}KT`, x + 9 * r + 1, y + 1); c.fillStyle = '#fef3c7'; c.fillText(`${s.name.toUpperCase()} ${Math.round(s.kt)}KT`, x + 9 * r, y); }
   });
+  const T = WIR.list[WIR.i], X = $('wirX');
+  if (T && WIR.phase === 'hold') { const [x, y] = P(T.lon, T.lat); X.style.transform = `translate(${x / r}px,${y / r}px)`; X.classList.add('on'); }
+  $('wirClk').textContent = `${hhmm(Date.now())} ${TZL}`;
+  WIR.raf = requestAnimationFrame(wirFrame);
 }
-function renderWind() {
-  const S = windStations(), c = cur(MI), h = D.wx && D.wx[MI] && D.wx[MI].hourly;
-  $('windLeg').innerHTML = [['under 10 kt', '#bfdbfe'], ['10–17', '#67e8f9'], ['17–25', '#fbbf24'], ['25+', '#fb7185']].map(([t, col]) => `<span><i style="background:${col}"></i>${t}</span>`).join('');
-  if (!c) { $('windInfo').innerHTML = `<div class="ik">${esc(HN)} now</div><div class="ib">${SPK}</div>`; return; }
-  let nx = '';
-  if (h && h.time) { const a = Math.max(...h.wind_speed_10m.slice(0, 12).filter(num)), g = Math.max(...h.wind_gusts_10m.slice(0, 12).filter(num)); if (isFinite(a)) nx = row('Next 12 hours', `up to ${Math.round(a)} kt, gusts to ${Math.round(g)} kt`); }
-  const top = S.slice().sort((a, b) => b.kt - a.kt).slice(0, 3), calm = S.slice().sort((a, b) => a.kt - b.kt)[0];
-  $('windInfo').innerHTML = `<div class="ik">${esc(HN)} now</div>
-    <div class="ib">${r0(c.wind_speed_10m)}<small> kt</small></div>
-    <div class="is">${esc(beaufort(c.wind_speed_10m))} from the ${dirWord(c.wind_direction_10m)}, gusts ${r0(c.wind_gusts_10m)} kt</div>
-    <div class="il">${nx}${top.map((s, i) => row(i ? '' : 'Windiest now', `${esc(s.name)} · ${compass(s.dir)} ${Math.round(s.kt)} kt, gusts ${Math.round(s.g)}`)).join('')}${calm ? row('Calmest', `${esc(calm.name)} · ${Math.round(calm.kt)} kt`) : ''}</div>
-    <p class="inote">Arrows point where the wind is blowing to. Model winds from Open-Meteo, about 10 m above the sea.</p>`;
-  windFrame();
+function playWir(on) {
+  cancelAnimationFrame(WIR.raf); WIR.on = on; if (!on) { $('wirX').classList.remove('on'); return; }
+  const { w, h } = fullSize($('wirCv'));
+  WIR.list = wirTargets(); WIR.cam = wirOverview(w, h); WIR.i = -1; WIR.phase = 'intro'; WIR.t = 0; WIR.dur = WIR_INTRO; WIR.last = 0; WIR.parts = []; WIR.seen = -2;
+  $('wirMax').textContent = `${WIRC().max_kt || 30}+ kt`; wirCard(-1);
+  WIR.raf = requestAnimationFrame(wirFrame);
 }
+function renderWind() { if (WIR.on) { WIR.list = WIR.list.length ? WIR.list : wirTargets(); } }
 
 /* SWELL: moving wave trains (main swell, second swell, wind waves) and the next two days as a graph */
 function swellNow(i) {
@@ -867,13 +1152,13 @@ function show(i) {
   SCENES.forEach((x, j) => x.classList.toggle('on', j === si));
   try { RENDER[k](); } catch (e) { console.warn('[LIVE] render', k, e); }
   fitInfo(s);
-  playSat(k === 'sat'); playTour(k === 'tour'); playViz(k);
+  playSat(k === 'sat'); playTour(k === 'tour'); playWir(k === 'wind'); playViz(k);
   $('lwTag').textContent = TAGS[k] || 'LIVE'; $('lwT').textContent = s.dataset.title;
   $('lwNext').textContent = pin ? 'held on this scene' : SCENES[(si + 1) % SCENES.length].dataset.title;
   lwSub(); lwUpd();
   const lw = $('lower'); lw.classList.remove('in'); void lw.offsetWidth; lw.classList.add('in');
   document.body.dataset.scene = k;
-  sDur = k === 'tour' ? tourDur() : DUR[k] || DEF; sLeft = sDur;
+  sDur = k === 'tour' ? tourDur() : k === 'wind' ? Math.max(DUR[k] || DEF, wirDur()) : DUR[k] || DEF; sLeft = sDur;
   const bar = $('lwBar'); bar.classList.toggle('manual', k === 'tour'); bar.style.width = ''; bar.style.animation = 'none'; void bar.offsetWidth; bar.style.animation = '';
   bar.style.setProperty('--dur', sDur + 'ms');
   schedule();
@@ -899,7 +1184,7 @@ function sky() {
 }
 const BG = { drops: [], t: 0 };
 function bgLoop() {
-  if (document.body.dataset.scene === 'tour') return setTimeout(bgLoop, 600);   // hidden behind the map: no work
+  if (/^(tour|wind|sat)$/.test(document.body.dataset.scene)) return setTimeout(bgLoop, 600);   // hidden behind the map: no work
   const cv = $('bgSky'), ctx = cv.getContext('2d'), dpr = Math.min(1.5, devicePixelRatio || 1);
   if (cv.width !== Math.round(innerWidth * dpr)) { cv.width = Math.round(innerWidth * dpr); cv.height = Math.round(innerHeight * dpr); }
   ctx.clearRect(0, 0, cv.width, cv.height);

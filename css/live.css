@@ -515,3 +515,123 @@ body.held #cPause{color:var(--amb)}
   .sv2{font-size:calc(var(--v)*2.6)}
   .sp-wheel svg{width:auto;height:96%}
 }
+
+/* ======================================================================================================
+   v8 redesign: frosted-glass cards (no solid side bars), full-screen IR wind and satellite, 3D island stops,
+   the new 24-hour chart. Everything below overrides the older rules above.
+   ====================================================================================================== */
+:root{--gl-bg:linear-gradient(150deg,rgba(255,255,255,.15) 0%,rgba(255,255,255,.055) 46%,rgba(255,255,255,.085) 100%);
+  --gl-bd:rgba(255,255,255,.2);--gl-blur:blur(20px) saturate(165%);
+  --gl-sh:inset 0 1px 0 rgba(255,255,255,.28),inset 0 -1px 0 rgba(255,255,255,.05),0 calc(var(--u)*1.2) calc(var(--u)*3.6) rgba(0,8,30,.32)}
+.panel,.nk,.atl,.sc,.wk,.tl,.trop-clear,.mt,.hub,.sw,.ir,.tour-card,.h24-card,.lw-body,.lw-side,.tv-ctl,.mus-st,.sat-time,.sat-leg,.ticker,.wir-card,.sat-card,.tour-n{
+  background:var(--gl-bg);border:1px solid var(--gl-bd);box-shadow:var(--gl-sh);backdrop-filter:var(--gl-blur);-webkit-backdrop-filter:var(--gl-blur)}
+/* side and top colour bars removed: state is shown by a soft tint and a small glowing dot instead */
+.tl,.tl.green,.tl.orange,.tour-card,.mt,.mt.warn,.sw{border-left:1px solid var(--gl-bd)!important;border-top:1px solid var(--gl-bd)!important}
+.lw-body,.lw-side{border-top:1px solid var(--gl-bd)}
+.lw-body{border-left:0}
+.tl b::before,.mt-h b::before,.sw b::before{content:'';display:inline-block;width:.55em;height:.55em;border-radius:50%;margin-right:.5em;vertical-align:.08em;background:var(--dot,#5b9dff);box-shadow:0 0 .7em var(--dot,#5b9dff)}
+.tl{--dot:#f43f5e;background:linear-gradient(150deg,rgba(244,63,94,.16),rgba(255,255,255,.05) 55%)}
+.tl.green{--dot:#10b981;background:var(--gl-bg)}
+.tl.orange{--dot:#f59e0b;background:linear-gradient(150deg,rgba(245,158,11,.16),rgba(255,255,255,.05) 55%)}
+.mt{--dot:#10b981}.mt.warn{--dot:#f59e0b;background:linear-gradient(150deg,rgba(245,158,11,.16),rgba(255,255,255,.05) 55%)}.mt.off{--dot:#64748b}
+.sw{--dot:var(--c,#5b9dff)}
+.atl.me{border-color:rgba(255,255,255,.34);background:linear-gradient(150deg,rgba(244,63,94,.2),rgba(255,255,255,.06) 55%)}
+.wk:first-child{border-color:rgba(255,255,255,.34);background:linear-gradient(150deg,rgba(91,157,255,.24),rgba(255,255,255,.06) 55%)}
+.ticker{background:linear-gradient(150deg,rgba(255,255,255,.12),rgba(255,255,255,.05));border-color:var(--gl-bd)}
+.tk-lab{border-radius:0}
+.lw-body{background:linear-gradient(90deg,rgba(255,255,255,.14),rgba(255,255,255,.06))}
+.lw-side{background:linear-gradient(90deg,rgba(255,255,255,.08),rgba(255,255,255,.12))}
+.tour-card{background:linear-gradient(150deg,rgba(255,255,255,.16),rgba(8,20,48,.38) 60%)}
+.sp-viz{background:linear-gradient(160deg,rgba(255,255,255,.1),rgba(4,16,40,.5));border:1px solid var(--gl-bd);box-shadow:var(--gl-sh)}
+.h24-strip div{background:var(--gl-bg);border-color:var(--gl-bd)}
+
+/* ---------- immersive scenes: the picture fills the whole screen behind the overlays ---------- */
+.full-cv{position:fixed;inset:0;width:100%;height:100%;z-index:0;opacity:0;visibility:hidden;transition:opacity .9s,visibility .9s;pointer-events:none;display:block}
+body[data-scene=wind] #wirCv,body[data-scene=sat] #satFull{opacity:1;visibility:visible}
+body[data-scene=wind] #bg::after,body[data-scene=sat] #bg::after{background:none}
+body[data-scene=wind]::before,body[data-scene=sat]::before{content:'';position:fixed;inset:0;z-index:1;pointer-events:none;background:radial-gradient(120% 95% at 50% 45%,transparent 58%,rgba(0,0,0,.6)),linear-gradient(180deg,rgba(0,0,0,.5),transparent 20%,transparent 68%,rgba(0,0,0,.7))}
+
+/* WIND as an infrared camera */
+.wir-fx{position:fixed;inset:0;z-index:1;pointer-events:none;opacity:0;transition:opacity .9s}
+body[data-scene=wind] .wir-fx{opacity:1}
+.wir-fx::before{content:'';position:absolute;inset:0;background:repeating-linear-gradient(0deg,rgba(0,0,0,.18) 0 1px,transparent 1px 3px);mix-blend-mode:multiply}
+.wir-fx::after{content:'';position:absolute;inset:-50%;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)' opacity='.5'/%3E%3C/svg%3E");opacity:.13;animation:grain .45s steps(4) infinite}
+@keyframes grain{0%{transform:translate(0,0)}25%{transform:translate(-3%,2%)}50%{transform:translate(2%,-3%)}75%{transform:translate(-2%,-1%)}100%{transform:translate(1%,3%)}}
+.wir-ui{position:absolute;inset:0;pointer-events:none;font-family:var(--mono)}
+.wir-hud{position:absolute;inset:0;color:#fef3c7;text-shadow:0 0 6px rgba(0,0,0,.9)}
+.wir-c{position:absolute;width:calc(var(--u)*4);height:calc(var(--u)*4);border:0 solid rgba(254,243,199,.85)}
+.wir-c.tl0{left:0;top:0;border-width:2px 0 0 2px}.wir-c.tr0{right:0;top:0;border-width:2px 2px 0 0}.wir-c.bl0{left:0;bottom:0;border-width:0 0 2px 2px}.wir-c.br0{right:0;bottom:0;border-width:0 2px 2px 0}
+.wir-tl{position:absolute;left:calc(var(--u)*1.6);top:calc(var(--u)*1.2);font-size:calc(var(--u)*1.25);letter-spacing:.12em;line-height:1.5}
+.wir-tl b{color:#fff}
+.wir-rec{display:inline-block;width:.7em;height:.7em;border-radius:50%;background:#ef4444;margin-right:.5em;vertical-align:-.05em;animation:pulse 1.1s infinite;box-shadow:0 0 .6em #ef4444}
+.wir-tr{position:absolute;right:calc(var(--u)*1.6);top:calc(var(--u)*1.2);text-align:right;font-size:calc(var(--u)*1.2);letter-spacing:.1em;line-height:1.5}
+.wir-leg{position:absolute;right:calc(var(--u)*1.6);bottom:calc(var(--u)*1.4);display:flex;align-items:center;gap:.6em;font-size:calc(var(--u)*1.1);letter-spacing:.08em}
+.wir-leg i{display:block;width:calc(var(--u)*22);height:.7em;border-radius:.3em;background:linear-gradient(90deg,#000004,#1b0c41,#4a0c6b,#781c6d,#a52c60,#cf4446,#ed6925,#fb9b06,#f7d13d,#fcffa4);border:1px solid rgba(255,255,255,.35)}
+.wir-x{position:fixed;z-index:3;left:0;top:0;width:calc(var(--u)*9);height:calc(var(--u)*9);margin:calc(var(--u)*-4.5) 0 0 calc(var(--u)*-4.5);pointer-events:none;opacity:0;transition:opacity .5s}
+body[data-scene=wind] .wir-x.on{opacity:1}
+.wir-x svg{width:100%;height:100%;overflow:visible;animation:spin 14s linear infinite}
+.wir-card{position:absolute;left:calc(var(--u)*1.6);bottom:calc(var(--u)*1.4);width:min(calc(100% - var(--u)*3.2),calc(var(--u)*46));border-radius:calc(var(--u)*1.4);padding:calc(var(--u)*1.6) calc(var(--u)*2);font-family:var(--sans);opacity:0;transform:translateY(calc(var(--u)*2));transition:opacity .6s,transform .8s cubic-bezier(.2,.8,.2,1)}
+.wir-card.in{opacity:1;transform:none}
+.wc-k{font:700 calc(var(--u)*1.2) var(--mono);letter-spacing:.14em;text-transform:uppercase;color:#fcd34d}
+.wc-n{font-size:calc(var(--u)*3.6);font-weight:800;line-height:1.05;margin:.08em 0 .2em}
+.wc-m{display:flex;align-items:baseline;gap:calc(var(--u)*1.2);flex-wrap:wrap}
+.wc-v{font-size:calc(var(--u)*6);font-weight:800;line-height:1;letter-spacing:-.02em}
+.wc-v small{font-size:.35em;color:#fde68a;margin-left:.15em}
+.wc-d{font-size:calc(var(--u)*1.9);font-weight:700}
+.wc-s{font-size:calc(var(--u)*1.45);color:#e2e8f0;margin-top:.35em}
+.wc-use{display:flex;flex-wrap:wrap;gap:.45em;margin-top:calc(var(--u)*1)}
+.wc-use span{font:700 calc(var(--u)*1.2) var(--sans);padding:.3em .75em;border-radius:999px;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.22)}
+.wc-use span.no{opacity:.55;text-decoration:line-through}
+.wc-use span.warn{background:rgba(245,158,11,.25);border-color:rgba(245,158,11,.6)}
+
+/* SATELLITE, full screen */
+.sat-ui{position:absolute;inset:0;pointer-events:none}
+.sat-ui .sat-time{position:absolute;top:0;left:0;transform:none;border-radius:999px;padding:.4em 1em;font-size:calc(var(--u)*1.35)}
+.sat-ui .sat-leg{position:absolute;left:50%;bottom:calc(var(--u)*.6);transform:translateX(-50%);border-radius:calc(var(--u)*1);padding:.5em 1.2em 2.6em}
+.sat-ui .sat-cr{position:absolute;right:0;bottom:0}
+.sat-card{position:absolute;right:0;top:0;border-radius:calc(var(--u)*1.2);padding:calc(var(--u)*1.1) calc(var(--u)*1.6);min-width:calc(var(--u)*22);opacity:0;transition:opacity .6s}
+.sat-card.in{opacity:1}
+.sat-card b{display:block;font-size:calc(var(--u)*2.4);font-weight:800}
+.sat-card span{font:700 calc(var(--u)*1.1) var(--mono);letter-spacing:.12em;text-transform:uppercase;color:var(--acc)}
+.sat-card em{display:block;font-style:normal;font-size:calc(var(--u)*1.35);color:#dbe6ff;margin-top:.2em}
+
+/* 3D island stops: the map tilts, clouds and weather play over it */
+#tourCv{transform-origin:0 0;will-change:transform}
+#isoCv{position:fixed;inset:0;width:100%;height:100%;z-index:1;pointer-events:none;opacity:0;transition:opacity .8s}
+body[data-scene=tour] #isoCv.on{opacity:1}
+
+/* NEXT 24 HOURS: one card, three bands on a shared time axis */
+.h24-card{width:100%;height:min(100%,calc(var(--u)*58));max-width:calc(var(--u)*165);border-radius:calc(var(--u)*1.6);padding:calc(var(--u)*1.4) calc(var(--u)*1.8);display:flex;flex-direction:column;min-height:0}
+.h24-card svg{flex:1;min-height:0;width:100%;display:block;overflow:visible}
+.h24 text{fill:#e8eeff;font-family:var(--sans)}
+.h24 .h-band{font:800 calc(var(--u)*1.15) var(--mono);letter-spacing:.14em;text-transform:uppercase;fill:#9fb2d6}
+.h24 .h-sep{stroke:rgba(255,255,255,.12);stroke-width:1}
+.h24 .h-grid{stroke:rgba(255,255,255,.07);stroke-width:1}
+.h24 .h-mid{stroke:rgba(253,230,138,.5);stroke-width:1.5;stroke-dasharray:4 5}
+.h24 .h-midl{fill:#fde68a;font:700 calc(var(--u)*1.05) var(--mono);letter-spacing:.1em}
+.h24 .h-time{fill:#cbd5e1;font:700 calc(var(--u)*1.2) var(--mono);text-anchor:middle}
+.h24 .h-now{fill:#fde68a}
+.h24 .h-t{font-weight:800;font-size:calc(var(--u)*1.9);text-anchor:middle;paint-order:stroke;stroke:rgba(3,10,26,.55);stroke-width:4px}
+.h24 .h-t.mx{fill:#fdba74}.h24 .h-t.mn{fill:#93c5fd}
+.h24 .h-tl{fill:none;stroke:#fb923c;stroke-width:3.5;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:1000;stroke-dashoffset:1000}
+.scene.on .h24 .h-tl{animation:draw 2.2s .2s forwards cubic-bezier(.4,0,.2,1)}
+.h24 .h-ta{opacity:0}.scene.on .h24 .h-ta{animation:fade 1s 1.2s forwards}
+.h24 .h-dot{fill:#fff;stroke:#fb923c;stroke-width:3}
+.h24 .h-bar{fill:#60a5fa;transform-box:fill-box;transform-origin:bottom;transform:scaleY(0)}
+.scene.on .h24 .h-bar{animation:grow .7s forwards;animation-delay:var(--d)}
+.h24 .h-bart{fill:#bfdbfe;font:700 calc(var(--u)*1.1) var(--mono);text-anchor:middle}
+.h24 .h-mm{fill:#93c5fd;font:600 calc(var(--u)*.95) var(--mono);text-anchor:middle}
+.h24 .h-arr{transition:transform 1s}
+.h24 .h-kt{font:800 calc(var(--u)*1.35) var(--sans);text-anchor:middle}
+.h24 .h-gu{fill:#9fb2d6;font:600 calc(var(--u)*.95) var(--mono);text-anchor:middle}
+.h24 .h-ax{fill:#7f93b8;font:600 calc(var(--u)*.95) var(--mono);text-anchor:end}
+@media (orientation:portrait){
+  .h24-card{padding:calc(var(--u)*1.2)}
+  .h24 .h-t{font-size:calc(var(--u)*2)}.h24 .h-time{font-size:calc(var(--u)*1.25)}.h24 .h-kt{font-size:calc(var(--u)*1.5)}
+  .wir-card{width:calc(100% - var(--u)*3.2)}
+  .wc-v{font-size:calc(var(--u)*5.4)}
+  .wir-tr{display:none}
+  .wir-leg{left:calc(var(--u)*1.6);right:auto;top:calc(var(--u)*6.4);bottom:auto}.wir-leg i{width:calc(var(--u)*18)}
+  .sat-card{left:0;right:auto;top:calc(var(--u)*4.4)}
+  .sat-ui .sat-leg{width:100%}
+}
