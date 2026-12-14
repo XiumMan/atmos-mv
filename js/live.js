@@ -714,16 +714,19 @@ function dioSprites() {
 const mpp0 = lat => 156543.034 * Math.cos(rad(lat));   // metres per world pixel at zoom 0
 function dioGet(s) {   // the island model for a stop (a promise, worked out once)
   if (!s || DIOC().enabled === false || ISOC().enabled === false) return Promise.resolve(null);
-  const key = s.lat + ',' + s.lon; if (!DIO.m.has(key)) DIO.m.set(key, dioBuild(s).catch(() => null));
+  const key = s.lat + ',' + s.lon; if (!DIO.m.has(key)) DIO.m.set(key, dioBuild(s).then(m => (dioNote(s, m ? `ok ${m.cells} cells, ${m.trees.length} trees, ${m.bld.length} buildings` : 'no land'), m)).catch(e => (dioNote(s, 'failed: ' + (e && e.name)), null)));
   return DIO.m.get(key);
 }
+const DIAG = /[?&]diag\b/.test(location.search);
+function dioNote(s, t) { if (!DIAG) return; DIO.notes = (DIO.notes || '') + ` | ${s.name}: ${t}`; document.title = 'dio' + DIO.notes; }   // ?diag shows how each island model went, in the page title
 async function dioBuild(s) {
   const Z = DIOC().zoom || 15, n = 2 ** Z, c0 = W0(s.lon, s.lat), mpp = mpp0(s.lat) / n;
   const R = Math.round((DIOC().radius_km || 1.8) * 1000 / mpp), x0 = Math.round(c0.x * n - R), y0 = Math.round(c0.y * n - R), S = 2 * R;
-  const cv = document.createElement('canvas'); cv.width = S; cv.height = S; const g = cv.getContext('2d', { willReadFrequently: true }), jobs = [];
+  const cv = document.createElement('canvas'); cv.width = S; cv.height = S; const g = cv.getContext('2d', { willReadFrequently: true }), jobs = []; let got = 0;
   for (let tx = Math.floor(x0 / 256); tx <= Math.floor((x0 + S) / 256); tx++) for (let ty = Math.floor(y0 / 256); ty <= Math.floor((y0 + S) / 256); ty++)
-    jobs.push(img(ESRI.replace('{z}', Z).replace('{x}', ((tx % n) + n) % n).replace('{y}', ty)).then(im => { if (im) g.drawImage(im, tx * 256 - x0, ty * 256 - y0); }));
-  await Promise.all(jobs);
+    jobs.push(img(ESRI.replace('{z}', Z).replace('{x}', ((tx % n) + n) % n).replace('{y}', ty) + (ESRI.includes('?') ? '&' : '?') + 'cors=1').then(im => { if (im) { g.drawImage(im, tx * 256 - x0, ty * 256 - y0); got++; } }));
+  // the picture is read with its own address (cors=1), so a copy the map already fetched without permission to read it is not reused
+  await Promise.all(jobs); if (!got) throw Object.assign(new Error('no tiles'), { name: 'NoTiles' });
   const px = g.getImageData(0, 0, S, S).data, C = 2, N = Math.floor(S / C), cls = new Uint8Array(N * N), col = new Uint8Array(N * N * 3);
   // 1. each cell of the picture: 0 sea or lagoon, 1 sand, 2 trees and bush, 3 roofs, roads and open ground
   for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
