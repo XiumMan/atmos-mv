@@ -87,7 +87,7 @@ function fishRender() {
   $('fishNote').textContent = d.note || '';
   const c = d.counts || {}, mofa = (d.sources || []).find(s => s.kind === 'fad_list');
   $('fishN').textContent = `${c.official || 0} official${c.manual ? ' · ' + c.manual + ' added' : ''}`;
-  const byKind = Object.entries(K).map(([k, v]) => { const n = d.spots.filter(s => s.kind === k).length; return n ? `${n} ${esc(v.label.toLowerCase())}${n > 1 ? 's' : ''}` : ''; }).filter(Boolean).join(', ');
+  const byKind = Object.entries(K).map(([k, v]) => { const n = d.spots.filter(s => s.kind === k).length; return n ? `${n} ${esc(v.label)}${n > 1 ? 's' : ''}` : ''; }).filter(Boolean).join(', ');
   $('fishFads').innerHTML = `${byKind}. Positions are copied from the Ministry of Fisheries' published lists${mofa && mofa.last_ok ? `, last read ${fishDate(Date.parse(mofa.last_ok))}` : ''}, and each one is checked against the square in its FAD code. Tap a dot on the map for its details.${mofa && mofa.page ? ` <a href="${esc(mofa.page)}" target="_blank" rel="noopener noreferrer" style="color:#7dd3fc">Ministry's FAD page ↗</a>` : ''}`;
   const m = d.moon || {}, se = d.season;
   $('fishMoon').innerHTML = `<div class="fish-kv"><span>Moon</span><span>${esc(m.name || '')}, ${Math.round((m.illumination || 0) * 100)}% lit</span></div>

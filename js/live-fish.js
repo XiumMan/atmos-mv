@@ -65,10 +65,6 @@
       const a = d.areas.find(x => x.id === id); if (!a) return;
       const x = g.X(a.lon - STEP / 2), y = g.Y(a.lat + STEP / 2);
       c.strokeStyle = `rgba(253,230,138,${0.55 + 0.45 * pulse})`; c.lineWidth = (2 + pulse * 1.5) * g.r; c.strokeRect(x + 2, y + 2, dx - 4, dy - 4);
-      const rr = Math.max(9 * g.r, Math.min(dx, dy) * 0.2);
-      c.fillStyle = '#fde68a'; c.beginPath(); c.arc(x + rr + 4 * g.r, y + rr + 4 * g.r, rr, 0, 7); c.fill();
-      c.fillStyle = '#0b1a36'; c.font = `800 ${Math.round(rr * 1.25)}px system-ui,sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle';
-      c.fillText(String(i + 1), x + rr + 4 * g.r, y + rr + 4 * g.r + 0.5);
     });
     // FADs (official positions)
     const K = d.kinds || {}, rd = Math.max(2.6 * g.r, Math.min(dx, dy) * 0.055) * (0.4 + 0.6 * ease);
@@ -77,6 +73,15 @@
       c.fillStyle = col; c.strokeStyle = 'rgba(2,8,23,.9)'; c.lineWidth = 1.4 * g.r;
       c.beginPath(); c.arc(x, y, rd, 0, 7); c.fill(); c.stroke();
     }
+    // rank numbers last, in the middle of each square and sized to it, so neighbouring squares don't overlap
+    top.forEach((id, i) => {
+      const a = d.areas.find(x => x.id === id); if (!a) return;
+      const cx = g.X(a.lon), cy = g.Y(a.lat), rr = Math.max(5 * g.r, Math.min(dx, dy) * 0.3);
+      c.fillStyle = '#fde68a'; c.strokeStyle = 'rgba(2,8,23,.85)'; c.lineWidth = 1.2 * g.r;
+      c.beginPath(); c.arc(cx, cy, rr, 0, 7); c.fill(); c.stroke();
+      c.fillStyle = '#0b1a36'; c.font = `800 ${Math.round(rr * 1.3)}px system-ui,sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle';
+      c.fillText(String(i + 1), cx, cy + 0.5);
+    });
   }
   function loop(now) {
     const sc = document.querySelector('.scene[data-scene="fish"]');
