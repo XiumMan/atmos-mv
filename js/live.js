@@ -802,9 +802,16 @@ async function dioBuild(s) {
     for (let v = -1; v <= 1; v++) for (let u = -1; u <= 1; u++) { const a = i + u, b = j + v; if (a < 0 || b < 0 || a >= N || b >= N) continue; const q = b * N + a; if (!seen[q] && cls[q]) { seen[q] = 1; st.push(q); } } }
   // 3. the shore, traced with marching squares between cell centres (smooth diagonals, no staircase), each piece with
   //    the direction of the sea, so the 3D view can tell which sides face the camera
+  //    Only pieces of land of a real size get a shore: specks on the reef flat would fill the sea with little walls and waves
+  const comp = new Int32Array(N * N).fill(-1), csz = [], minC = DIOC().shore_min_cells || 40;
+  for (let k0 = 0; k0 < N * N; k0++) if (cls[k0] && comp[k0] < 0) { const id = csz.length, st2 = [k0]; let z = 0; comp[k0] = id;
+    while (st2.length) { const k = st2.pop(), i = k % N, j = (k / N) | 0; z++;
+      for (let v = -1; v <= 1; v++) for (let u = -1; u <= 1; u++) { const a = i + u, b = j + v; if (a < 0 || b < 0 || a >= N || b >= N) continue; const q = b * N + a; if (comp[q] < 0 && cls[q]) { comp[q] = id; st2.push(q); } } }
+    csz.push(z); }
+  const big = (i, j) => land(i, j) && csz[comp[j * N + i]] >= minC;
   const edges = [], CX = i => (x0 + (i + .5) * C) / n, CY = j => (y0 + (j + .5) * C) / n;
   for (let j = -1; j < N; j++) for (let i = -1; i < N; i++) {
-    const q = [land(i, j), land(i + 1, j), land(i + 1, j + 1), land(i, j + 1)], kk = q[0] | q[1] << 1 | q[2] << 2 | q[3] << 3; if (!kk || kk === 15) continue;
+    const q = [big(i, j), big(i + 1, j), big(i + 1, j + 1), big(i, j + 1)], kk = q[0] | q[1] << 1 | q[2] << 2 | q[3] << 3; if (!kk || kk === 15) continue;
     const mid = [[i + .5, j], [i + 1, j + .5], [i + .5, j + 1], [i, j + .5]], cut = [];   // the square's sides that cross the shore
     for (let e = 0; e < 4; e++) if (q[e] !== q[(e + 1) % 4]) cut.push(e);
     const pairs = cut.length === 2 ? [[cut[0], cut[1]]] : [[0, 1], [2, 3]];
