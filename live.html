@@ -111,6 +111,18 @@ if (/[?&]perf\b/.test(location.search)) { window.__perf = { fcp: 0, lt: 0, ln: 0
   </section>
 
   <!-- 2b. Airports: METAR observations -->
+  <section class="scene" data-scene="moon" data-title="The moon" data-sub="Phase, moonrise and moonset">
+    <div class="moon-wrap">
+      <div class="moon-glb"><canvas id="moonCv" aria-label="The moon tonight"></canvas></div>
+      <div class="moon-info">
+        <div class="moon-h"><div class="sn" id="moonK">Moon phase</div><div class="moon-n" id="moonN"><i class="sk sk-w6"></i></div><div class="ss" id="moonS"></div></div>
+        <div class="moon-cards" id="moonCards"></div>
+        <div class="moon-strip" id="moonStrip"></div>
+        <div class="moon-cr mono" id="moonCr"></div>
+      </div>
+    </div>
+  </section>
+
   <section class="scene" data-scene="metar" data-title="At the airports" data-sub="Observed now: airport weather reports (METAR)">
     <div class="mt-grid" id="mtGrid"><div class="mt sk-card"></div><div class="mt sk-card"></div><div class="mt sk-card"></div><div class="mt sk-card"></div><div class="mt sk-card"></div></div>
   </section>

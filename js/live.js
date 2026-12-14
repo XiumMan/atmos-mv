@@ -247,6 +247,122 @@ function renderSea() {
       <div class="ss mono">Sea ${r1(s.sea_surface_temperature)}°C · up to ${r1(Math.max(...(dmax || [NaN]).filter(num)))} m in 48 h</div></div>`;
   }).join('');
 }
+/* ---------------- the moon and the sun: NASA pictures drawn as globes ----------------
+   Moon: NASA's CGI Moon Kit colour map (LRO, 2025), wrapped on a sphere and lit for the real phase (SunCalc), with the
+   moon's own way of reflecting light (Lommel-Seeliger), so the full moon stays bright to its edge. Sun: the latest
+   SDO/HMI picture from the build. Both public domain; the build fetches them (vite.config.ts). Without them a plain
+   moon and sun are drawn. Settings (atmos_settings tv): moon_real_sky (true: no moon when it is below the horizon),
+   moon_place ([lat, lon], default home), space_hd_px (2048: the moon map's width on TVs; phones use 1024). */
+const SPC = { t: 0, px: null, w: 0, h: 0, sun: null, cache: new Map(), onload: null };
+function spaceLoad() {
+  if (SPC.t) return; SPC.t = 1;
+  const m = new Image(); m.decoding = 'async';
+  m.onload = () => { const w = Math.min(m.width, PHONE() ? 1024 : (TV.space_hd_px || 2048)), h = w / 2, cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+    const x = cv.getContext('2d', { willReadFrequently: true }); x.drawImage(m, 0, 0, w, h); try { SPC.px = x.getImageData(0, 0, w, h).data; SPC.w = w; SPC.h = h; SPC.cache.clear(); } catch (_) {} if (SPC.onload) SPC.onload(); };
+  m.src = 'img/space/moon.jpg?v=__BUILD__';
+  const s = new Image(); s.decoding = 'async'; s.onload = () => { SPC.sun = s; SPC.cache.clear(); }; s.src = 'img/space/sun.jpg?v=__BUILD__';
+}
+const MPL = () => { const p = TV.moon_place; return Array.isArray(p) && p.length === 2 ? { lat: +p[0], lon: +p[1] } : MALE; };
+function moonNow(d = new Date()) {
+  const S = window.SunCalc; if (!S) return null;
+  const il = S.getMoonIllumination(d), P = MPL(), pos = S.getMoonPosition(d, P.lat, P.lon);
+  return { f: il.fraction, p: il.phase, ang: il.angle, z: il.angle - pos.parallacticAngle, alt: pos.altitude, wax: il.phase < .5 };
+}
+const PHASES = ['New moon', 'Waxing crescent', 'First quarter', 'Waxing gibbous', 'Full moon', 'Waning gibbous', 'Last quarter', 'Waning crescent'];
+const phaseName = p => PHASES[Math.floor(((p + 1 / 16) % 1) * 8)];
+// The moon as a globe, S pixels across. ph: phase 0..1 (0 new, .5 full). a: where the lit side points on screen
+// (radians; 0 right, PI left, y down). The result is cached by size, phase and angle.
+function moonGlobe(S, ph, a) {
+  S = Math.max(8, Math.round(S)); const key = `${S}|${ph.toFixed(3)}|${a.toFixed(2)}|${SPC.px ? 1 : 0}`;
+  let cv = SPC.cache.get(key); if (cv) return cv;
+  cv = document.createElement('canvas'); cv.width = cv.height = S;
+  const x = cv.getContext('2d'), id = x.createImageData(S, S), o = id.data, r = S / 2;
+  const e = ph * 2 * Math.PI, sn = Math.abs(Math.sin(e)), Lx = Math.cos(a) * sn, Ly = Math.sin(a) * sn, Lz = -Math.cos(e);
+  const T = SPC.px, tw = SPC.w, th = SPC.h, PI2 = 2 * Math.PI;
+  for (let j = 0; j < S; j++) {
+    const ny = (j + .5 - r) / r;
+    for (let i = 0; i < S; i++) {
+      const nx = (i + .5 - r) / r, q = nx * nx + ny * ny; if (q > 1) continue;
+      const nz = Math.sqrt(1 - q), mu0 = nx * Lx + ny * Ly + nz * Lz;
+      let L = mu0 > 0 ? Math.min(1.25, 2 * mu0 / (mu0 + nz + 1e-3)) : 0;
+      L *= Math.min(1, Math.max(0, (mu0 + .015) / .07));   // a soft line between day and night
+      L = L * 1.32 + (TV.moon_earthshine ?? .09);           // earthshine on the dark side
+      let R = 168, G = 166, B = 160;
+      if (T) { const lon = Math.atan2(nx, nz), lat = Math.asin(-ny), u = Math.min(tw - 1, ((lon / PI2 + .5) * tw) | 0), v = Math.min(th - 1, ((.5 - lat / Math.PI) * th) | 0), k = (v * tw + u) * 4; R = T[k]; G = T[k + 1]; B = T[k + 2]; }
+      const p = (j * S + i) * 4, edge = Math.min(1, (1 - Math.sqrt(q)) * r * 1.4);
+      o[p] = Math.min(255, R * L); o[p + 1] = Math.min(255, G * L); o[p + 2] = Math.min(255, B * L * 1.02); o[p + 3] = 255 * edge;
+    }
+  }
+  x.putImageData(id, 0, 0);
+  if (SPC.cache.size > 40) SPC.cache.delete(SPC.cache.keys().next().value);
+  SPC.cache.set(key, cv); return cv;
+}
+// the lit side's direction as seen in the sky here: SunCalc gives the bright limb's angle from the zenith, anticlockwise
+const skyLimb = m => Math.atan2(-Math.cos(m.z), -Math.sin(m.z));
+function sunDisc(S) {
+  S = Math.max(8, Math.round(S)); const key = `sun|${S}|${SPC.sun ? 1 : 0}`; let cv = SPC.cache.get(key); if (cv) return cv;
+  cv = document.createElement('canvas'); cv.width = cv.height = S; const x = cv.getContext('2d'), r = S / 2;
+  x.beginPath(); x.arc(r, r, r, 0, 7); x.clip();
+  if (SPC.sun) { const k = TV.sun_disc_ratio || .941, D = S / k; x.drawImage(SPC.sun, r - D / 2, r - D / 2, D, D);
+    // the picture is the sun's deep orange in the telescope's filter: lift it towards the white-gold it looks through air,
+    // keeping its spots and its darker edge
+    try { const d = x.getImageData(0, 0, S, S), o = d.data, w = TV.sun_whiten ?? .65;
+      for (let j = 0; j < S; j++) for (let i = 0; i < S; i++) { const q = ((i - r) ** 2 + (j - r) ** 2) / (r * r); if (q > 1) continue; const a = w * (1 - .45 * q), k = (j * S + i) * 4;
+        o[k] += (255 - o[k]) * a; o[k + 1] += (250 - o[k + 1]) * a; o[k + 2] += (225 - o[k + 2]) * a * .9; }
+      x.putImageData(d, 0, 0); } catch (_) {} }
+  else { const g = x.createRadialGradient(r, r, 0, r, r, r); g.addColorStop(0, '#fffbe8'); g.addColorStop(.75, '#ffd77a'); g.addColorStop(1, '#f59e0b'); x.fillStyle = g; x.fillRect(0, 0, S, S); }
+  SPC.cache.set(key, cv); return cv;
+}
+
+/* the moon phase scene: the moon tonight as a globe, its phase, moonrise and moonset, and the next four main phases.
+   All calculated (SunCalc) for TV.moon_place, default home. The Islamic date is calculated (Umm al-Qura); the
+   official month in the Maldives starts with the moon sighting, so it can differ by a day. */
+function moonEvents(t0, days = 31) {   // the next new moon, first quarter, full moon and last quarter after t0
+  const S = window.SunCalc, ph = t => S.getMoonIllumination(new Date(t)).phase, out = [];
+  [0, .25, .5, .75].forEach(k => {
+    const f = t => ((ph(t) - k + 1.5) % 1) - .5;
+    let a = t0, fa = f(a);
+    for (let t = t0 + 3 * 3600e3; t < t0 + days * 864e5; t += 3 * 3600e3) {
+      const ft = f(t); if (fa < 0 && ft >= 0 && ft - fa < .2) { let lo = t - 3 * 3600e3, hi = t; for (let i = 0; i < 18; i++) { const m = (lo + hi) / 2; if (f(m) < 0) lo = m; else hi = m; } out.push({ k, t: hi }); break; }
+      a = t; fa = ft;
+    }
+  });
+  return out.sort((x, y) => x.t - y.t);
+}
+function moonRiseSet(t0) {   // the next moonrise and moonset after t0, within 30 hours
+  const S = window.SunCalc, P = MPL(), h0 = .133 * Math.PI / 180, alt = t => S.getMoonPosition(new Date(t), P.lat, P.lon).altitude - h0, res = {};
+  let a = t0, fa = alt(a);
+  for (let t = t0 + 600e3; t < t0 + 30 * 3600e3 && !(res.rise && res.set); t += 600e3) {
+    const ft = alt(t);
+    if ((fa < 0) !== (ft < 0)) { let lo = a, hi = t; for (let i = 0; i < 12; i++) { const m = (lo + hi) / 2; if ((alt(m) < 0) === (fa < 0)) lo = m; else hi = m; } res[fa < 0 ? 'rise' : 'set'] = res[fa < 0 ? 'rise' : 'set'] || hi; }
+    a = t; fa = ft;
+  }
+  return res;
+}
+const dayMon = t => { const d = mvt(t); return `${DAYS[d.getUTCDay()]} ${d.getUTCDate()} ${MON[d.getUTCMonth()]}`; };
+function hijri(t) { try { return new Intl.DateTimeFormat('en-u-ca-islamic-umalqura', { day: 'numeric', month: 'long', year: 'numeric', timeZone: TV.moon_tz || 'Indian/Maldives' }).format(new Date(t)); } catch (_) { return ''; } }
+function renderMoon() {
+  spaceLoad(); SPC.onload = () => { const s = SCENES[si]; if (s && s.dataset.scene === 'moon') renderMoon(); };
+  const m = moonNow(), cv = $('moonCv'); if (!m || !cv) { $('moonN').textContent = 'Moon data unavailable'; return; }
+  const now = Date.now(), r = Math.min(2, devicePixelRatio || 1), box = cv.getBoundingClientRect(), S = Math.round(Math.max(120, box.width || 300) * r);
+  cv.width = cv.height = S; const x = cv.getContext('2d'); x.drawImage(moonGlobe(S, m.p, m.wax ? 0 : Math.PI), 0, 0);
+  const age = m.p * 29.53, rs = moonRiseSet(now), ev = moonEvents(now), up = m.alt > 0, H = hijri(now);
+  $('moonK').textContent = `Moon tonight · ${HN || 'Maldives'}`;
+  $('moonN').textContent = phaseName(m.p);
+  $('moonS').textContent = `${m.wax ? 'Growing towards full moon' : 'Shrinking towards new moon'}${H ? ` · ${H} (calculated)` : ''}`;
+  const card = (k, v, s, i) => `<div class="sc" style="--i:${i}"><div class="sn">${k}</div><div class="sv">${v}</div><div class="ss">${s}</div></div>`;
+  $('moonCards').innerHTML = [
+    card('Lit', `${Math.round(m.f * 100)}%`, 'of the face we see', 0),
+    card('Age', `${age.toFixed(1)} d`, 'days since new moon', 1),
+    card('Moonrise', rs.rise ? hhmm(rs.rise) : '—', rs.rise ? `${dayMon(rs.rise)} ${TZL}` : 'not in the next day', 2),
+    card('Moonset', rs.set ? hhmm(rs.set) : '—', rs.set ? `${dayMon(rs.set)} ${TZL}` : 'not in the next day', 3)
+  ].join('');
+  const PN = { 0: 'New moon', .25: 'First quarter', .5: 'Full moon', .75: 'Last quarter' }, mr = Math.round(r * 60);
+  $('moonStrip').innerHTML = ev.map((e, i) => `<div class="mp" style="--i:${i + 4}"><canvas data-k="${e.k}"></canvas><div><b>${PN[e.k]}</b><span>${dayMon(e.t)}</span><span>${hhmm(e.t)} ${TZL}</span></div></div>`).join('');
+  $('moonStrip').querySelectorAll('canvas').forEach(c => { const k = +c.dataset.k; c.width = c.height = mr; c.getContext('2d').drawImage(moonGlobe(mr, k === 0 ? .03 : k, k < .5 ? 0 : Math.PI), 0, 0); });
+  $('moonCr').textContent = `${up ? 'The moon is above the horizon now. ' : ''}Calculated for ${HN || 'the Maldives'}. Moon map: NASA LRO / Scientific Visualization Studio.`;
+}
+
 /* airport observations (METAR) */
 const metarOf = id => { const m = D.metar && D.metar.find(x => x.icao === id); return m && m.t && Date.now() - m.t < cfg('alerts.tv.metar_fresh_hours', 3) * 3600e3 ? m : null; };
 const WXW = { DZ: 'drizzle', RA: 'rain', SH: 'showers', TS: 'thunderstorm', BR: 'mist', HZ: 'haze', FG: 'fog', SQ: 'squalls', FU: 'smoke', DU: 'dust', GR: 'hail', GS: 'small hail', UP: 'precipitation' };
@@ -634,16 +750,24 @@ function drawTour(moving) {
 }
 const REGIONS = () => TV.regions || [{ name: 'Northern Maldives', min_lat: 5.0 }, { name: 'Central Maldives', min_lat: 2.6, max_lat: 5.0 }, { name: 'Southern Maldives', max_lat: 2.6 }];
 function drawRegions(c, P, W, H, r, la) {
-  const R = $('stage').getBoundingClientRect(), K = $('ctl') && $('ctl').getBoundingClientRect(), ph = PHONE() || R.height < 460;
-  const sy0 = R.top * r, sy1 = Math.min(R.bottom, K && K.height ? K.top - 6 : R.bottom) * r, F = `"Plus Jakarta Sans",system-ui,sans-serif`;
+  const R = $('stage').getBoundingClientRect(), ph = PHONE() || R.height < 460;
+  const sy0 = R.top * r, sy1 = R.bottom * r, F = `"Plus Jakarta Sans",system-ui,sans-serif`;
   const fs = Math.round((ph ? 12 : Math.max(15, Math.min(24, R.height / 24))) * r), pts = STOPS.map((s, i) => { const [x, y] = P(s); return { s, i, x, y }; });
   if (!pts.length) return; const xr = Math.max(...pts.map(o => o.x)), bx = Math.min(R.right * r - fs * 10, xr + fs * (ph ? 2.2 : 3));
-  c.save(); c.globalAlpha = la; c.lineCap = 'round';
-  REGIONS().forEach(g => {
-    const L = pts.filter(o => o.s.lat >= (g.min_lat ?? -90) && o.s.lat < (g.max_lat ?? 90)); if (!L.length) return;
-    const y0 = Math.max(sy0 + fs, Math.min(...L.map(o => o.y)) - fs * .3), y1 = Math.min(sy1 - fs, Math.max(...L.map(o => o.y)) + fs * .3), me = L.some(o => o.i === TOUR.i), ym = (y0 + y1) / 2;
-    c.strokeStyle = me ? 'rgba(251,113,133,.95)' : 'rgba(191,219,254,.8)'; c.lineWidth = Math.max(1.5, 2 * r);
-    c.beginPath(); c.moveTo(bx - fs * .5, y0); c.lineTo(bx, y0); c.lineTo(bx, y1); c.lineTo(bx - fs * .5, y1); c.moveTo(bx, ym); c.lineTo(bx + fs * .6, ym); c.stroke();
+  const rows = REGIONS().map(g => {
+    const L = pts.filter(o => o.s.lat >= (g.min_lat ?? -90) && o.s.lat < (g.max_lat ?? 90)); if (!L.length) return null;
+    const y0 = Math.min(...L.map(o => o.y)) - fs * .3, y1 = Math.max(...L.map(o => o.y)) + fs * .3;
+    return { g, L, y0, y1, b0: Math.max(sy0 + fs * .5, y0), b1: Math.min(sy1 - fs * .5, y1), me: L.some(o => o.i === TOUR.i) };
+  }).filter(Boolean);
+  // labels beside their brackets, kept apart and inside the picture
+  let prev = -1e9; rows.forEach(o => { o.ym = Math.max(Math.min(Math.max((o.b0 + o.b1) / 2, sy0 + fs * 1.2), sy1 - fs * 1.4), prev + fs * 2.7); prev = o.ym; });
+  const over = rows.length ? rows[rows.length - 1].ym + fs * 1.4 - sy1 : 0; if (over > 0) rows.forEach(o => o.ym -= over);
+  c.save(); c.globalAlpha = la; c.lineCap = 'round'; c.lineJoin = 'round';
+  rows.forEach(({ g, L, b0, b1, ym, me }) => {
+    c.strokeStyle = me ? 'rgba(251,113,133,.95)' : 'rgba(191,219,254,.8)'; c.lineWidth = Math.max(1.5, 2 * r); c.beginPath();
+    if (b1 > b0) { const bm = (b0 + b1) / 2; c.moveTo(bx - fs * .5, b0); c.lineTo(bx, b0); c.lineTo(bx, b1); c.lineTo(bx - fs * .5, b1); c.moveTo(bx, bm); c.lineTo(bx + fs * .3, bm); c.lineTo(bx + fs * .7, ym); }
+    else { const toward = b0 > sy1 - fs ? 1 : -1; c.moveTo(bx + fs * .7, ym); c.lineTo(bx, ym); c.lineTo(bx, ym + toward * fs * .9); }   // its atolls are out of the picture: point their way
+    c.stroke();
     const at = L.map(o => o.s.atoll).filter(Boolean), sub = at.length > 1 ? `${at[0]} to ${at[at.length - 1]}` : at[0] || '';
     c.textAlign = 'left'; c.font = `800 ${fs}px ${F}`; c.fillStyle = 'rgba(0,0,0,.6)'; c.fillText(g.name, bx + fs * .9 + r, ym - fs * .45 + r); c.fillStyle = me ? '#fda4af' : '#f8fafc'; c.fillText(g.name, bx + fs * .9, ym - fs * .45);
     c.font = `600 ${Math.round(fs * .72)}px ${F}`; c.fillStyle = me ? '#fecdd3' : 'rgba(203,213,225,.9)'; c.fillText(`${L.length} atolls · ${sub}`, bx + fs * .9, ym + fs * .5);
@@ -1076,13 +1200,18 @@ function isoFrame(dt) {   // called by the tour every frame while it holds at an
   const SR = $('stage').getBoundingClientRect(), sx = Math.min(vw * .86, P.ox + vw * .06), sunHid = hz - vh * .1 < SR.top + Math.min(vw, vh) * .08,   // the horizon is above the picture: only the sun's glow shows, from the top
     sy = sunHid ? SR.top - Math.min(vw, vh) * .05 : hz - vh * .1,
     reveal = ISO.far.length && ISO.far[0].open ? ease(Math.min(1, Math.max(0, (TOUR.t - 1500) / 3200))) : 0;
-  if (!wet) {
-    const lit = kind === 'clear' || kind === 'partly' ? .35 + .65 * reveal : .25, R = Math.min(vw, vh) * (ISO.day ? .06 : .04);
+  const MN = ISO.day ? null : moonNow(), noMoon = !ISO.day && (!MN || (TV.moon_real_sky !== false && MN.alt < -.01) || MN.f < .02);
+  if (!wet && !noMoon) {
+    const lit = (kind === 'clear' || kind === 'partly' ? .35 + .65 * reveal : .25) * (ISO.day ? 1 : .35 + .65 * MN.f), R = Math.min(vw, vh) * (ISO.day ? .06 : .045);
     const g = c.createRadialGradient(sx, sy, 0, sx, sy, R * 7); g.addColorStop(0, ISO.day ? `rgba(255,244,214,${.9 * lit})` : `rgba(220,228,255,${.5 * lit})`); g.addColorStop(.18, ISO.day ? `rgba(255,214,140,${.45 * lit})` : `rgba(180,195,255,${.18 * lit})`); g.addColorStop(1, 'rgba(255,200,120,0)');
     c.globalCompositeOperation = 'lighter'; c.fillStyle = g; c.fillRect(sx - R * 7, sy - R * 7, R * 14, R * 14);
     if (ISO.day && reveal > .05) { c.save(); c.translate(sx, sy); c.rotate(T * .05); for (let j = 0; j < 12; j++) { c.rotate(Math.PI / 6); const L = R * (6 + 3 * Math.sin(T * .7 + j)); c.fillStyle = `rgba(255,236,190,${.07 * reveal * k})`; c.beginPath(); c.moveTo(0, 0); c.lineTo(L, -R * .35); c.lineTo(L, R * .35); c.closePath(); c.fill(); } c.restore(); }
-    c.globalCompositeOperation = 'source-over'; c.fillStyle = ISO.day ? '#fff8e6' : '#e6ecff'; c.beginPath(); c.arc(sx, sy, R, 0, 7); c.fill();
-    if (!ISO.day) { c.fillStyle = '#0b1430'; c.beginPath(); c.arc(sx + R * .45, sy - R * .25, R * .9, 0, 7); c.fill(); }
+    c.globalCompositeOperation = 'source-over'; spaceLoad();
+    const im = ISO.day ? sunDisc(R * 2 * r) : moonGlobe(R * 2 * r, MN.p, skyLimb(MN));
+    if (!ISO.day) c.globalCompositeOperation = 'screen';   // moonlight adds to the sky; its dark side stays sky
+    c.drawImage(im, sx - R, sy - R, R * 2, R * 2);
+    if (ISO.day) { c.globalCompositeOperation = 'lighter'; c.globalAlpha = k * (TV.sun_boost ?? .45); c.drawImage(im, sx - R, sy - R, R * 2, R * 2); c.globalAlpha = k; }   // the sun outshines the haze over the top of the picture
+    c.globalCompositeOperation = 'source-over';
   }
   const spr = (n, dk) => (dk ? ISO.dark[n] : ISO.img[n]) || ISO.img[n];
   if (ISO.ok) {
@@ -1566,7 +1695,7 @@ const SCENES = (() => {
   return out.length ? out : all;
 })();
 const RENDER = { now: renderNow, tour: () => {}, atolls: renderAtolls, metar: renderMetar, sat: () => {}, sea: renderSea, h24: render24, week: renderWeek, trop: renderTrop,
-  wind: renderWind, swell: renderSwell, tide: renderTide, nakaiy: renderNakaiy };
+  wind: renderWind, swell: renderSwell, tide: renderTide, nakaiy: renderNakaiy, moon: renderMoon };
 let si = -1, sTimer = 0, sDur = 0, sLeft = 0, sAt = 0, paused = false;
 if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { const s = SCENES[si]; if (s) fitInfo(s); });
 const pin = Q.get('scene');

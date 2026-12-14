@@ -11,7 +11,7 @@ const VERCEL_HOST = process.env.VERCEL_PROJECT_PRODUCTION_URL || process.env.VER
 const SITE = (process.env.SITE_URL || (VERCEL_HOST ? 'https://' + VERCEL_HOST : '')).replace(/\/?$/, '/');
 const LEGACY: Record<string, string[]> = {
   dashboard: ['imd-parse', '01-core', '02-map', '03-weather', '04-panels', 'clouds', '05-loop-feed', '06-history', '07-modes', '08-ui', '09-replay'],
-  live: ['live-src', 'live-music', 'live-song', 'live']
+  live: ['suncalc', 'live-src', 'live-music', 'live-song', 'live']
 };
 const STATIC = ['manifest.webmanifest', 'live.webmanifest', 'icon.svg', 'icon-192.png', 'icon-512.png', 'og.png', 'sw.js', 'robots.txt', 'sitemap.xml',
   'audio/envaguvee_loop.mp3',   // the live channel's song, loaded by path from js/live-song.js
@@ -93,10 +93,37 @@ function statics(): Plugin {
   };
 }
 
+// The TV's moon and sun pictures, fetched from NASA when the site is built (both public domain):
+//  - moon: the CGI Moon Kit colour map (2025), NASA's Scientific Visualization Studio, https://svs.gsfc.nasa.gov/4720
+//  - sun: the latest SDO/HMI continuum picture, courtesy of NASA/SDO and the AIA, EVE, and HMI science teams
+// If a picture can't be fetched (an offline build), the TV draws a plain moon or sun instead.
+const SPACE: Record<string, string> = {
+  'img/space/moon.jpg': 'https://svs.gsfc.nasa.gov/vis/a000000/a004700/a004720/lroc_color_2k.jpg',
+  'img/space/sun.jpg': 'https://sdo.gsfc.nasa.gov/assets/img/latest/latest_512_HMIIC.jpg'
+};
+function space(): Plugin {
+  return {
+    name: 'atmos-space',
+    async generateBundle() {
+      for (const [f, url] of Object.entries(SPACE)) {
+        const local = path.join(ROOT, f);   // a copy in the repo, if someone put one there, wins (for offline builds)
+        let buf: Buffer | null = fs.existsSync(local) ? fs.readFileSync(local) : null;
+        if (!buf) try {
+          const r = await fetch(url, { signal: AbortSignal.timeout(30000), headers: { 'User-Agent': 'atmos-mv build' } });
+          const b = r.ok ? Buffer.from(await r.arrayBuffer()) : null;
+          if (b && b.length > 10000 && b[0] === 0xff && b[1] === 0xd8) buf = b;
+          else console.warn('[atmos-space]', f, 'not fetched:', r.status);
+        } catch (e) { console.warn('[atmos-space]', f, 'not fetched:', String(e)); }
+        if (buf) { this.emitFile({ type: 'asset', fileName: f, source: buf }); console.log('[atmos-space]', f, buf.length, 'bytes'); }
+      }
+    }
+  };
+}
+
 export default defineConfig(({ mode }) => ({
   base: './',
   publicDir: false,
-  plugins: [atmos(), configCopy(loadEnv(mode, ROOT, 'VITE_')), keepNames(), statics()],
+  plugins: [atmos(), configCopy(loadEnv(mode, ROOT, 'VITE_')), keepNames(), statics(), space()],
   build: {
     outDir: process.env.VITE_OUT || '_site',
     emptyOutDir: true,

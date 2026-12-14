@@ -2412,6 +2412,15 @@
     "enabled": true
    },
    {
+    "id": "moon",
+    "title": "The moon",
+    "sub": "Phase, moonrise and moonset",
+    "tag": "MOON",
+    "seconds": 20,
+    "sort": 125,
+    "enabled": true
+   },
+   {
     "id": "trop",
     "title": "Tropical watch",
     "sub": "Arabian Sea, Bay of Bengal and the South Indian Ocean",
