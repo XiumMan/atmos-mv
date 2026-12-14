@@ -609,6 +609,8 @@ function drawLeaders(c, P, W, H, r, la) {
     for (let it = 0; it < 40; it++) { let moved = false;
       for (let k = 1; k < L.length; k++) { const d = L[k].ly - L[k - 1].ly; if (d < gap) { const m = (gap - d) / 2; L[k - 1].ly -= m; L[k].ly += m; moved = true; } }
       L.forEach(o => o.ly = Math.max(sy0 + fs, Math.min(sy1 - fs, o.ly))); if (!moved) break; }
+    for (let k = L.length - 2; k >= 0; k--) L[k].ly = Math.min(L[k].ly, L[k + 1].ly - gap);   // a label held at the bottom edge pushes the ones above it up
+    for (let k = 1; k < L.length; k++) L[k].ly = Math.max(L[k].ly, L[k - 1].ly + gap);
   });
   c.save(); c.globalAlpha = la; c.lineWidth = Math.max(1, r);
   col.forEach((L, side) => L.forEach(o => {
