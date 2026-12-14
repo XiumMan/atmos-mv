@@ -81,6 +81,7 @@ select public.atmos_refresh('config');
 | Key | What it changes |
 |---|---|
 | `island3d` | 3D island view on the tour: `enabled`, `tilt_deg`, `perspective`, `scale`, `orbit_deg`, `tilt_ms`, `zoom_out` (how far the camera pulls back over the island, in map zoom levels; 1 = twice as wide), `cloud_scale`, `spread`, `clouds_path` (cloud pictures rendered in Blender by `scripts/blender/clouds.py`) |
+| `island3d.diorama` | The raised island model built from each island's satellite picture: `enabled`, `zoom` (picture detail, 15), `radius_km` (area read around the capital), `trees_tv` / `trees_phone` and `buildings_tv` / `buildings_phone` (how many are drawn), `height_x` (height exaggeration), `shore_m` (shore height in metres), `tree_m`, `zoom_in_max` / `zoom_out_max` (how far the camera may move to fit the island), `trees_path` (palm and tree pictures rendered in Blender by `scripts/blender/trees.py`). Buildings and trees stand where the picture shows roofs and green, but their heights, shapes and wall colours are stylised. |
 | `intro` | Switching the TV on (replaces the old welcome card): `enabled`, `title`, `ms` (length), `max_wait_ms` (longest wait for the weather), `sound` (offer “Tap anywhere for sound”), `sound_hint_ms` |
 | `landscape_on_phones` | `true`: phones always show the channel in landscape; an upright phone shows it turned on its side (phone browsers can't lock the screen's orientation) |
 | `landscape_max_px` | Screens whose short side is under this many pixels count as phones for `landscape_on_phones` (600) |

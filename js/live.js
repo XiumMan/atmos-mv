@@ -581,6 +581,7 @@ function drawTour(moving) {
   c.textBaseline = 'middle';
   STOPS.forEach((s, i) => {
     const [x, y] = P(s); if (x < -60 || y < -60 || x > W + 60 || y > H + 60) return;
+    if (i === TOUR.i && ISO.dio && ISO.k > .05) return;   // the 3D view stands its own pin
     const me = i === TOUR.i, rr = (me ? 9 : 5) * r;
     c.beginPath(); c.arc(x, y, rr, 0, 7); c.fillStyle = me ? '#f43f5e' : '#5b9dff'; c.fill(); c.lineWidth = 2.5 * r; c.strokeStyle = '#fff'; c.stroke();
     if (me || cam.z < 9) {
@@ -592,6 +593,8 @@ function drawTour(moving) {
 }
 function preload(s) {   // the tiles of the next stop, so the landing is sharp, and of the wider 3D view over it
   const { r, w, h } = tourSize();
+  dioGet(s).then(md => { if (!md || !TOUR.on) return; const c3 = dioCam(md, s, w, h), z = Math.round(c3.z + Math.log2(r)), cx = c3.x * 2 ** z, cy = c3.y * 2 ** z, hw = w * r * .75, hh = h * r * .75;
+    for (let tx = Math.floor((cx - hw) / 256); tx <= Math.floor((cx + hw) / 256); tx++) for (let ty = Math.floor((cy - hh) / 256); ty <= Math.floor((cy + hh) / 256); ty++) tileGet(z, tx, ty, true); });
   [0, -isoZoomOut()].forEach(dz => { const z = Math.round(stopZoom(w) + dz + Math.log2(r)), p = stopCam(s, w, h, dz), cx = p.x * 2 ** z, cy = p.y * 2 ** z, hw = w * r / 2 * (dz ? 1.5 : 1), hh = h * r / 2 * (dz ? 1.5 : 1);
     for (let tx = Math.floor((cx - hw) / 256); tx <= Math.floor((cx + hw) / 256); tx++) for (let ty = Math.floor((cy - hh) / 256); ty <= Math.floor((cy + hh) / 256); ty++) tileGet(z, tx, ty, true); });
 }
@@ -663,7 +666,7 @@ const tourDur = () => T_INTRO + STOPS.length * (holdMs() + 4000) + 6000;
    matching 2D canvas for the sky, so it needs no WebGL and stays light on phones. */
 const ISOC = () => cfg('tv.island3d', {});
 const isoZoomOut = () => ISOC().enabled === false ? 0 : num(ISOC().zoom_out) != null ? ISOC().zoom_out : 1;   // how far the camera pulls back over the island in 3D, in map zoom levels (1 = twice as wide)
-const isoCloud = () => num(ISOC().cloud_scale) != null ? ISOC().cloud_scale : .5;   // cloud size against the screen
+const isoCloud = () => num(ISOC().cloud_scale) != null ? ISOC().cloud_scale : .36;   // cloud size against the screen
 const ISO = { img: null, dark: null, ok: false, on: false, k: 0, th: 0, p: null, mode: '', day: true, cl: [], far: [], rain: [], spl: [], bolt: null, nextBolt: 0, flash: 0, t: 0, kind: '', stars: null };
 function isoLoad() {
   if (ISO.img || ISOC().enabled === false) return;
@@ -691,9 +694,163 @@ function isoStart(i) {   // set up the weather for this island
   // far clouds in front of the sun, which part to let it out on a fair day (or stay shut when it is overcast)
   const part = k === 'clear' || k === 'partly';
   ISO.far = part || k === 'cloud' || k === 'fog' ? [...Array(part ? 4 : 5)].map((_, j) => ({ dx: (j - (part ? 1.5 : 2)) * m * .13, dy: rnd(-.03, .03) * m, s: rnd(.36, .5) * m * cs, n: 'cu' + (1 + (j + i) % 4), dir: j < (part ? 2 : 2.5) ? -1 : 1, open: part })) : [];
+  ISO.dio = null; ISO.dk = 0; dioSprites(); dioGet(STOPS[i]).then(md => { if (md && ISO.on && TOUR.i === i) ISO.dio = dioPrep(md); });
   if (!ISO.stars) ISO.stars = [...Array(90)].map(() => [Math.random(), Math.random() * .9, rnd(.4, 1.4), rnd(0, 6)]);
 }
-function isoStop() { ISO.on = false; ISO.k = 0; ISO.th = 0; const cv = $('tourCv'); if (cv) cv.style.transform = ''; const o = $('isoCv'); if (o) { o.classList.remove('on'); o.getContext('2d').clearRect(0, 0, o.width, o.height); } }
+/* Island dioramas (round 3). Each island's own satellite picture is read once (sea, sand, green, roofs), and the 3D view
+   raises the island above the sea with a sandy shore and surf, stands buildings where the roofs are, and palms and other
+   trees, swaying in the wind, where the green is. Where things stand comes from the picture; heights, tree shapes and
+   wall colours are stylised. The trees are sprites rendered in Blender (scripts/blender/trees.py). */
+const DIOC = () => ISOC().diorama || {};
+const DIO = { m: new Map(), tr: null, dk: {} };
+const TREES = ['palm1', 'palm2', 'palm3', 'palm4', 'tree1', 'tree2'];
+function dioSprites() {
+  if (DIO.tr || DIOC().enabled === false) return; DIO.tr = {}; const base = DIOC().trees_path || 'img/trees/';
+  TREES.forEach(n => { const im = new Image(); im.decoding = 'async';
+    im.onload = () => { DIO.tr[n] = im; DIO.dk[n] = [.62, .34].map(a => { const c = document.createElement('canvas'); c.width = im.width; c.height = im.height; const x = c.getContext('2d');   // copies for grey days and for night
+      x.drawImage(im, 0, 0); x.globalCompositeOperation = 'source-atop'; x.fillStyle = `rgba(6,14,28,${1 - a})`; x.fillRect(0, 0, c.width, c.height); return c; }); };
+    im.src = base + n + '.webp?v=__BUILD__'; });
+}
+const mpp0 = lat => 156543.034 * Math.cos(rad(lat));   // metres per world pixel at zoom 0
+function dioGet(s) {   // the island model for a stop (a promise, worked out once)
+  if (!s || DIOC().enabled === false || ISOC().enabled === false) return Promise.resolve(null);
+  const key = s.lat + ',' + s.lon; if (!DIO.m.has(key)) DIO.m.set(key, dioBuild(s).catch(() => null));
+  return DIO.m.get(key);
+}
+async function dioBuild(s) {
+  const Z = DIOC().zoom || 15, n = 2 ** Z, c0 = W0(s.lon, s.lat), mpp = mpp0(s.lat) / n;
+  const R = Math.round((DIOC().radius_km || 1.8) * 1000 / mpp), x0 = Math.round(c0.x * n - R), y0 = Math.round(c0.y * n - R), S = 2 * R;
+  const cv = document.createElement('canvas'); cv.width = S; cv.height = S; const g = cv.getContext('2d', { willReadFrequently: true }), jobs = [];
+  for (let tx = Math.floor(x0 / 256); tx <= Math.floor((x0 + S) / 256); tx++) for (let ty = Math.floor(y0 / 256); ty <= Math.floor((y0 + S) / 256); ty++)
+    jobs.push(img(ESRI.replace('{z}', Z).replace('{x}', ((tx % n) + n) % n).replace('{y}', ty)).then(im => { if (im) g.drawImage(im, tx * 256 - x0, ty * 256 - y0); }));
+  await Promise.all(jobs);
+  const px = g.getImageData(0, 0, S, S).data, C = 2, N = Math.floor(S / C), cls = new Uint8Array(N * N), col = new Uint8Array(N * N * 3);
+  // 1. each cell of the picture: 0 sea or lagoon, 1 sand, 2 trees and bush, 3 roofs, roads and open ground
+  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
+    let r = 0, gg = 0, b = 0; for (let v = 0; v < C; v++) for (let u = 0; u < C; u++) { const o = ((j * C + v) * S + i * C + u) * 4; r += px[o]; gg += px[o + 1]; b += px[o + 2]; }
+    r /= C * C; gg /= C * C; b /= C * C; const k = j * N + i, L = .3 * r + .59 * gg + .11 * b;
+    col[k * 3] = r; col[k * 3 + 1] = gg; col[k * 3 + 2] = b;
+    cls[k] = (b - r > 22 && b > gg * .82) || r + gg + b < 36 ? 0 : (gg >= r - 6 && gg > b + 4 && L < 150) ? 2 : (r > b + 12 && L > 165) ? 1 : 3;
+  }
+  const at = (i, j) => i < 0 || j < 0 || i >= N || j >= N ? 0 : cls[j * N + i], land = (i, j) => at(i, j) > 0;
+  for (let pass = 0; pass < 2; pass++) {   // tidy specks: lone land in the sea goes, small pools on land are filled
+    const nx = cls.slice();
+    for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { let L = 0; for (let v = -1; v <= 1; v++) for (let u = -1; u <= 1; u++) if ((u || v) && land(i + u, j + v)) L++;
+      const k = j * N + i; if (cls[k] && L < 3) nx[k] = 0; else if (!cls[k] && L >= 6) nx[k] = 3; }
+    cls.set(nx);
+  }
+  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const k = j * N + i; if (cls[k] !== 3) continue;   // ground next to the sea is beach
+    let sea = false; for (let v = -2; v <= 2 && !sea; v++) for (let u = -2; u <= 2; u++) if (!land(i + u, j + v)) { sea = true; break; } if (sea) cls[k] = 1; }
+  // 2. the island itself: the land joined to the capital's own spot, for framing the camera
+  let best = -1, bd = 1e9; for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) if (cls[j * N + i]) { const d = (i - N / 2) ** 2 + (j - N / 2) ** 2; if (d < bd) { bd = d; best = j * N + i; } }
+  if (best < 0) return null;
+  const seen = new Uint8Array(N * N), st = [best]; let bx0 = N, by0 = N, bx1 = 0, by1 = 0, cnt = 0; seen[best] = 1;
+  while (st.length) { const k = st.pop(), i = k % N, j = (k / N) | 0; cnt++; if (i < bx0) bx0 = i; if (i > bx1) bx1 = i; if (j < by0) by0 = j; if (j > by1) by1 = j;
+    for (let v = -1; v <= 1; v++) for (let u = -1; u <= 1; u++) { const a = i + u, b = j + v; if (a < 0 || b < 0 || a >= N || b >= N) continue; const q = b * N + a; if (!seen[q] && cls[q]) { seen[q] = 1; st.push(q); } } }
+  // specks of land too small to be an island (a reef patch, a boat, a wave) are dropped, so nothing stands in the lagoon
+  { const vis = seen.slice(); for (let k0 = 0; k0 < N * N; k0++) { if (vis[k0] || !cls[k0]) continue; const comp = [k0], st2 = [k0]; vis[k0] = 1;
+      while (st2.length) { const k = st2.pop(), i = k % N, j = (k / N) | 0; for (let v = -1; v <= 1; v++) for (let u = -1; u <= 1; u++) { const a = i + u, b = j + v; if (a < 0 || b < 0 || a >= N || b >= N) continue; const q = b * N + a; if (!vis[q] && cls[q]) { vis[q] = 1; st2.push(q); comp.push(q); } } }
+      if (comp.length < 14) for (const q of comp) cls[q] = 0; } }
+  // 3. the shore, traced with marching squares between cell centres (smooth diagonals, no staircase), each piece with
+  //    the direction of the sea, so the 3D view can tell which sides face the camera
+  const edges = [], CX = i => (x0 + (i + .5) * C) / n, CY = j => (y0 + (j + .5) * C) / n;
+  for (let j = -1; j < N; j++) for (let i = -1; i < N; i++) {
+    const q = [land(i, j), land(i + 1, j), land(i + 1, j + 1), land(i, j + 1)], kk = q[0] | q[1] << 1 | q[2] << 2 | q[3] << 3; if (!kk || kk === 15) continue;
+    const mid = [[i + .5, j], [i + 1, j + .5], [i + .5, j + 1], [i, j + .5]], cut = [];   // the square's sides that cross the shore
+    for (let e = 0; e < 4; e++) if (q[e] !== q[(e + 1) % 4]) cut.push(e);
+    const pairs = cut.length === 2 ? [[cut[0], cut[1]]] : [[0, 1], [2, 3]];
+    let wx = 0, wy = 0, wn = 0; [[0, 0], [1, 0], [1, 1], [0, 1]].forEach(([u, v], e) => { if (!q[e]) { wx += i + u; wy += j + v; wn++; } });
+    for (const [e1, e2] of pairs) { const [ax, ay] = mid[e1], [bx, by] = mid[e2], dx = bx - ax, dy = by - ay, L = Math.hypot(dx, dy) || 1;
+      let nx = -dy / L, ny = dx / L; if (nx * (wx / wn - (ax + bx) / 2) + ny * (wy / wn - (ay + by) / 2) < 0) { nx = -nx; ny = -ny; }
+      edges.push([CX(ax), CY(ay), CX(bx), CY(by), nx, ny]); }
+  }
+  const U = C / n, X = i => (x0 + i * C) / n, Y = j => (y0 + j * C) / n;   // cell corner to world position at zoom 0
+  // 4. trees on the green, thinned to a number a phone can draw
+  const ph = PHONE(), tCap = ph ? (DIOC().trees_phone || 170) : (DIOC().trees_tv || 460), bCap = ph ? (DIOC().buildings_phone || 260) : (DIOC().buildings_tv || 720);
+  let nv = 0, nb = 0; for (let k = 0; k < N * N; k++) { if (cls[k] === 2) nv++; else if (cls[k] === 3) nb++; }
+  const trees = [], keep = Math.min(1, tCap / Math.max(1, nv));
+  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { if (cls[j * N + i] !== 2 || hsh(i, j) > keep) continue;
+    const h = hsh(i + 7, j + 3); trees.push({ x: X(i + hsh(i, j + 9)), y: Y(j + hsh(i + 5, j)), t: h < .72 ? TREES[(h * 5.55) | 0] : TREES[4 + ((h * 7) | 0) % 2], s: .8 + hsh(j, i) * .45, ph: h * 6.28 }); }
+  // 5. buildings on the roofs: cells grouped into blocks so a dense town stays within what can be drawn
+  let B = 1; while (nb / (B * B) > bCap && B < 8) B++;
+  const urban = nb * U * U * (mpp0(s.lat) ** 2) > 1.2e6, bld = [];   // more than about 1.2 km² of roofs: a town of taller buildings
+  for (let j = 0; j + B <= N; j += B) for (let i = 0; i + B <= N; i += B) {
+    let m = 0, r = 0, gg = 0, b = 0; for (let v = 0; v < B; v++) for (let u = 0; u < B; u++) { const k = (j + v) * N + i + u; if (cls[k] === 3) { m++; r += col[k * 3]; gg += col[k * 3 + 1]; b += col[k * 3 + 2]; } }
+    if (m * 2 < B * B) continue; const h = hsh(i * 3 + 1, j * 5 + 2);
+    bld.push({ x: X(i + B / 2), y: Y(j + B / 2), w: U * B * .4, fl: urban ? 3 + Math.round(h * h * 7) : 1 + Math.round(h * 2.2), rgb: [r / m, gg / m, b / m], win: hsh(i, j * 2) < .4 });
+  }
+  return { edges, trees, bld, mpp0: mpp0(s.lat), bb: [X(bx0), Y(by0), X(bx1 + 1), Y(by1 + 1)], c: [(X(bx0) + X(bx1 + 1)) / 2, (Y(by0) + Y(by1 + 1)) / 2], cells: cnt };
+}
+// the camera for the 3D view: the whole island in the free part of the screen, not too near and not too far
+function dioCam(m, s, w, h) {
+  const R = $('stage').getBoundingClientRect(), F = focus(w, h, true), port = h > w, sz = stopZoom(w), bw = m.bb[2] - m.bb[0], bh = m.bb[3] - m.bb[1];
+  const fit = DIOC().fit || (port ? .78 : .46), z = Math.max(sz - (DIOC().zoom_out_max ?? 1), Math.min(sz + (DIOC().zoom_in_max ?? 1.4), Math.log2(Math.min(R.width * fit / bw, R.height * (port ? .34 : .6) / bh))));
+  return { x: m.c[0] - (F.x - w / 2) / 2 ** z, y: m.c[1] - (F.y - h / 2) / 2 ** z, z };
+}
+const mixCam = (a, b, f) => ({ x: a.x + (b.x - a.x) * f, y: a.y + (b.y - a.y) * f, z: a.z + (b.z - a.z) * f });
+function dioPrep(m) {   // colours for this stop's light, worked out once
+  const lm = !ISO.day ? .42 : /heavy|thunder/.test(ISO.kind) ? .62 : /drizzle|rain/.test(ISO.kind) ? .72 : /cloud|fog/.test(ISO.kind) ? .84 : 1;
+  const C = (v, a) => Math.max(0, Math.min(255, Math.round(v * a * lm))), rgb = (c, a) => `rgb(${C(c[0], a)},${C(c[1], a)},${C(c[2], a)})`;
+  const WALL = [[236, 232, 222], [226, 222, 214], [240, 228, 206], [214, 226, 232], [232, 214, 206]];
+  m.bld.forEach((b, i) => { const wl = WALL[i % WALL.length], rf = b.rgb.map(v => v * .8 + 40); b.top = rgb(rf, 1.05); b.fr = rgb(wl, .78); b.sl = rgb(wl, .62); b.sr = rgb(wl, .9); });
+  m.sand = rgb([206, 188, 148], .82); m.lm = lm; m.night = !ISO.day; m.dark = !ISO.day ? 1 : lm < .9 ? 0 : -1;
+  return m;
+}
+function dioDraw(c, P, k, r, vw, vh, hz, T) {   // draw the raised island, buildings and trees on the 3D overlay
+  const m = ISO.dio, a = k * ease(Math.min(1, ISO.dk)); if (!m || a < .02) return;
+  const cam = TOUR.cam, Z = 2 ** cam.z, M = Z / m.mpp0, hx = DIOC().height_x || 2.4, mn = Math.min(vw, vh), X = wx => (wx - cam.x) * Z + vw / 2, Y = wy => (wy - cam.y) * Z + vh / 2;
+  const out = (p, e = 60) => p[0] < -e || p[0] > vw + e || p[1] < hz - 10 || p[1] > vh + e;
+  // 1. the island's side, from the land down to the sea, and a line of surf at its foot
+  const sh = Math.max(mn * .004, (DIOC().shore_m || 7) * hx * M) * a, foot = [];
+  c.fillStyle = m.sand; c.beginPath();
+  for (const e of m.edges) {
+    const ax = X(e[0]), ay = Y(e[1]), bx = X(e[2]), by = Y(e[3]), A0 = isoProj(ax, ay, 0); if (out(A0, 200)) continue;
+    const B0 = isoProj(bx, by, 0), A1 = isoProj(ax, ay, -sh), B1 = isoProj(bx, by, -sh), Wp = isoProj((ax + bx) / 2 + e[4] * 4, (ay + by) / 2 + e[5] * 4, 0);
+    const ex = B0[0] - A0[0], ey = B0[1] - A0[1], s1 = ex * (Wp[1] - A0[1]) - ey * (Wp[0] - A0[0]), s2 = ex * ((A1[1] + B1[1]) / 2 - A0[1]) - ey * ((A1[0] + B1[0]) / 2 - A0[0]);
+    if (s1 * s2 <= 0) continue;   // this side faces away from the camera
+    c.moveTo(A0[0], A0[1]); c.lineTo(B0[0], B0[1]); c.lineTo(B1[0], B1[1]); c.lineTo(A1[0], A1[1]); c.closePath(); foot.push(A1, B1);
+  }
+  c.fill();
+  c.strokeStyle = `rgba(240,248,255,${(.45 + .25 * Math.sin(T * 1.7)) * (m.night ? .4 : 1)})`; c.lineWidth = Math.max(1, mn * .0016); c.beginPath();
+  for (let i = 0; i < foot.length; i += 2) { c.moveTo(foot[i][0], foot[i][1] + 1); c.lineTo(foot[i + 1][0], foot[i + 1][1] + 1); } c.stroke();
+  // 2. buildings and trees, far to near
+  const L = DIO.list || (DIO.list = []); L.length = 0;
+  const th = Math.max(mn * .011, (DIOC().tree_m || 16) * hx * M), fl = Math.max(mn * .0022, 3.2 * hx * M);
+  for (let i = 0; i < m.bld.length; i++) { const b = m.bld[i], x = X(b.x), y = Y(b.y), p = isoProj(x, y, 0); if (out(p)) continue; L.push([p[3], 0, i, x, y, p]); }
+  if (DIO.tr) for (let i = 0; i < m.trees.length; i++) { const t = m.trees[i], x = X(t.x), y = Y(t.y), p = isoProj(x, y, 0); if (out(p)) continue; L.push([p[3], 1, i, x, y, p]); }
+  L.sort((u, v) => u[0] - v[0]);
+  const wind = Math.min(1, (ISO.wkt || 8) / 30), to = rad((ISO.wdir || 60) + 180), lean = Math.sin(to - ISO.th) * .08 * wind, amp = reduce() ? 0 : .025 + .07 * wind, sp = 1.1 + 1.6 * wind;
+  c.fillStyle = 'rgba(0,12,6,.28)'; c.beginPath();   // tree shadows, all in one go
+  for (const o of L) if (o[1]) { const t = m.trees[o[2]], p = o[5], rr = th * t.s * p[2] * .24 * a; c.moveTo(p[0] + rr * 1.6, p[1]); c.ellipse(p[0] + rr * .6, p[1], rr, rr * .45, 0, 0, 7); }
+  c.fill();
+  for (const o of L) {
+    const p = o[5];
+    if (o[1]) {   // a tree, swaying about its foot
+      const t = m.trees[o[2]], im = m.dark >= 0 ? (DIO.dk[t.t] || [])[m.dark] : DIO.tr[t.t]; if (!im) continue;
+      const H = th * t.s * p[2] * a, W = H * im.width / im.height, ang = lean + amp * Math.sin(T * sp + t.ph) + amp * .4 * Math.sin(T * sp * 2.3 + t.ph * 1.7), cs = Math.cos(ang) * r, sn = Math.sin(ang) * r;
+      c.setTransform(cs, sn, -sn, cs, p[0] * r, p[1] * r); c.drawImage(im, -W / 2, -H, W, H); c.setTransform(r, 0, 0, r, 0, 0);
+    } else {   // a building: its roof and the two walls the camera can see
+      const b = m.bld[o[2]], w = b.w * Z, h = b.fl * fl * a, x = o[3], y = o[4];
+      const A = isoProj(x - w, y - w, h), B = isoProj(x + w, y - w, h), Cc = isoProj(x + w, y + w, h), Dd = isoProj(x - w, y + w, h), C0 = isoProj(x + w, y + w, 0), D0 = isoProj(x - w, y + w, 0);
+      c.fillStyle = b.fr; c.beginPath(); c.moveTo(D0[0], D0[1]); c.lineTo(C0[0], C0[1]); c.lineTo(Cc[0], Cc[1]); c.lineTo(Dd[0], Dd[1]); c.fill();
+      if (p[0] > P.ox) { const A0 = isoProj(x - w, y - w, 0); c.fillStyle = b.sl; c.beginPath(); c.moveTo(A0[0], A0[1]); c.lineTo(D0[0], D0[1]); c.lineTo(Dd[0], Dd[1]); c.lineTo(A[0], A[1]); c.fill(); }
+      else { const B0 = isoProj(x + w, y - w, 0); c.fillStyle = b.sr; c.beginPath(); c.moveTo(C0[0], C0[1]); c.lineTo(B0[0], B0[1]); c.lineTo(B[0], B[1]); c.lineTo(Cc[0], Cc[1]); c.fill(); }
+      c.fillStyle = b.top; c.beginPath(); c.moveTo(A[0], A[1]); c.lineTo(B[0], B[1]); c.lineTo(Cc[0], Cc[1]); c.lineTo(Dd[0], Dd[1]); c.fill();
+      if (m.night && b.win && h > 2) { c.fillStyle = 'rgba(255,206,120,.85)'; const q = .3; c.fillRect(D0[0] + (C0[0] - D0[0]) * q, Dd[1] + (D0[1] - Dd[1]) * .3, Math.max(1, (C0[0] - D0[0]) * .4), Math.max(1, (D0[1] - Dd[1]) * .25)); }
+    }
+  }
+}
+function dioPin(c, k, vw, vh, hz) {   // the capital's pin, standing above the island and its weather, so its name stays readable
+  const m = ISO.dio, a = k * ease(Math.min(1, ISO.dk)); if (!m || a < .02) return;
+  const cam = TOUR.cam, Z = 2 ** cam.z, mn = Math.min(vw, vh), X = wx => (wx - cam.x) * Z + vw / 2, Y = wy => (wy - cam.y) * Z + vh / 2, out = (p, e = 60) => p[0] < -e || p[0] > vw + e || p[1] < hz - 10 || p[1] > vh + e;
+  c.globalAlpha = 1;
+  const s = STOPS[TOUR.i]; if (s) { const q = W0(s.lon, s.lat), g0 = isoProj(X(q.x), Y(q.y), 0), g1 = isoProj(X(q.x), Y(q.y), mn * .07 * a); if (!out(g0)) {
+    c.strokeStyle = 'rgba(255,255,255,.9)'; c.lineWidth = 2; c.beginPath(); c.moveTo(g0[0], g0[1]); c.lineTo(g1[0], g1[1]); c.stroke();
+    const rr = mn * .011; c.beginPath(); c.arc(g1[0], g1[1], rr, 0, 7); c.fillStyle = '#f43f5e'; c.fill(); c.lineWidth = 2.5; c.strokeStyle = '#fff'; c.stroke();
+    c.font = `800 ${Math.round(mn * .024)}px "Plus Jakarta Sans",system-ui,sans-serif`; c.textBaseline = 'middle';
+    c.fillStyle = 'rgba(0,0,0,.6)'; c.fillText(s.name, g1[0] + rr * 1.9 + 1, g1[1] + 1.5); c.fillStyle = '#fff'; c.fillText(s.name, g1[0] + rr * 1.9, g1[1]); } }
+}
+function isoStop() { ISO.on = false; ISO.k = 0; ISO.th = 0; ISO.dio = null; ISO.dk = 0; const cv = $('tourCv'); if (cv) cv.style.transform = ''; const o = $('isoCv'); if (o) { o.classList.remove('on'); o.getContext('2d').clearRect(0, 0, o.width, o.height); } }
 // the tilt at this moment of the stop: up over the first part, held, and back down before the next flight
 function isoTilt(t, dur) { const tin = ISOC().tilt_ms || 1600, tout = Math.min(1400, dur * .2), a = Math.min(1, t / tin), b = Math.min(1, Math.max(0, (dur - t) / tout)); return ease(a) * ease(b); }
 function isoParams(vw, vh, k) {
@@ -712,7 +869,9 @@ function isoFrame(dt) {   // called by the tour every frame while it holds at an
   const r = Math.min(PHONE() ? 1 : 1.25, devicePixelRatio || 1); if (o.width !== Math.round(vw * r) || o.height !== Math.round(vh * r)) { o.width = Math.round(vw * r); o.height = Math.round(vh * r); }
   if (!paused) ISO.t += dt;
   const k = reduce() ? Math.min(1, isoTilt(TOUR.t, TOUR.dur)) * .6 : isoTilt(TOUR.t, TOUR.dur), P = isoParams(vw, vh, k); ISO.k = k; ISO.p = P;
-  if (STOPS[TOUR.i]) TOUR.cam = stopCam(STOPS[TOUR.i], vw, vh, -isoZoomOut() * k);   // pull back so the whole island and the weather over it fit
+  if (ISO.dio && ISO.dk < 1) ISO.dk = Math.min(1, ISO.dk + dt / 1400);
+  const S0 = STOPS[TOUR.i];   // frame the whole island and the weather over it: fitted to the island once its model is ready
+  if (S0) { const far = stopCam(S0, vw, vh, -isoZoomOut()); TOUR.cam = mixCam(stopCam(S0, vw, vh, 0), ISO.dio ? mixCam(far, dioCam(ISO.dio, S0, vw, vh), ease(ISO.dk)) : far, k); }
   ISO.th = rad((ISOC().orbit_deg || 14) * (TOUR.t / TOUR.dur - .5)) * k;
   cv.style.transformOrigin = `${P.ox}px ${P.oy}px`; cv.style.transform = k > .001 ? `perspective(${P.d.toFixed(0)}px) rotateX(${P.phi.toFixed(4)}rad) scale(${P.s.toFixed(4)})` : '';
   TOUR.dirty = true; o.classList.add('on');
@@ -731,7 +890,8 @@ function isoFrame(dt) {   // called by the tour every frame while it holds at an
   // weather light over the map: darker under rain, grey under cloud
   if (wet || grey) { c.fillStyle = dark ? 'rgba(6,12,24,.42)' : wet ? 'rgba(10,18,32,.3)' : 'rgba(40,50,66,.18)'; c.fillRect(0, hz, vw, vh - hz); }
   // the sun or moon, behind the far clouds
-  const SR = $('stage').getBoundingClientRect(), sx = Math.min(vw * .86, P.ox + vw * .06), sy = Math.max(SR.top + Math.min(vw, vh) * .1, hz - vh * .1),   // below the header, never behind it
+  const SR = $('stage').getBoundingClientRect(), sx = Math.min(vw * .86, P.ox + vw * .06), sunHid = hz - vh * .1 < SR.top + Math.min(vw, vh) * .08,   // the horizon is above the picture: only the sun's glow shows, from the top
+    sy = sunHid ? SR.top - Math.min(vw, vh) * .05 : hz - vh * .1,
     reveal = ISO.far.length && ISO.far[0].open ? ease(Math.min(1, Math.max(0, (TOUR.t - 1500) / 3200))) : 0;
   if (!wet) {
     const lit = kind === 'clear' || kind === 'partly' ? .35 + .65 * reveal : .25, R = Math.min(vw, vh) * (ISO.day ? .06 : .04);
@@ -742,9 +902,11 @@ function isoFrame(dt) {   // called by the tour every frame while it holds at an
     if (!ISO.day) { c.fillStyle = '#0b1430'; c.beginPath(); c.arc(sx + R * .45, sy - R * .25, R * .9, 0, 7); c.fill(); }
   }
   const spr = (n, dk) => (dk ? ISO.dark[n] : ISO.img[n]) || ISO.img[n];
+  if (!ISO.ok) dioDraw(c, P, k, r, vw, vh, hz, T);
   if (ISO.ok) {
     // far clouds in front of the sun: on a fair day they drift apart and let it out
     ISO.far.forEach(f => { const im = spr(f.n, dark || (grey && !ISO.day)); if (!im) return; const op = f.open ? reveal : 0, x = sx + f.dx + f.dir * op * vw * .2 + Math.sin(T * .2 + f.dx) * 6, y = sy + f.dy + vh * .01, W = f.s, H = W * im.height / im.width;
+    dioDraw(c, P, k, r, vw, vh, hz, T); c.globalAlpha = 1;
       c.globalAlpha = k * (f.open ? 1 - op * .35 : .95); c.drawImage(im, x - W / 2, y - H * .62, W, H); });
     // clouds in 3D, far ones first, each with its shadow on the sea and the island
     const to = rad(ISO.wdir + 180), drift = Math.min(28, 6 + ISO.wkt) * T, list = ISO.cl.map(q => { const x = q.x + Math.sin(to) * drift * q.vx, y = q.y - Math.cos(to) * drift * q.vx * .6; return { q, x, y, g: isoProj(x, y, 0), p: isoProj(x, y, q.h + Math.sin(T * .6 + q.ph) * 4) }; }).sort((a, b) => a.p[3] - b.p[3]);
@@ -789,6 +951,7 @@ function isoFrame(dt) {   // called by the tour every frame while it holds at an
       if (b.t > 400) ISO.bolt = null; }
     if (ISO.flash > 0) { c.fillStyle = `rgba(214,224,255,${.22 * ISO.flash * k})`; c.fillRect(0, 0, vw, vh); ISO.flash = Math.max(0, ISO.flash - dt / 260); }
   }
+  dioPin(c, k, vw, vh, hz);
 }
 
 /* ---------------- wind, swell, tide and nakaiy: split scenes, an animation on one side and plain words on the other ---------------- */
@@ -961,7 +1124,10 @@ function wirFrame(ts) {
     if (!me) { c.fillStyle = 'rgba(0,0,0,.6)'; c.fillText(`${s.name.toUpperCase()} ${Math.round(s.kt)}KT`, x + 9 * r + 1, y + 1); c.fillStyle = '#fef3c7'; c.fillText(`${s.name.toUpperCase()} ${Math.round(s.kt)}KT`, x + 9 * r, y); }
   });
   const T = WIR.list[WIR.i], X = $('wirX');
-  if (T && WIR.phase === 'hold') { const [x, y] = P(T.lon, T.lat); X.style.transform = `translate(${x / r}px,${y / r}px)`; X.classList.add('on'); }
+  if (T && WIR.phase === 'hold') { const [x, y] = P(T.lon, T.lat); X.style.transform = `translate(${x / r}px,${y / r}px)`;   // a compass on the station: the arrow points the way the wind blows
+    if (X.dataset.k !== T.name) { X.dataset.k = T.name; const a = $('wirArrow'), prev = parseFloat(X.dataset.a || '0'), want = (T.dir + 180) % 360; let to = prev + ((want - prev % 360 + 540) % 360 - 180);
+      X.dataset.a = to; a.style.setProperty('--wd', to + 'deg'); $('wirXl').textContent = `FROM ${compass(T.dir)} · ${Math.round(T.kt)} KT`; }
+    X.classList.add('on'); }
   $('wirClk').textContent = `${hhmm(Date.now())} ${TZL}`;
   WIR.raf = requestAnimationFrame(wirFrame);
 }
