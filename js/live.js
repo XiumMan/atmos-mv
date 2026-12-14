@@ -520,11 +520,39 @@ function tileGet(z, x, y, req, src = ESRI) {
   const k = (src === ESRI ? '' : 'd') + z + '/' + x + '/' + y; let t = TC.get(k);
   if (t) { TC.delete(k); TC.set(k, t); return t; }
   if (!req) return null;
-  t = { im: new Image(), ok: false }; t.im.decoding = 'async';
-  t.im.onload = () => { t.ok = true; TOUR.dirty = true; }; t.im.onerror = () => { t.bad = true; };
-  t.im.src = src.replace('{z}', z).replace('{x}', x).replace('{y}', y);
+  t = { im: new Image(), ok: false, z }; t.im.decoding = 'async';
+  const url = src.replace('{z}', z).replace('{x}', x).replace('{y}', y), sat = src === ESRI && TV.tile_check !== false;
+  // satellite tiles are read (with permission, cors=1) to catch Esri's grey "no imagery here yet" squares and to even out colour
+  t.im.onload = () => { if (sat && !t.nocors) tileLook(t); if (!t.bad) t.ok = true; TOUR.dirty = true; };
+  t.im.onerror = () => { if (sat && !t.nocors) { t.nocors = true; t.im.removeAttribute('crossorigin'); t.im.src = url; return; } t.bad = true; };
+  if (sat) { t.im.crossOrigin = 'anonymous'; t.im.src = url + (url.includes('?') ? '&' : '?') + 'cors=1'; } else t.im.src = url;
   TC.set(k, t); if (TC.size > 600) TC.delete(TC.keys().next().value);
   return t;
+}
+// a 16 x 16 summary of a satellite tile: its colours, and whether it is one of Esri's flat grey "map data not yet available" tiles
+const TL = (() => { const c = document.createElement('canvas'); c.width = c.height = 16; return c.getContext('2d', { willReadFrequently: true }); })();
+function tileLook(t) {
+  try { TL.clearRect(0, 0, 16, 16); TL.drawImage(t.im, 0, 0, 16, 16); const d = TL.getImageData(0, 0, 16, 16).data, g = new Uint8Array(768); let grey = 0;
+    for (let i = 0; i < 256; i++) { const r = d[i * 4], gg = d[i * 4 + 1], b = d[i * 4 + 2]; g[i * 3] = r; g[i * 3 + 1] = gg; g[i * 3 + 2] = b;
+      if (Math.abs(r - gg) < 9 && Math.abs(gg - b) < 9 && r > 150 && r < 245) grey++; }
+    t.g = g; if (grey > 215) t.bad = true;
+  } catch (e) { t.nocors = true; }
+}
+// Even colours: a close-up tile is nudged towards the colours of the same spot on a wider (z - 4) tile, which comes from
+// one even mosaic, so neighbouring close-ups from different photos no longer show as squares of different colour
+const TFIX = [];
+function tileImg(t, z, x, y) {
+  if (!t.g || z < (TV.tile_even_from || 12) || TV.tile_even === false) return t.im;
+  if (t.fix !== undefined) return t.fix || t.im;
+  const A = tileGet(z - 4, x >> 4, y >> 4, true); if (!A || !A.ok || !A.g) return t.im;
+  const o = (((y & 15) * 16) + (x & 15)) * 3; let m = [0, 0, 0]; for (let i = 0; i < 768; i += 3) { m[0] += t.g[i]; m[1] += t.g[i + 1]; m[2] += t.g[i + 2]; }
+  m = m.map(v => v / 256); const lim = TV.tile_even_max || [.78, 1.3], gn = [0, 1, 2].map(j => Math.max(lim[0], Math.min(lim[1], (A.g[o + j] + 4) / (m[j] + 4))));
+  if (gn.every(v => Math.abs(v - 1) < .05)) { t.fix = null; return t.im; }
+  const cv = document.createElement('canvas'); cv.width = cv.height = 256; const c = cv.getContext('2d', { willReadFrequently: true }); c.drawImage(t.im, 0, 0, 256, 256);
+  try { const id = c.getImageData(0, 0, 256, 256), d = id.data; for (let i = 0; i < d.length; i += 4) { d[i] = d[i] * gn[0]; d[i + 1] = d[i + 1] * gn[1]; d[i + 2] = d[i + 2] * gn[2]; } c.putImageData(id, 0, 0); }
+  catch (e) { t.fix = null; return t.im; }
+  t.fix = cv; TFIX.push(t); if (TFIX.length > (PHONE() ? 60 : 140)) TFIX.shift().fix = undefined;   // only so many corrected copies are kept
+  return cv;
 }
 const W0 = (lon, lat) => ({ x: wx(lon, 0), y: wy(lat, 0) });   // world position at zoom 0 (256 px wide)
 function stopZoom(w) { return Math.min(15.2, Math.log2(w * 40075 / (256 * 9))); }   // about 9 km across the screen
@@ -565,12 +593,18 @@ function drawTour(moving) {
   const mix = Math.max(0, Math.min(1, (cam.z - 8.2) / 1.6)), M = ISO.k > 0 ? Math.max(W, H) * .4 : 0;   // in the 3D view the map turns, so draw past the edges
   c.save(); if (ISO.k > 0 && ISO.p) { c.translate(ISO.p.ox * r, ISO.p.oy * r); c.rotate(ISO.th); c.translate(-ISO.p.ox * r, -ISO.p.oy * r); }
   const layer = (src, req) => {
-    for (let tx = Math.floor((x0 - M / sc) / 256); tx <= Math.floor((x0 + (W + M) / sc) / 256); tx++) for (let ty = Math.floor((y0 - M / sc) / 256); ty <= Math.floor((y0 + (H + M) / sc) / 256); ty++) {
-      const dx = (tx * 256 - x0) * sc, dy = (ty * 256 - y0) * sc, t = tileGet(tz, tx, ty, req, src);
-      if (t && t.ok) { c.drawImage(t.im, dx, dy, sz + .6, sz + .6); continue; }
-      for (let k = 1; k <= 6 && tz - k >= 1; k++) {   // still loading: stretch a parent tile that is ready
+    const ax = Math.floor((x0 - M / sc) / 256), bx = Math.floor((x0 + (W + M) / sc) / 256), ay = Math.floor((y0 - M / sc) / 256), by = Math.floor((y0 + (H + M) / sc) / 256);
+    // one look at a time: while the close-up tiles are still coming, the whole view shows the sharpest level that is complete,
+    // instead of a patchwork of sharp and blurred squares
+    let use = 0; if (src === ESRI && TV.tile_whole !== false) {
+      const ready = k => { for (let tx = ax >> k; tx <= bx >> k; tx++) for (let ty = ay >> k; ty <= by >> k; ty++) { const t = tileGet(tz - k, tx, ty, req && k <= 2, src); if (!t || (!t.ok && !t.bad)) return false; } return true; };
+      while (use < 5 && tz - use > 2 && !ready(use)) use++; if (use === 5) use = 0; }
+    for (let tx = ax; tx <= bx; tx++) for (let ty = ay; ty <= by; ty++) {
+      const dx = (tx * 256 - x0) * sc, dy = (ty * 256 - y0) * sc, t = use ? null : tileGet(tz, tx, ty, req, src);
+      if (t && t.ok) { c.drawImage(src === ESRI ? tileImg(t, tz, tx, ty) : t.im, dx, dy, sz + .6, sz + .6); continue; }
+      for (let k = Math.max(1, use); k <= 6 && tz - k >= 1; k++) {   // still loading, or no imagery here: stretch a parent tile that is ready
         const p = tileGet(tz - k, tx >> k, ty >> k, req && k <= 2, src); if (!p || !p.ok) continue;
-        const sub = 256 / 2 ** k; c.drawImage(p.im, (tx - ((tx >> k) << k)) * sub, (ty - ((ty >> k) << k)) * sub, sub, sub, dx, dy, sz + .6, sz + .6); break;
+        const sub = 256 / 2 ** k, pi = src === ESRI ? tileImg(p, tz - k, tx >> k, ty >> k) : p.im; c.drawImage(pi, (tx - ((tx >> k) << k)) * sub, (ty - ((ty >> k) << k)) * sub, sub, sub, dx, dy, sz + .6, sz + .6); break;
       }
     }
   };
