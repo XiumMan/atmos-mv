@@ -731,7 +731,7 @@ async function dioBuild(s) {
   // 1. each cell of the picture: 0 sea, lagoon or reef, 1 sand, 2 trees and bush, 3 roofs, roads and open ground.
   //    Colour alone mixes up a shallow reef flat with a town and sea grass with trees, so texture decides too: a town and
   //    tree tops are busy (light and dark side by side), a reef flat or a lagoon is smooth.
-  const sL = new Float32Array(N * N), sQ = new Float32Array(N * N), tex = new Float32Array(N * N), TX = DIOC().texture || [7, 15];
+  const sL = new Float32Array(N * N), sQ = new Float32Array(N * N), tex = new Float32Array(N * N), TX = DIOC().texture || [3, 15];
   for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
     let r = 0, gg = 0, b = 0, l1 = 0, l2 = 0; for (let v = 0; v < C; v++) for (let u = 0; u < C; u++) { const o = ((j * C + v) * S + i * C + u) * 4, l = .3 * px[o] + .59 * px[o + 1] + .11 * px[o + 2]; r += px[o]; gg += px[o + 1]; b += px[o + 2]; l1 += l; l2 += l * l; }
     const k = j * N + i; col[k * 3] = r / (C * C); col[k * 3 + 1] = gg / (C * C); col[k * 3 + 2] = b / (C * C); sL[k] = l1; sQ[k] = l2;
@@ -741,9 +741,9 @@ async function dioBuild(s) {
     tex[j * N + i] = Math.sqrt(Math.max(0, q / m - (a / m) ** 2)); }
   for (let k = 0; k < N * N; k++) { const r = col[k * 3], gg = col[k * 3 + 1], b = col[k * 3 + 2], L = .3 * r + .59 * gg + .11 * b, t = tex[k];
     cls[k] = (b - r > 22 && b > gg * .82) || r + gg + b < 36 ? 0
-      : (gg >= r - 6 && gg > b + 4 && L < 150) ? (t >= TX[0] ? 2 : 0)
-      : (r > b + 12 && L > 165) ? 1
-      : t >= TX[1] ? 3 : 0; }
+      : (gg >= r - 6 && gg > b + 6 && L < 150) ? (t >= TX[0] ? 2 : 0)   // green: trees and bush (a flat green is sea grass)
+      : t >= TX[1] ? 3                                                  // busy: roofs, streets, harbour walls
+      : (r > b + 12 && L > 165) ? 1 : 0; }                              // smooth and bright: beach; smooth and dull: reef flat
   const at = (i, j) => i < 0 || j < 0 || i >= N || j >= N ? 0 : cls[j * N + i], land = (i, j) => at(i, j) > 0;
   for (let pass = 0; pass < 2; pass++) {   // tidy specks: lone land in the sea goes, small pools on land are filled
     const nx = cls.slice();
@@ -753,16 +753,18 @@ async function dioBuild(s) {
   }
   for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const k = j * N + i; if (cls[k] !== 3) continue;   // ground next to the sea is beach
     let sea = false; for (let v = -2; v <= 2 && !sea; v++) for (let u = -2; u <= 2; u++) if (!land(i + u, j + v)) { sea = true; break; } if (sea) cls[k] = 1; }
+  // land that is all edge (a reef crest, a line of surf, a sand spit under water) is not an island: each piece of land
+  // stays only if some of it lies a good 25 m from the sea
+  { const inner = k => { const i = k % N, j = (k / N) | 0; for (let v = -2; v <= 2; v++) for (let u = -2; u <= 2; u++) if (!land(i + u, j + v)) return false; return true; };
+    const vis = new Uint8Array(N * N); for (let k0 = 0; k0 < N * N; k0++) { if (vis[k0] || !cls[k0]) continue; const comp = [k0], st2 = [k0]; vis[k0] = 1; let core = 0;
+      while (st2.length) { const k = st2.pop(), i = k % N, j = (k / N) | 0; if (inner(k)) core++; for (let v = -1; v <= 1; v++) for (let u = -1; u <= 1; u++) { const a = i + u, b = j + v; if (a < 0 || b < 0 || a >= N || b >= N) continue; const q = b * N + a; if (!vis[q] && cls[q]) { vis[q] = 1; st2.push(q); comp.push(q); } } }
+      if (core < 4) for (const q of comp) cls[q] = 0; } }
   // 2. the island itself: the land joined to the capital's own spot, for framing the camera
   let best = -1, bd = 1e9; for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) if (cls[j * N + i]) { const d = (i - N / 2) ** 2 + (j - N / 2) ** 2; if (d < bd) { bd = d; best = j * N + i; } }
   if (best < 0) return null;
   const seen = new Uint8Array(N * N), st = [best]; let bx0 = N, by0 = N, bx1 = 0, by1 = 0, cnt = 0; seen[best] = 1;
   while (st.length) { const k = st.pop(), i = k % N, j = (k / N) | 0; cnt++; if (i < bx0) bx0 = i; if (i > bx1) bx1 = i; if (j < by0) by0 = j; if (j > by1) by1 = j;
     for (let v = -1; v <= 1; v++) for (let u = -1; u <= 1; u++) { const a = i + u, b = j + v; if (a < 0 || b < 0 || a >= N || b >= N) continue; const q = b * N + a; if (!seen[q] && cls[q]) { seen[q] = 1; st.push(q); } } }
-  // specks of land too small to be an island (a reef patch, a boat, a wave) are dropped, so nothing stands in the lagoon
-  { const vis = seen.slice(); for (let k0 = 0; k0 < N * N; k0++) { if (vis[k0] || !cls[k0]) continue; const comp = [k0], st2 = [k0]; vis[k0] = 1;
-      while (st2.length) { const k = st2.pop(), i = k % N, j = (k / N) | 0; for (let v = -1; v <= 1; v++) for (let u = -1; u <= 1; u++) { const a = i + u, b = j + v; if (a < 0 || b < 0 || a >= N || b >= N) continue; const q = b * N + a; if (!vis[q] && cls[q]) { vis[q] = 1; st2.push(q); comp.push(q); } } }
-      if (comp.length < 14) for (const q of comp) cls[q] = 0; } }
   // 3. the shore, traced with marching squares between cell centres (smooth diagonals, no staircase), each piece with
   //    the direction of the sea, so the 3D view can tell which sides face the camera
   const edges = [], CX = i => (x0 + (i + .5) * C) / n, CY = j => (y0 + (j + .5) * C) / n;
