@@ -590,7 +590,7 @@ function drawTour(moving) {
   const zr = cam.z + Math.log2(r), tz = Math.max(2, Math.min(17, moving ? Math.floor(zr - 0.4) : Math.round(zr)));
   const sc = 2 ** (zr - tz), cx = cam.x * 2 ** tz, cy = cam.y * 2 ** tz, x0 = cx - W / 2 / sc, y0 = cy - H / 2 / sc, sz = 256 * sc;
   // Dark map for the national overview, satellite imagery once the camera is down over the islands
-  const mix = Math.max(0, Math.min(1, (cam.z - 8.2) / 1.6)), M = ISO.k > 0 ? Math.max(W, H) * .4 : 0;   // in the 3D view the map turns, so draw past the edges
+  const ovImg = TV.overview_imagery !== false, mix = ovImg ? 1 : Math.max(0, Math.min(1, (cam.z - 8.2) / 1.6)), M = ISO.k > 0 ? Math.max(W, H) * .4 : 0;   // in the 3D view the map turns, so draw past the edges
   c.save(); if (ISO.k > 0 && ISO.p) { c.translate(ISO.p.ox * r, ISO.p.oy * r); c.rotate(ISO.th); c.translate(-ISO.p.ox * r, -ISO.p.oy * r); }
   const layer = (src, req) => {
     const ax = Math.floor((x0 - M / sc) / 256), bx = Math.floor((x0 + (W + M) / sc) / 256), ay = Math.floor((y0 - M / sc) / 256), by = Math.floor((y0 + (H + M) / sc) / 256);
@@ -609,14 +609,17 @@ function drawTour(moving) {
     }
   };
   if (mix < 1) layer(DARK, true);
-  if (mix > 0) { c.globalAlpha = mix; layer(ESRI, true); c.globalAlpha = 1; }
+  const LZ = TV.labels_zoom || [8.2, 9.2], la = Math.max(0, Math.min(1, (LZ[1] - cam.z) / (LZ[1] - LZ[0])));
+  // the whole country from space: satellite imagery, brightened so the atolls' reefs and lagoons stand out on the dark sea
+  if (mix > 0) { c.globalAlpha = mix; const en = ovImg && la > 0 && TV.overview_enhance !== false; if (en) c.filter = `brightness(${(1 + .45 * la).toFixed(2)}) saturate(${(1 + .6 * la).toFixed(2)}) contrast(${(1 + .15 * la).toFixed(2)})`;
+    layer(ESRI, true); if (en) c.filter = 'none'; c.globalAlpha = 1; }
   // pins: every capital, the current one large with its name
   const P = s => { const p = W0(s.lon, s.lat); return [(p.x * 2 ** tz - x0) * sc, (p.y * 2 ** tz - y0) * sc]; };
   c.textBaseline = 'middle';
-  // over the whole country the names stand in two columns, left and right of the atolls in turn, each on a line to its pin;
-  // they fade out as the camera goes down to an island, where only the current name stays beside its pin
-  const LZ = TV.labels_zoom || [8.2, 9.2], la = Math.max(0, Math.min(1, (LZ[1] - cam.z) / (LZ[1] - LZ[0])));
-  if (la > 0 && TV.leader_labels !== false) drawLeaders(c, P, W, H, r, la);
+  // over the whole country: the three parts of the country, each with a bracket beside its atolls (or, if set, every atoll
+  // name on a line to its pin); they fade out as the camera goes down to an island, where only its own name stays
+  if (la > 0 && TV.overview_regions !== false) drawRegions(c, P, W, H, r, la);
+  else if (la > 0 && TV.leader_labels !== false) drawLeaders(c, P, W, H, r, la);
   STOPS.forEach((s, i) => {
     const [x, y] = P(s); if (x < -60 || y < -60 || x > W + 60 || y > H + 60) return;
     if (i === TOUR.i && ISO.dio && ISO.k > .05) return;   // the 3D view stands its own pin
@@ -628,6 +631,24 @@ function drawTour(moving) {
     }
   });
   c.restore(); TOUR.dirty = false;
+}
+const REGIONS = () => TV.regions || [{ name: 'Northern Maldives', min_lat: 5.0 }, { name: 'Central Maldives', min_lat: 2.6, max_lat: 5.0 }, { name: 'Southern Maldives', max_lat: 2.6 }];
+function drawRegions(c, P, W, H, r, la) {
+  const R = $('stage').getBoundingClientRect(), K = $('ctl') && $('ctl').getBoundingClientRect(), ph = PHONE() || R.height < 460;
+  const sy0 = R.top * r, sy1 = Math.min(R.bottom, K && K.height ? K.top - 6 : R.bottom) * r, F = `"Plus Jakarta Sans",system-ui,sans-serif`;
+  const fs = Math.round((ph ? 12 : Math.max(15, Math.min(24, R.height / 24))) * r), pts = STOPS.map((s, i) => { const [x, y] = P(s); return { s, i, x, y }; });
+  if (!pts.length) return; const xr = Math.max(...pts.map(o => o.x)), bx = Math.min(R.right * r - fs * 10, xr + fs * (ph ? 2.2 : 3));
+  c.save(); c.globalAlpha = la; c.lineCap = 'round';
+  REGIONS().forEach(g => {
+    const L = pts.filter(o => o.s.lat >= (g.min_lat ?? -90) && o.s.lat < (g.max_lat ?? 90)); if (!L.length) return;
+    const y0 = Math.max(sy0 + fs, Math.min(...L.map(o => o.y)) - fs * .3), y1 = Math.min(sy1 - fs, Math.max(...L.map(o => o.y)) + fs * .3), me = L.some(o => o.i === TOUR.i), ym = (y0 + y1) / 2;
+    c.strokeStyle = me ? 'rgba(251,113,133,.95)' : 'rgba(191,219,254,.8)'; c.lineWidth = Math.max(1.5, 2 * r);
+    c.beginPath(); c.moveTo(bx - fs * .5, y0); c.lineTo(bx, y0); c.lineTo(bx, y1); c.lineTo(bx - fs * .5, y1); c.moveTo(bx, ym); c.lineTo(bx + fs * .6, ym); c.stroke();
+    const at = L.map(o => o.s.atoll).filter(Boolean), sub = at.length > 1 ? `${at[0]} to ${at[at.length - 1]}` : at[0] || '';
+    c.textAlign = 'left'; c.font = `800 ${fs}px ${F}`; c.fillStyle = 'rgba(0,0,0,.6)'; c.fillText(g.name, bx + fs * .9 + r, ym - fs * .45 + r); c.fillStyle = me ? '#fda4af' : '#f8fafc'; c.fillText(g.name, bx + fs * .9, ym - fs * .45);
+    c.font = `600 ${Math.round(fs * .72)}px ${F}`; c.fillStyle = me ? '#fecdd3' : 'rgba(203,213,225,.9)'; c.fillText(`${L.length} atolls · ${sub}`, bx + fs * .9, ym + fs * .5);
+  });
+  c.restore();
 }
 function drawLeaders(c, P, W, H, r, la) {
   const R = $('stage').getBoundingClientRect(), K = $('ctl') && $('ctl').getBoundingClientRect(), ph = PHONE() || R.height < 460;
