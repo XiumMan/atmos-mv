@@ -62,19 +62,28 @@ select public.atmos_refresh('config');
 | id | Screen |
 |---|---|
 | `now` | Home island now |
-| `tour` | Fly-over of the islands in `atmos_places` kind `tour` |
+| `tour` | Fly-over of the islands in `atmos_places` kind `tour`; at each island the map tilts into a 3D view with clouds, sun, rain or thunder from its current weather |
 | `atolls` | Stations across the atolls |
-| `wind` | Animated wind trails over the islands, with knots, gusts, direction and the next 12 hours |
+| `wind` | Full-screen infrared-camera wind scan that visits stations one by one, with knots, gusts and what the wind suits |
 | `swell` | Animated swell, second swell and wind waves, with height, period and direction, and a 48-hour chart |
 | `tide` | Sea level chart with the next highs and lows. **Model estimate** from Open-Meteo Marine (`sea_level_height_msl`), not official tide tables |
 | `metar` | Airport reports for the airports in `atmos_places` |
-| `sat` | Himawari infrared loop |
+| `sat` | Full-screen Himawari infrared loop panning north to south over the Maldives |
 | `sea` | Sea state for each sea point |
 | `h24`, `week` | Next 24 hours, 7-day outlook |
 | `nakaiy` | The current nakaiy on a 27-part wheel, its dates, day count, monsoon and usual weather |
 | `trop` | Tropical watch (GDACS and IMD) |
 
 `?scene=<id>` on `live.html` pins one screen.
+
+### TV scene settings (`atmos_settings` key `tv`)
+
+| Key | What it changes |
+|---|---|
+| `island3d` | 3D island view on the tour: `enabled`, `tilt_deg`, `perspective`, `scale`, `orbit_deg`, `tilt_ms`, `clouds_path` (cloud pictures rendered in Blender by `scripts/blender/clouds.py`) |
+| `wind_ir` | Wind scan: `box` [west, south, east, north], `max_kt` (top of the colour scale), `max_targets`, `hold_ms_tv`, `hold_ms_phone`, `fly_ms`, `view_km`, `land_mix` |
+| `wind_uses` | The activity chips on the wind card: each has `label`, optional `min`/`max` knots, `max_gust`, and `warn_above` with `warn` text |
+| `satellite_full` | Satellite pan: `zoom`, `box`, `lon`, `north`, `south`, `view_deg_tv`, `view_deg_phone`, `frame_ms` |
 
 ## Nakaiy dates and sources
 
