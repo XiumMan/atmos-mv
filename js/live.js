@@ -728,13 +728,22 @@ async function dioBuild(s) {
   // the picture is read with its own address (cors=1), so a copy the map already fetched without permission to read it is not reused
   await Promise.all(jobs); if (!got) throw Object.assign(new Error('no tiles'), { name: 'NoTiles' });
   const px = g.getImageData(0, 0, S, S).data, C = 2, N = Math.floor(S / C), cls = new Uint8Array(N * N), col = new Uint8Array(N * N * 3);
-  // 1. each cell of the picture: 0 sea or lagoon, 1 sand, 2 trees and bush, 3 roofs, roads and open ground
+  // 1. each cell of the picture: 0 sea, lagoon or reef, 1 sand, 2 trees and bush, 3 roofs, roads and open ground.
+  //    Colour alone mixes up a shallow reef flat with a town and sea grass with trees, so texture decides too: a town and
+  //    tree tops are busy (light and dark side by side), a reef flat or a lagoon is smooth.
+  const sL = new Float32Array(N * N), sQ = new Float32Array(N * N), tex = new Float32Array(N * N), TX = DIOC().texture || [7, 15];
   for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
-    let r = 0, gg = 0, b = 0; for (let v = 0; v < C; v++) for (let u = 0; u < C; u++) { const o = ((j * C + v) * S + i * C + u) * 4; r += px[o]; gg += px[o + 1]; b += px[o + 2]; }
-    r /= C * C; gg /= C * C; b /= C * C; const k = j * N + i, L = .3 * r + .59 * gg + .11 * b;
-    col[k * 3] = r; col[k * 3 + 1] = gg; col[k * 3 + 2] = b;
-    cls[k] = (b - r > 22 && b > gg * .82) || r + gg + b < 36 ? 0 : (gg >= r - 6 && gg > b + 4 && L < 150) ? 2 : (r > b + 12 && L > 165) ? 1 : 3;
+    let r = 0, gg = 0, b = 0, l1 = 0, l2 = 0; for (let v = 0; v < C; v++) for (let u = 0; u < C; u++) { const o = ((j * C + v) * S + i * C + u) * 4, l = .3 * px[o] + .59 * px[o + 1] + .11 * px[o + 2]; r += px[o]; gg += px[o + 1]; b += px[o + 2]; l1 += l; l2 += l * l; }
+    const k = j * N + i; col[k * 3] = r / (C * C); col[k * 3 + 1] = gg / (C * C); col[k * 3 + 2] = b / (C * C); sL[k] = l1; sQ[k] = l2;
   }
+  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { let a = 0, q = 0, m = 0;   // spread of light over about 30 m around the cell
+    for (let v = -1; v <= 1; v++) for (let u = -1; u <= 1; u++) { const x = i + u, y = j + v; if (x < 0 || y < 0 || x >= N || y >= N) continue; const k = y * N + x; a += sL[k]; q += sQ[k]; m += C * C; }
+    tex[j * N + i] = Math.sqrt(Math.max(0, q / m - (a / m) ** 2)); }
+  for (let k = 0; k < N * N; k++) { const r = col[k * 3], gg = col[k * 3 + 1], b = col[k * 3 + 2], L = .3 * r + .59 * gg + .11 * b, t = tex[k];
+    cls[k] = (b - r > 22 && b > gg * .82) || r + gg + b < 36 ? 0
+      : (gg >= r - 6 && gg > b + 4 && L < 150) ? (t >= TX[0] ? 2 : 0)
+      : (r > b + 12 && L > 165) ? 1
+      : t >= TX[1] ? 3 : 0; }
   const at = (i, j) => i < 0 || j < 0 || i >= N || j >= N ? 0 : cls[j * N + i], land = (i, j) => at(i, j) > 0;
   for (let pass = 0; pass < 2; pass++) {   // tidy specks: lone land in the sea goes, small pools on land are filled
     const nx = cls.slice();
@@ -782,6 +791,11 @@ async function dioBuild(s) {
     if (m * 2 < B * B) continue; const h = hsh(i * 3 + 1, j * 5 + 2);
     bld.push({ x: X(i + B / 2), y: Y(j + B / 2), w: U * B * .4, fl: urban ? 3 + Math.round(h * h * 7) : 1 + Math.round(h * 2.2), rgb: [r / m, gg / m, b / m], win: hsh(i, j * 2) < .4 });
   }
+  if (DIAG) {   // ?diag: the picture beside how it was read (blue sea, yellow sand, green trees, red roofs)
+    const d = document.createElement('canvas'); d.width = N * 2; d.height = N; const x = d.getContext('2d'); x.drawImage(cv, 0, 0, S, S, 0, 0, N, N);
+    const id = x.getImageData(N, 0, N, N), P = [[20, 40, 90], [240, 210, 120], [40, 160, 60], [220, 50, 50]];
+    for (let k = 0; k < N * N; k++) { const c = P[cls[k]]; id.data.set([c[0], c[1], c[2], 255], k * 4); } x.putImageData(id, N, 0);
+    d.style.cssText = 'position:fixed;left:0;bottom:0;z-index:99;width:44vw;image-rendering:pixelated'; (document.getElementById('dioDiag') || {}).remove?.(); d.id = 'dioDiag'; document.body.appendChild(d); }
   return { edges, trees, bld, mpp0: mpp0(s.lat), bb: [X(bx0), Y(by0), X(bx1 + 1), Y(by1 + 1)], c: [(X(bx0) + X(bx1 + 1)) / 2, (Y(by0) + Y(by1 + 1)) / 2], cells: cnt };
 }
 // the camera for the 3D view: the whole island in the free part of the screen, not too near and not too far
