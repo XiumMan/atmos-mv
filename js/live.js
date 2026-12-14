@@ -707,7 +707,12 @@ function isoLoad() {
   const base = ISOC().clouds_path || 'img/clouds/', N = ['cu1', 'cu2', 'cu3', 'cu4', 'cb1', 'cb2', 'cb3', 'fw1', 'fw2', 'fw3', 'fw4']; ISO.img = {}; ISO.dark = {}; let left = N.length;
   N.forEach(n => { const im = new Image(); im.decoding = 'async';
     im.onload = () => { ISO.img[n] = im; const c = document.createElement('canvas'); c.width = im.width; c.height = im.height; const x = c.getContext('2d');   // a rain-cloud copy: the same shape, slate grey
-      x.drawImage(im, 0, 0); x.globalCompositeOperation = 'source-atop'; x.fillStyle = n[1] === 'b' ? 'rgba(38,46,62,.62)' : 'rgba(52,62,80,.55)'; x.fillRect(0, 0, c.width, c.height); ISO.dark[n] = c; if (!--left) ISO.ok = true; };
+      x.drawImage(im, 0, 0); x.globalCompositeOperation = 'source-atop'; x.fillStyle = n[1] === 'b' ? 'rgba(38,46,62,.62)' : 'rgba(52,62,80,.55)'; x.fillRect(0, 0, c.width, c.height); ISO.dark[n] = c;
+      const sw = 128, sh = Math.max(8, Math.round(sw * im.height / im.width)), q = document.createElement('canvas'); q.width = sw; q.height = sh; const y = q.getContext('2d');   // the cloud's shadow: its own outline (only its solid part), soft at the edge, dark
+      y.drawImage(im, 0, 0, sw, sh); const id = y.getImageData(0, 0, sw, sh), dd = id.data;
+      for (let o = 0; o < dd.length; o += 4) { dd[o] = 2; dd[o + 1] = 8; dd[o + 2] = 20; dd[o + 3] = Math.max(0, Math.min(255, (dd[o + 3] - 90) * 2.2)); }
+      y.putImageData(id, 0, 0); ISO.sh = ISO.sh || {}; ISO.sh[n] = q;
+      if (!--left) ISO.ok = true; };
     im.onerror = () => { if (!--left) ISO.ok = Object.keys(ISO.img).length > 0; };
     im.src = base + n + '.webp?v=__BUILD__'; });
 }
@@ -742,7 +747,7 @@ const TREES = ['palm1', 'palm2', 'palm3', 'palm4', 'tree1', 'tree2'];
 function dioSprites() {
   if (DIO.tr || DIOC().enabled === false) return; DIO.tr = {}; const base = DIOC().trees_path || 'img/trees/';
   TREES.forEach(n => { const im = new Image(); im.decoding = 'async';
-    im.onload = () => { DIO.tr[n] = im; DIO.dk[n] = [.62, .34].map(a => { const c = document.createElement('canvas'); c.width = im.width; c.height = im.height; const x = c.getContext('2d');   // copies for grey days and for night
+    im.onload = () => { DIO.tr[n] = im; DIO.dk[n] = [.78, DIOC().night_light || .66].map(a => { const c = document.createElement('canvas'); c.width = im.width; c.height = im.height; const x = c.getContext('2d');   // copies for grey days and for night
       x.drawImage(im, 0, 0); x.globalCompositeOperation = 'source-atop'; x.fillStyle = `rgba(6,14,28,${1 - a})`; x.fillRect(0, 0, c.width, c.height); return c; }); };
     im.src = base + n + '.webp?v=__BUILD__'; });
 }
@@ -835,14 +840,16 @@ async function dioBuild(s) {
   for (let j = 0; j + B <= N; j += B) for (let i = 0; i + B <= N; i += B) {
     let m = 0, r = 0, gg = 0, b = 0; for (let v = 0; v < B; v++) for (let u = 0; u < B; u++) { const k = (j + v) * N + i + u; if (cls[k] === 3) { m++; r += col[k * 3]; gg += col[k * 3 + 1]; b += col[k * 3 + 2]; } }
     if (m * 2 < B * B) continue; const h = hsh(i * 3 + 1, j * 5 + 2);
-    bld.push({ x: X(i + B / 2), y: Y(j + B / 2), w: U * B * .4, fl: urban ? 3 + Math.round(h * h * 7) : 1 + Math.round(h * 2.2), rgb: [r / m, gg / m, b / m], win: hsh(i, j * 2) < .4 });
+    const fw = DIOC().footprint || .46;   // each block's roof is cut from the satellite picture itself, so the town keeps its real look
+    bld.push({ x: X(i + B / 2), y: Y(j + B / 2), w: U * B * fw, fl: urban ? 3 + Math.round(h * h * 7) : 1 + Math.round(h * h * (DIOC().floors_small || 1.4)), rgb: [r / m, gg / m, b / m], win: hsh(i, j * 2) < .4,
+      sx: (i + B / 2 - B * fw) * C, sy: (j + B / 2 - B * fw) * C, ss: 2 * B * fw * C });
   }
   if (DIAG) {   // ?diag: the picture beside how it was read (blue sea, yellow sand, green trees, red roofs)
     const d = document.createElement('canvas'); d.width = N * 2; d.height = N; const x = d.getContext('2d'); x.drawImage(cv, 0, 0, S, S, 0, 0, N, N);
     const id = x.getImageData(N, 0, N, N), P = [[20, 40, 90], [240, 210, 120], [40, 160, 60], [220, 50, 50]];
     for (let k = 0; k < N * N; k++) { const c = P[cls[k]]; id.data.set([c[0], c[1], c[2], 255], k * 4); } x.putImageData(id, N, 0);
     d.style.cssText = 'position:fixed;left:0;bottom:0;z-index:99;width:44vw;image-rendering:pixelated'; (document.getElementById('dioDiag') || {}).remove?.(); d.id = 'dioDiag'; document.body.appendChild(d); }
-  return { edges, trees, bld, pin, off, mpp0: mpp0(s.lat), bb: [X(bx0), Y(by0), X(bx1 + 1), Y(by1 + 1)], c: [(X(bx0) + X(bx1 + 1)) / 2, (Y(by0) + Y(by1 + 1)) / 2], cells: cnt };
+  return { edges, trees, bld, pin, off, tex: cv, mpp0: mpp0(s.lat), bb: [X(bx0), Y(by0), X(bx1 + 1), Y(by1 + 1)], c: [(X(bx0) + X(bx1 + 1)) / 2, (Y(by0) + Y(by1 + 1)) / 2], cells: cnt };
 }
 // the camera for the 3D view: the whole island in the free part of the screen, not too near and not too far
 function dioCam(m, s, w, h) {
@@ -852,10 +859,13 @@ function dioCam(m, s, w, h) {
 }
 const mixCam = (a, b, f) => ({ x: a.x + (b.x - a.x) * f, y: a.y + (b.y - a.y) * f, z: a.z + (b.z - a.z) * f });
 function dioPrep(m) {   // colours for this stop's light, worked out once
-  const lm = !ISO.day ? .42 : /heavy|thunder/.test(ISO.kind) ? .62 : /drizzle|rain/.test(ISO.kind) ? .72 : /cloud|fog/.test(ISO.kind) ? .84 : 1;
+  const lm = !ISO.day ? (DIOC().night_light || .66) : /heavy|thunder/.test(ISO.kind) ? .62 : /drizzle|rain/.test(ISO.kind) ? .72 : /cloud|fog/.test(ISO.kind) ? .84 : 1;
   const C = (v, a) => Math.max(0, Math.min(255, Math.round(v * a * lm))), rgb = (c, a) => `rgb(${C(c[0], a)},${C(c[1], a)},${C(c[2], a)})`;
   const WALL = [[236, 232, 222], [226, 222, 214], [240, 228, 206], [214, 226, 232], [232, 214, 206]];
-  m.bld.forEach((b, i) => { const wl = WALL[i % WALL.length], rf = b.rgb.map(v => v * .8 + 40); b.top = rgb(rf, 1.05); b.fr = rgb(wl, .78); b.sl = rgb(wl, .62); b.sr = rgb(wl, .9); });
+  m.bld.forEach((b, i) => { const wl = WALL[i % WALL.length].map((v, j) => v * .55 + b.rgb[j] * .45), rf = b.rgb.map(v => v * .8 + 40); b.top = rgb(rf, 1.05); b.fr = rgb(wl, .8); b.sl = rgb(wl, .64); b.sr = rgb(wl, .9); });
+  if (m.tex && !m.texL) {   // the roof picture in this stop's light (the same light the map underneath gets)
+    const t = document.createElement('canvas'); t.width = m.tex.width; t.height = m.tex.height; const x = t.getContext('2d'); x.drawImage(m.tex, 0, 0);
+    if (lm < .99) { x.fillStyle = `rgba(${!ISO.day ? '4,10,28' : '10,16,26'},${(1 - lm).toFixed(2)})`; x.fillRect(0, 0, t.width, t.height); } m.texL = t; }
   m.crests = [...Array(PHONE() ? 14 : 26)].map(() => [rnd(-.7, 1.7), rnd(-.7, 1.7), rnd(0, 1), rnd(.6, 1.2)]);   // open-sea wave crests, spread around the island
   m.sand = rgb([206, 188, 148], .82); m.lm = lm; m.night = !ISO.day; m.dark = !ISO.day ? 1 : lm < .9 ? 0 : -1;
   return m;
@@ -900,7 +910,9 @@ function dioDraw(c, P, k, r, vw, vh, hz, T) {   // draw the raised island, build
       c.fillStyle = b.fr; c.beginPath(); c.moveTo(D0[0], D0[1]); c.lineTo(C0[0], C0[1]); c.lineTo(Cc[0], Cc[1]); c.lineTo(Dd[0], Dd[1]); c.fill();
       if (p[0] > P.ox) { const A0 = isoProj(x - w, y - w, 0); c.fillStyle = b.sl; c.beginPath(); c.moveTo(A0[0], A0[1]); c.lineTo(D0[0], D0[1]); c.lineTo(Dd[0], Dd[1]); c.lineTo(A[0], A[1]); c.fill(); }
       else { const B0 = isoProj(x + w, y - w, 0); c.fillStyle = b.sr; c.beginPath(); c.moveTo(C0[0], C0[1]); c.lineTo(B0[0], B0[1]); c.lineTo(B[0], B[1]); c.lineTo(Cc[0], Cc[1]); c.fill(); }
-      c.fillStyle = b.top; c.beginPath(); c.moveTo(A[0], A[1]); c.lineTo(B[0], B[1]); c.lineTo(Cc[0], Cc[1]); c.lineTo(Dd[0], Dd[1]); c.fill();
+      if (m.texL && DIOC().roof_texture !== false) { const q = b.ss;   // the roof: its own patch of the satellite picture, laid on top
+        c.setTransform((B[0] - A[0]) / q * r, (B[1] - A[1]) / q * r, (Dd[0] - A[0]) / q * r, (Dd[1] - A[1]) / q * r, A[0] * r, A[1] * r); c.drawImage(m.texL, b.sx, b.sy, q, q, 0, 0, q, q); c.setTransform(r, 0, 0, r, 0, 0); }
+      else { c.fillStyle = b.top; c.beginPath(); c.moveTo(A[0], A[1]); c.lineTo(B[0], B[1]); c.lineTo(Cc[0], Cc[1]); c.lineTo(Dd[0], Dd[1]); c.fill(); }
       if (m.night && b.win && h > 2) { c.fillStyle = 'rgba(255,206,120,.85)'; const q = .3; c.fillRect(D0[0] + (C0[0] - D0[0]) * q, Dd[1] + (D0[1] - Dd[1]) * .3, Math.max(1, (C0[0] - D0[0]) * .4), Math.max(1, (D0[1] - Dd[1]) * .25)); }
     }
   }
@@ -1004,6 +1016,7 @@ function isoFrame(dt) {   // called by the tour every frame while it holds at an
   haze.addColorStop(0, `rgba(${hc},0)`); haze.addColorStop(.3, `rgba(${hc},.85)`); haze.addColorStop(1, `rgba(${hc},0)`); c.fillStyle = haze; c.fillRect(0, hz - vh * .05, vw, vh * .17);
   // weather light over the map: darker under rain, grey under cloud
   if (wet || grey) { c.fillStyle = dark ? 'rgba(6,12,24,.42)' : wet ? 'rgba(10,18,32,.3)' : 'rgba(40,50,66,.18)'; c.fillRect(0, hz, vw, vh - hz); }
+  else if (!ISO.day) { c.fillStyle = `rgba(4,10,28,${(1 - (DIOC().night_light || .66)).toFixed(2)})`; c.fillRect(0, hz, vw, vh - hz); }   // night: the map dims as much as the raised island
   // the sun or moon, behind the far clouds
   const SR = $('stage').getBoundingClientRect(), sx = Math.min(vw * .86, P.ox + vw * .06), sunHid = hz - vh * .1 < SR.top + Math.min(vw, vh) * .08,   // the horizon is above the picture: only the sun's glow shows, from the top
     sy = sunHid ? SR.top - Math.min(vw, vh) * .05 : hz - vh * .1,
@@ -1027,7 +1040,9 @@ function isoFrame(dt) {   // called by the tour every frame while it holds at an
   if (ISO.ok) {
     // clouds in 3D, far ones first, each with its shadow on the sea and the island
     const to = rad(ISO.wdir + 180), drift = Math.min(28, 6 + ISO.wkt) * T, list = ISO.cl.map(q => { const x = q.x + Math.sin(to) * drift * q.vx, y = q.y - Math.cos(to) * drift * q.vx * .6; return { q, x, y, g: isoProj(x, y, 0), p: isoProj(x, y, q.h + Math.sin(T * .6 + q.ph) * 4) }; }).sort((a, b) => a.p[3] - b.p[3]);
-    list.forEach(({ q, g }) => { if (g[1] < hz) return; const W = q.s * g[2] * .7; c.globalAlpha = k * (dark ? .38 : .26); c.fillStyle = '#020814'; c.beginPath(); c.ellipse(g[0], g[1], W * .5, W * .5 * Math.cos(P.phi) * .8 + 2, 0, 0, 7); c.fill(); });
+    list.forEach(({ q, g }) => { const sh = ISO.sh && ISO.sh[q.n]; if (!sh || g[1] < hz) return;   // each shadow has its own cloud's outline and size, laid flat on the ground
+      const W = q.s * g[2] * (ISOC().shadow_scale || .85), H = W * sh.height / sh.width * Math.max(.25, Math.cos(P.phi)) * .6; c.globalAlpha = k * (dark ? .42 : grey ? .3 : ISOC().shadow_alpha || .36);
+      c.imageSmoothingEnabled = true; c.drawImage(sh, g[0] - W / 2 - W * .06, g[1] - H * .45, W, H); });   // a little to the side away from the sun
     list.forEach(({ q, p }) => { const im = spr(q.n, wet || (grey && !ISO.day)); if (!im) return; const W = q.s * p[2], H = W * im.height / im.width; if (p[1] + H * .4 < hz - vh * .05) return; c.globalAlpha = k * (kind === 'fog' ? .8 : 1); c.drawImage(im, p[0] - W / 2, p[1] - H * .72, W, H); });
     c.globalAlpha = 1;
     // rain falling from the cloud bases to the ground, and splashes where it lands
