@@ -88,13 +88,14 @@ def rig(top):
     sun.rotation_euler = (math.radians(35), math.radians(-30), math.radians(25)); sun.data.color = (1.0, 0.96, 0.88)
     return cam
 
-anchors = {}
-for name, seed, kind in VARIANTS:
-    if only and name not in only.split(','): continue
-    s = reset(); top = palm(seed) if kind == 'palm' else tree(seed); cam = rig(top)
-    bpy.context.view_layer.update()
-    b = world_to_camera_view(s, cam, Vector((0, 0, 0)))   # where the foot of the trunk lands in the picture
-    anchors[name] = [round(b.x, 4), round(1 - b.y, 4)]
-    s.render.filepath = out + name + '.png'; bpy.ops.render.render(write_still=True); print('RENDERED', name, flush=True)
-json.dump(anchors, open(out + 'anchors.json', 'w'))
-print('ANCHORS', anchors)
+if __name__ == '__main__':
+  anchors = {}
+  for name, seed, kind in VARIANTS:
+      if only and name not in only.split(','): continue
+      s = reset(); top = palm(seed) if kind == 'palm' else tree(seed); cam = rig(top)
+      bpy.context.view_layer.update()
+      b = world_to_camera_view(s, cam, Vector((0, 0, 0)))   # where the foot of the trunk lands in the picture
+      anchors[name] = [round(b.x, 4), round(1 - b.y, 4)]
+      s.render.filepath = out + name + '.png'; bpy.ops.render.render(write_still=True); print('RENDERED', name, flush=True)
+  json.dump(anchors, open(out + 'anchors.json', 'w'))
+  print('ANCHORS', anchors)
