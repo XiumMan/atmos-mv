@@ -13,7 +13,7 @@ const LEGACY: Record<string, string[]> = {
   dashboard: ['imd-parse', '01-core', '02-map', '03-weather', '04-panels', 'clouds', '05-loop-feed', '06-history', '07-modes', '08-ui', '09-replay'],
   live: ['live-src', 'live-music', 'live-song', 'live']
 };
-const STATIC = ['manifest.webmanifest', 'icon.svg', 'icon-192.png', 'icon-512.png', 'og.png', 'sw.js', 'robots.txt', 'sitemap.xml',
+const STATIC = ['manifest.webmanifest', 'live.webmanifest', 'icon.svg', 'icon-192.png', 'icon-512.png', 'og.png', 'sw.js', 'robots.txt', 'sitemap.xml',
   'audio/envaguvee_loop.mp3',   // the live channel's song, loaded by path from js/live-song.js
   // cloud sprites rendered in Blender (scripts/blender/clouds.py), loaded by the TV's 3D island stops
   ...['cu1', 'cu2', 'cu3', 'cu4', 'cb1', 'cb2', 'cb3'].map(n => `img/clouds/${n}.webp`)];
@@ -42,7 +42,7 @@ function atmos(): Plugin {
       handler: html => sub(html
         .replace(/<!--vite:remove-->[\s\S]*?<!--\/vite:remove-->\n?/g, '')
         .replace(/<!--vite:entry (\S+)-->/g, '<script type="module" src="$1"></script>')
-        .replace(/href="(manifest\.webmanifest|icon\.svg|icon-192\.png)"/g, 'href="' + KEEP + '$1"'))
+        .replace(/href="(manifest\.webmanifest|live\.webmanifest|icon\.svg|icon-192\.png)"/g, 'href="' + KEEP + '$1"'))
     }
   };
 }

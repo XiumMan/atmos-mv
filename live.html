@@ -16,6 +16,7 @@ if (/[?&]perf\b/.test(location.search)) { window.__perf = { fcp: 0, lt: 0, ln: 0
 <meta name="color-scheme" content="dark" />
 <meta name="apple-mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<meta name="apple-mobile-web-app-title" content="ATMOS TV" />
 <meta property="og:type" content="website" />
 <meta property="og:title" content="ATMOS // MV LIVE — Maldives weather channel" />
 <meta property="og:description" content="Live Maldives weather, satellite, sea state and tropical watch, around the clock. Unofficial." />
@@ -23,7 +24,7 @@ if (/[?&]perf\b/.test(location.search)) { window.__perf = { fcp: 0, lt: 0, ln: 0
 <meta property="og:url" content="__SITE_URL__live.html" />
 <link rel="canonical" href="__SITE_URL__live.html" />
 <meta name="twitter:card" content="summary_large_image" />
-<link rel="manifest" href="manifest.webmanifest" />
+<link rel="manifest" href="live.webmanifest" />
 <link rel="icon" href="icon.svg" type="image/svg+xml" />
 <link rel="apple-touch-icon" href="icon-192.png" />
 <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -183,16 +184,25 @@ if (/[?&]perf\b/.test(location.search)) { window.__perf = { fcp: 0, lt: 0, ln: 0
 
 <div id="musicSt" class="mus-st hide" role="status" aria-live="polite"></div>
 
-<div id="tuneIn" role="dialog" aria-modal="true" aria-label="Tune in">
-  <div class="ti-card">
-    <div class="ti-logo"><span class="onair big"><i></i>LIVE</span></div>
-    <p class="ti-hi" id="tiHi">Welcome</p>
-    <h1 id="tiTitle">ATMOS <b>MV</b> LIVE</h1>
-    <p id="tiText"></p>
-    <p class="ti-load mono" id="tiLoad"><i></i><span>Getting the latest weather…</span></p>
-    <button id="tiGo" class="ti-go"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>Start the channel</button>
-    <button id="tiQuiet" class="ti-q">Watch without sound</button>
-    <p class="ti-note" id="tiNote"></p>
+<!-- switching the TV on: a picture tube warming up, static, the welcome with a glitch, then the programme -->
+<div id="tvOn" role="status" aria-live="polite">
+  <canvas id="tvNoise" width="160" height="90" aria-hidden="true"></canvas>
+  <div class="tvo-line" aria-hidden="true"></div>
+  <div class="tvo-card">
+    <div class="tvo-logo"><span class="onair big"><i></i>LIVE</span></div>
+    <h1 class="tvo-t" id="tiTitle">Welcome to <span data-t="ATMOS MV TV">ATMOS <b>MV</b> TV</span></h1>
+    <p class="tvo-hi" id="tiHi"></p>
+    <p class="tvo-load mono" id="tiLoad"><i></i><span>Tuning in…</span></p>
+  </div>
+  <div class="tvo-scan" aria-hidden="true"></div>
+</div>
+<button id="sndHint" class="snd-hint hide" aria-label="Turn the sound on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H2v6h4l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14"/></svg><span>Tap anywhere for sound</span></button>
+<div id="fsHelp" class="fs-help hide" role="dialog" aria-modal="true" aria-labelledby="fsHelpT">
+  <div class="fs-card">
+    <h2 id="fsHelpT">Full screen on iPhone</h2>
+    <p>iPhone Safari doesn't let a web page fill the whole screen. To watch with no browser bars, add the channel to your home screen and open it from there.</p>
+    <ol><li>Tap the <b>Share</b> button in Safari.</li><li>Tap <b>Add to Home Screen</b>, then <b>Add</b>.</li><li>Open <b>ATMOS TV</b> from your home screen.</li></ol>
+    <button id="fsHelpX" class="fs-x">Got it</button>
   </div>
 </div>
 

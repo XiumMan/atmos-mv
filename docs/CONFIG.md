@@ -40,7 +40,7 @@ Supabase dashboard, can change them. No key that can write is ever sent to the b
 
 ```sql
 -- change the title on the TV welcome card
-update atmos_settings set value = jsonb_set(value, '{welcome_title}', '"ATMOS MV LIVE"') where key = 'tv';
+update atmos_settings set value = jsonb_set(value, '{intro,title}', '"Welcome to ATMOS MV TV"') where key = 'tv';
 -- hold each island on the TV fly-over for 6 seconds on a TV
 update atmos_settings set value = jsonb_set(value, '{tour_hold_ms_tv}', '6000') where key = 'tv';
 -- make the tide screen last 20 seconds, and switch the METAR screen off
@@ -80,7 +80,10 @@ select public.atmos_refresh('config');
 
 | Key | What it changes |
 |---|---|
-| `island3d` | 3D island view on the tour: `enabled`, `tilt_deg`, `perspective`, `scale`, `orbit_deg`, `tilt_ms`, `clouds_path` (cloud pictures rendered in Blender by `scripts/blender/clouds.py`) |
+| `island3d` | 3D island view on the tour: `enabled`, `tilt_deg`, `perspective`, `scale`, `orbit_deg`, `tilt_ms`, `zoom_out` (how far the camera pulls back over the island, in map zoom levels; 1 = twice as wide), `cloud_scale`, `spread`, `clouds_path` (cloud pictures rendered in Blender by `scripts/blender/clouds.py`) |
+| `intro` | Switching the TV on (replaces the old welcome card): `enabled`, `title`, `ms` (length), `max_wait_ms` (longest wait for the weather), `sound` (offer “Tap anywhere for sound”), `sound_hint_ms` |
+| `landscape_on_phones` | `true`: phones always show the channel in landscape; an upright phone shows it turned on its side (phone browsers can't lock the screen's orientation) |
+| `landscape_max_px` | Screens whose short side is under this many pixels count as phones for `landscape_on_phones` (600) |
 | `wind_ir` | Wind scan: `box` [west, south, east, north], `max_kt` (top of the colour scale), `max_targets`, `hold_ms_tv`, `hold_ms_phone`, `fly_ms`, `view_km`, `land_mix` |
 | `wind_uses` | The activity chips on the wind card: each has `label`, optional `min`/`max` knots, `max_gust`, and `warn_above` with `warn` text |
 | `satellite_full` | Satellite pan: `zoom`, `box`, `lon`, `north`, `south`, `view_deg_tv`, `view_deg_phone`, `frame_ms` |
