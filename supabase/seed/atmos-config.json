@@ -24,8 +24,8 @@
     "code": "dhidhdhoo",
     "name": "Dhidhdhoo",
     "atoll": "Haa Alif",
-    "lat": 6.887,
-    "lon": 73.114
+    "lat": 6.89,
+    "lon": 73.1067
    },
    {
     "code": "funadhoo",
@@ -80,8 +80,8 @@
     "code": "fuvahmulah",
     "name": "Fuvahmulah",
     "atoll": "Gnaviyani",
-    "lat": -0.298,
-    "lon": 73.424
+    "lat": -0.2932,
+    "lon": 73.4236
    },
    {
     "code": "addu-city",
@@ -197,8 +197,8 @@
     "code": "dhidhdhoo",
     "name": "Dhidhdhoo",
     "atoll": "Haa Alif",
-    "lat": 6.887,
-    "lon": 73.114
+    "lat": 6.89,
+    "lon": 73.1067
    },
    {
     "code": "kulhudhuffushi",
@@ -218,8 +218,8 @@
     "code": "manadhoo",
     "name": "Manadhoo",
     "atoll": "Noonu",
-    "lat": 5.767,
-    "lon": 73.41
+    "lat": 5.7628,
+    "lon": 73.4106
    },
    {
     "code": "ungoofaaru",
@@ -260,8 +260,8 @@
     "code": "mahibadhoo",
     "name": "Mahibadhoo",
     "atoll": "Alif Dhaal",
-    "lat": 3.783,
-    "lon": 72.968
+    "lat": 3.7575,
+    "lon": 72.9686
    },
    {
     "code": "felidhoo",
@@ -281,8 +281,8 @@
     "code": "muli",
     "name": "Muli",
     "atoll": "Meemu",
-    "lat": 2.917,
-    "lon": 73.567
+    "lat": 2.9219,
+    "lon": 73.5814
    },
    {
     "code": "kudahuvadhoo",
@@ -323,8 +323,8 @@
     "code": "fuvahmulah",
     "name": "Fuvahmulah",
     "atoll": "Gnaviyani",
-    "lat": -0.298,
-    "lon": 73.424
+    "lat": -0.2932,
+    "lon": 73.4236
    },
    {
     "code": "addu-city",
@@ -340,8 +340,8 @@
     "name": "Haa Alif",
     "label": "Haa Alif · Dhidhdhoo",
     "capital": "Dhidhdhoo",
-    "lat": 6.887,
-    "lon": 73.114
+    "lat": 6.89,
+    "lon": 73.1067
    },
    {
     "id": "hd",
@@ -364,8 +364,8 @@
     "name": "Noonu",
     "label": "Noonu · Manadhoo",
     "capital": "Manadhoo",
-    "lat": 5.767,
-    "lon": 73.41
+    "lat": 5.7628,
+    "lon": 73.4106
    },
    {
     "id": "r",
@@ -412,8 +412,8 @@
     "name": "Alif Dhaal",
     "label": "Alif Dhaal · Mahibadhoo",
     "capital": "Mahibadhoo",
-    "lat": 3.783,
-    "lon": 72.968
+    "lat": 3.7575,
+    "lon": 72.9686
    },
    {
     "id": "v",
@@ -436,8 +436,8 @@
     "name": "Meemu",
     "label": "Meemu · Muli",
     "capital": "Muli",
-    "lat": 2.917,
-    "lon": 73.567
+    "lat": 2.9219,
+    "lon": 73.5814
    },
    {
     "id": "dh",
@@ -484,8 +484,8 @@
     "name": "Gnaviyani",
     "label": "Gnaviyani · Fuvahmulah",
     "capital": "Fuvahmulah",
-    "lat": -0.298,
-    "lon": 73.424
+    "lat": -0.2932,
+    "lon": 73.4236
    },
    {
     "id": "s",

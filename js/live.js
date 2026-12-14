@@ -579,17 +579,49 @@ function drawTour(moving) {
   // pins: every capital, the current one large with its name
   const P = s => { const p = W0(s.lon, s.lat); return [(p.x * 2 ** tz - x0) * sc, (p.y * 2 ** tz - y0) * sc]; };
   c.textBaseline = 'middle';
+  // over the whole country the names stand in two columns, left and right of the atolls in turn, each on a line to its pin;
+  // they fade out as the camera goes down to an island, where only the current name stays beside its pin
+  const LZ = TV.labels_zoom || [8.2, 9.2], la = Math.max(0, Math.min(1, (LZ[1] - cam.z) / (LZ[1] - LZ[0])));
+  if (la > 0 && TV.leader_labels !== false) drawLeaders(c, P, W, H, r, la);
   STOPS.forEach((s, i) => {
     const [x, y] = P(s); if (x < -60 || y < -60 || x > W + 60 || y > H + 60) return;
     if (i === TOUR.i && ISO.dio && ISO.k > .05) return;   // the 3D view stands its own pin
     const me = i === TOUR.i, rr = (me ? 9 : 5) * r;
     c.beginPath(); c.arc(x, y, rr, 0, 7); c.fillStyle = me ? '#f43f5e' : '#5b9dff'; c.fill(); c.lineWidth = 2.5 * r; c.strokeStyle = '#fff'; c.stroke();
-    if (me || cam.z < 9) {
-      c.font = `${me ? 800 : 700} ${Math.round((me ? 17 : 13) * r)}px "Plus Jakarta Sans",system-ui,sans-serif`;
-      c.fillStyle = 'rgba(0,0,0,.65)'; c.fillText(s.name, x + rr + 7 * r, y + 1.5 * r); c.fillStyle = '#fff'; c.fillText(s.name, x + rr + 6 * r, y);
+    if (me && la < 1) {
+      c.globalAlpha = 1 - la; c.font = `800 ${Math.round(17 * r)}px "Plus Jakarta Sans",system-ui,sans-serif`;
+      c.fillStyle = 'rgba(0,0,0,.65)'; c.fillText(s.name, x + rr + 7 * r, y + 1.5 * r); c.fillStyle = '#fff'; c.fillText(s.name, x + rr + 6 * r, y); c.globalAlpha = 1;
     }
   });
   c.restore(); TOUR.dirty = false;
+}
+function drawLeaders(c, P, W, H, r, la) {
+  const R = $('stage').getBoundingClientRect(), K = $('ctl') && $('ctl').getBoundingClientRect(), ph = PHONE() || R.height < 460;
+  const sx0 = R.left * r, sx1 = R.right * r, sy0 = R.top * r, sy1 = Math.min(R.bottom, K && K.height ? K.top - 6 : R.bottom) * r;   // names stay clear of the control bar
+  const fs = Math.round((ph ? 10.5 : Math.max(13, Math.min(19, R.height / 30))) * r), gap = fs * 1.32, F = `"Plus Jakarta Sans",system-ui,sans-serif`;
+  const pts = STOPS.map((s, i) => { const [x, y] = P(s); return { s, i, x, y }; }).filter(o => o.y > sy0 - 20 && o.y < R.bottom * r + 20).sort((a, b) => a.y - b.y);
+  if (!pts.length) return;
+  const cx = pts.reduce((v, o) => v + o.x, 0) / pts.length, ext = Math.max(...pts.map(o => Math.abs(o.x - cx)));
+  const reach = Math.max(fs * 3.2, ext + (ph ? fs * 3.6 : fs * 3.4)), xl = Math.max(sx0 + fs * 8, cx - reach), xr = Math.min(sx1 - fs * 8, cx + reach);
+  const col = [[], []]; pts.forEach((o, k) => col[k % 2].push(o));   // north to south, left and right in turn
+  col.forEach(L => {   // keep each column's labels apart, as near their pins as they can be
+    L.forEach(o => o.ly = o.y);
+    for (let it = 0; it < 40; it++) { let moved = false;
+      for (let k = 1; k < L.length; k++) { const d = L[k].ly - L[k - 1].ly; if (d < gap) { const m = (gap - d) / 2; L[k - 1].ly -= m; L[k].ly += m; moved = true; } }
+      L.forEach(o => o.ly = Math.max(sy0 + fs, Math.min(sy1 - fs, o.ly))); if (!moved) break; }
+  });
+  c.save(); c.globalAlpha = la; c.lineWidth = Math.max(1, r);
+  col.forEach((L, side) => L.forEach(o => {
+    const me = o.i === TOUR.i, lx = side ? xr : xl, dir = side ? 1 : -1, ex = lx - dir * fs * .6;
+    c.strokeStyle = me ? 'rgba(251,113,133,.95)' : 'rgba(191,219,254,.55)'; c.beginPath(); c.moveTo(o.x + dir * 6 * r, o.y); c.lineTo(ex, o.ly); c.lineTo(lx, o.ly); c.stroke();
+    c.textAlign = side ? 'left' : 'right'; const tx = lx + dir * fs * .35, at = o.s.atoll || o.s.name, cap = ph ? '' : ' · ' + o.s.name;
+    c.font = `800 ${fs}px ${F}`; const aw = c.measureText(at).width; c.font = `600 ${fs}px ${F}`; const cw = cap ? c.measureText(cap).width : 0;
+    const x0 = side ? tx : tx - aw - cw;
+    c.fillStyle = 'rgba(0,0,0,.55)'; c.font = `800 ${fs}px ${F}`; c.textAlign = 'left'; c.fillText(at, x0 + r, o.ly + r);
+    c.fillStyle = me ? '#fda4af' : '#f8fafc'; c.fillText(at, x0, o.ly);
+    if (cap) { c.font = `600 ${fs}px ${F}`; c.fillStyle = me ? '#fecdd3' : 'rgba(203,213,225,.85)'; c.fillText(cap, x0 + aw, o.ly); }
+  }));
+  c.restore();
 }
 function preload(s) {   // the tiles of the next stop, so the landing is sharp, and of the wider 3D view over it
   const { r, w, h } = tourSize();
@@ -670,7 +702,7 @@ const isoCloud = () => num(ISOC().cloud_scale) != null ? ISOC().cloud_scale : .3
 const ISO = { img: null, dark: null, ok: false, on: false, k: 0, th: 0, p: null, mode: '', day: true, cl: [], far: [], rain: [], spl: [], bolt: null, nextBolt: 0, flash: 0, t: 0, kind: '', stars: null };
 function isoLoad() {
   if (ISO.img || ISOC().enabled === false) return;
-  const base = ISOC().clouds_path || 'img/clouds/', N = ['cu1', 'cu2', 'cu3', 'cu4', 'cb1', 'cb2', 'cb3']; ISO.img = {}; ISO.dark = {}; let left = N.length;
+  const base = ISOC().clouds_path || 'img/clouds/', N = ['cu1', 'cu2', 'cu3', 'cu4', 'cb1', 'cb2', 'cb3', 'fw1', 'fw2', 'fw3', 'fw4']; ISO.img = {}; ISO.dark = {}; let left = N.length;
   N.forEach(n => { const im = new Image(); im.decoding = 'async';
     im.onload = () => { ISO.img[n] = im; const c = document.createElement('canvas'); c.width = im.width; c.height = im.height; const x = c.getContext('2d');   // a rain-cloud copy: the same shape, slate grey
       x.drawImage(im, 0, 0); x.globalCompositeOperation = 'source-atop'; x.fillStyle = n[1] === 'b' ? 'rgba(38,46,62,.62)' : 'rgba(52,62,80,.55)'; x.fillRect(0, 0, c.width, c.height); ISO.dark[n] = c; if (!--left) ISO.ok = true; };
@@ -684,16 +716,17 @@ function isoStart(i) {   // set up the weather for this island
   ISO.kind = k; ISO.day = c.is_day !== 0; ISO.t = 0; ISO.rain = []; ISO.spl = []; ISO.bolt = null; ISO.nextBolt = rnd(900, 2200); ISO.flash = 0;
   ISO.wdir = num(c.wind_direction_10m) != null ? c.wind_direction_10m : 60; ISO.wkt = num(c.wind_speed_10m) || 8;
   const wet = /drizzle|rain|heavy|thunder/.test(k), cc = num(c.cloud_cover) != null ? c.cloud_cover : 50;
-  const nFore = k === 'clear' ? 2 : k === 'partly' ? 4 : k === 'thunder' ? 7 : wet ? 6 : 6 + Math.round(cc / 40);
+  const fair = (k === 'clear' || k === 'partly') && ISOC().fair_clouds !== false;   // fair days: loose, broken fair-weather puffs, not big round heaps
+  const nFore = k === 'clear' ? 2 : k === 'partly' ? 3 : k === 'thunder' ? 7 : wet ? 6 : 6 + Math.round(cc / 40);
   const F = focus(vw, vh, true), sp = m * (num(ISOC().spread) != null ? ISOC().spread : .4), cs = isoCloud();   // clouds spread wide and shallow, so they stay inside the picture
   ISO.cl = [...Array(nFore)].map((_, j) => {   // clouds in 3D over the island, each with a shadow on the ground
     const cb = k === 'thunder' && j < 3, a = (j / nFore) * Math.PI * 2 + rnd(-.4, .4), rr = (wet ? rnd(.05, .55) : rnd(.35, 1)) * sp;
     return { x: F.x + Math.cos(a) * rr * 1.25, y: F.y + Math.sin(a) * rr * .5 - (wet ? sp * .1 : 0), h: (cb ? .2 : rnd(.16, .3)) * m * cs * (k === 'fog' ? .45 : 1),
-      s: (cb ? rnd(.7, .85) : rnd(.42, .62)) * m * cs, n: cb ? 'cb' + (1 + j % 3) : 'cu' + (1 + (j * 7 + i) % 4), vx: rnd(.6, 1.2), ph: rnd(0, 6) };
+      s: (cb ? rnd(.7, .85) : fair ? rnd(.4, .56) : rnd(.42, .62)) * m * cs, n: cb ? 'cb' + (1 + j % 3) : (fair ? 'fw' : 'cu') + (1 + (j * 7 + i) % 4), vx: rnd(.6, 1.2), ph: rnd(0, 6) };
   });
   // far clouds in front of the sun, which part to let it out on a fair day (or stay shut when it is overcast)
   const part = k === 'clear' || k === 'partly';
-  ISO.far = part || k === 'cloud' || k === 'fog' ? [...Array(part ? 4 : 5)].map((_, j) => ({ dx: (j - (part ? 1.5 : 2)) * m * .13, dy: rnd(-.03, .03) * m, s: rnd(.36, .5) * m * cs, n: 'cu' + (1 + (j + i) % 4), dir: j < (part ? 2 : 2.5) ? -1 : 1, open: part })) : [];
+  ISO.far = part || k === 'cloud' || k === 'fog' ? [...Array(part ? 4 : 5)].map((_, j) => ({ dx: (j - (part ? 1.5 : 2)) * m * .13, dy: rnd(-.03, .03) * m, s: rnd(.36, .5) * m * cs, n: (fair ? 'fw' : 'cu') + (1 + (j + i) % 4), dir: j < (part ? 2 : 2.5) ? -1 : 1, open: part })) : [];
   ISO.dio = null; ISO.dk = 0; dioSprites(); dioGet(STOPS[i]).then(md => { if (md && ISO.on && TOUR.i === i) ISO.dio = dioPrep(md); });
   if (!ISO.stars) ISO.stars = [...Array(90)].map(() => [Math.random(), Math.random() * .9, rnd(.4, 1.4), rnd(0, 6)]);
 }
@@ -714,7 +747,7 @@ function dioSprites() {
 const mpp0 = lat => 156543.034 * Math.cos(rad(lat));   // metres per world pixel at zoom 0
 function dioGet(s) {   // the island model for a stop (a promise, worked out once)
   if (!s || DIOC().enabled === false || ISOC().enabled === false) return Promise.resolve(null);
-  const key = s.lat + ',' + s.lon; if (!DIO.m.has(key)) DIO.m.set(key, dioBuild(s).then(m => (dioNote(s, m ? `ok ${m.cells} cells, ${m.trees.length} trees, ${m.bld.length} buildings` : 'no land'), m)).catch(e => (dioNote(s, 'failed: ' + (e && e.name)), null)));
+  const key = s.lat + ',' + s.lon, t0 = performance.now(); if (!DIO.m.has(key)) DIO.m.set(key, dioBuild(s).then(m => (dioNote(s, m ? `ok ${m.cells} cells, ${m.trees.length} trees, ${m.bld.length} buildings, ${m.edges.length} shore, pin ${m.off} m, ${Math.round(performance.now() - t0)} ms` : 'no land'), m)).catch(e => (dioNote(s, 'failed: ' + (e && e.name)), null)));
   return DIO.m.get(key);
 }
 const DIAG = /[?&]diag\b/.test(location.search);
@@ -762,6 +795,8 @@ async function dioBuild(s) {
   // 2. the island itself: the land joined to the capital's own spot, for framing the camera
   let best = -1, bd = 1e9; for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) if (cls[j * N + i]) { const d = (i - N / 2) ** 2 + (j - N / 2) ** 2; if (d < bd) { bd = d; best = j * N + i; } }
   if (best < 0) return null;
+  // the capital's pin stands on its island: if the listed spot is in the water, it moves to the nearest land (and ?diag says how far)
+  const off = Math.round(Math.sqrt(bd) * C * mpp), pin = [(x0 + ((best % N) + .5) * C) / n, (y0 + (((best / N) | 0) + .5) * C) / n];
   const seen = new Uint8Array(N * N), st = [best]; let bx0 = N, by0 = N, bx1 = 0, by1 = 0, cnt = 0; seen[best] = 1;
   while (st.length) { const k = st.pop(), i = k % N, j = (k / N) | 0; cnt++; if (i < bx0) bx0 = i; if (i > bx1) bx1 = i; if (j < by0) by0 = j; if (j > by1) by1 = j;
     for (let v = -1; v <= 1; v++) for (let u = -1; u <= 1; u++) { const a = i + u, b = j + v; if (a < 0 || b < 0 || a >= N || b >= N) continue; const q = b * N + a; if (!seen[q] && cls[q]) { seen[q] = 1; st.push(q); } } }
@@ -798,7 +833,7 @@ async function dioBuild(s) {
     const id = x.getImageData(N, 0, N, N), P = [[20, 40, 90], [240, 210, 120], [40, 160, 60], [220, 50, 50]];
     for (let k = 0; k < N * N; k++) { const c = P[cls[k]]; id.data.set([c[0], c[1], c[2], 255], k * 4); } x.putImageData(id, N, 0);
     d.style.cssText = 'position:fixed;left:0;bottom:0;z-index:99;width:44vw;image-rendering:pixelated'; (document.getElementById('dioDiag') || {}).remove?.(); d.id = 'dioDiag'; document.body.appendChild(d); }
-  return { edges, trees, bld, mpp0: mpp0(s.lat), bb: [X(bx0), Y(by0), X(bx1 + 1), Y(by1 + 1)], c: [(X(bx0) + X(bx1 + 1)) / 2, (Y(by0) + Y(by1 + 1)) / 2], cells: cnt };
+  return { edges, trees, bld, pin, off, mpp0: mpp0(s.lat), bb: [X(bx0), Y(by0), X(bx1 + 1), Y(by1 + 1)], c: [(X(bx0) + X(bx1 + 1)) / 2, (Y(by0) + Y(by1 + 1)) / 2], cells: cnt };
 }
 // the camera for the 3D view: the whole island in the free part of the screen, not too near and not too far
 function dioCam(m, s, w, h) {
@@ -812,6 +847,7 @@ function dioPrep(m) {   // colours for this stop's light, worked out once
   const C = (v, a) => Math.max(0, Math.min(255, Math.round(v * a * lm))), rgb = (c, a) => `rgb(${C(c[0], a)},${C(c[1], a)},${C(c[2], a)})`;
   const WALL = [[236, 232, 222], [226, 222, 214], [240, 228, 206], [214, 226, 232], [232, 214, 206]];
   m.bld.forEach((b, i) => { const wl = WALL[i % WALL.length], rf = b.rgb.map(v => v * .8 + 40); b.top = rgb(rf, 1.05); b.fr = rgb(wl, .78); b.sl = rgb(wl, .62); b.sr = rgb(wl, .9); });
+  m.crests = [...Array(PHONE() ? 14 : 26)].map(() => [rnd(-.7, 1.7), rnd(-.7, 1.7), rnd(0, 1), rnd(.6, 1.2)]);   // open-sea wave crests, spread around the island
   m.sand = rgb([206, 188, 148], .82); m.lm = lm; m.night = !ISO.day; m.dark = !ISO.day ? 1 : lm < .9 ? 0 : -1;
   return m;
 }
@@ -821,6 +857,7 @@ function dioDraw(c, P, k, r, vw, vh, hz, T) {   // draw the raised island, build
   const out = (p, e = 60) => p[0] < -e || p[0] > vw + e || p[1] < hz - 10 || p[1] > vh + e;
   // 1. the island's side, from the land down to the sea, and a line of surf at its foot
   const sh = Math.max(mn * .004, (DIOC().shore_m || 7) * hx * M) * a, foot = [];
+  if (DIOC().waves !== false) dioWaves(c, m, X, Y, out, sh, mn, a, T);
   c.fillStyle = m.sand; c.beginPath();
   for (const e of m.edges) {
     const ax = X(e[0]), ay = Y(e[1]), bx = X(e[2]), by = Y(e[3]), A0 = isoProj(ax, ay, 0); if (out(A0, 200)) continue;
@@ -858,16 +895,66 @@ function dioDraw(c, P, k, r, vw, vh, hz, T) {   // draw the raised island, build
       if (m.night && b.win && h > 2) { c.fillStyle = 'rgba(255,206,120,.85)'; const q = .3; c.fillRect(D0[0] + (C0[0] - D0[0]) * q, Dd[1] + (D0[1] - Dd[1]) * .3, Math.max(1, (C0[0] - D0[0]) * .4), Math.max(1, (D0[1] - Dd[1]) * .25)); }
     }
   }
+  if (DIOC().wind_arrow !== false) dioArrow(c, m, X, Y, mn, a, T);
+}
+/* The sea around the island moves: rows of crests ride across the open water with the wind, and rings of swell come in
+   to the shore, rising and turning white as they break on it. The look is stylised; the direction is the wind's now. */
+function dioWaves(c, m, X, Y, out, sh, mn, a, T) {
+  const to = rad((ISO.wdir || 60) + 180), dx = Math.sin(to), dy = -Math.cos(to), px = -dy, py = dx, still = reduce(), ph = PHONE();
+  const b0 = X(m.bb[0]), b1 = Y(m.bb[1]), bw = X(m.bb[2]) - b0, bh = Y(m.bb[3]) - b1, span = Math.max(bw, bh) * 2.4, sp = mn * (.012 + .02 * Math.min(1, (ISO.wkt || 8) / 25));
+  const lit = m.night ? .35 : m.lm, L = mn * .045;
+  c.lineCap = 'round'; c.lineWidth = Math.max(1, mn * .0022);
+  for (const q of m.crests) {   // open sea: short crests across the wind, drifting downwind, fading in and out
+    const u = still ? q[2] : (q[2] + T * sp * q[3] / span) % 1, f = Math.sin(u * Math.PI), ox = b0 + q[0] * bw + dx * (u - .5) * span, oy = b1 + q[1] * bh + dy * (u - .5) * span;
+    const A = isoProj(ox - px * L * q[3], oy - py * L * q[3], -sh), B = isoProj(ox + px * L * q[3], oy + py * L * q[3], -sh), Cm = isoProj(ox + dx * L * .18, oy + dy * L * .18, -sh); if (out(Cm)) continue;
+    c.strokeStyle = `rgba(226,240,255,${(.18 + .3 * f) * f * a * lit})`; c.beginPath(); c.moveTo(A[0], A[1]); c.quadraticCurveTo(Cm[0], Cm[1], B[0], B[1]); c.stroke();
+  }
+  const rings = ph ? [0, .5] : [0, .34, .67], D = mn * (DIOC().wave_reach || .035), step = ph && m.edges.length > 900 ? 2 : 1;
+  for (const f0 of rings) {   // the shore: swell rings come in and break
+    const u = still ? f0 : (T * .22 + f0) % 1, off = (1 - u) * D, al = Math.sin(u * Math.PI) ** 1.5 * (u > .75 ? 1 : .6) * a * lit;
+    if (al < .02) continue;
+    c.strokeStyle = `rgba(240,248,255,${.75 * al})`; c.lineWidth = Math.max(1, mn * (.0012 + .0026 * u)); c.beginPath();
+    for (let i = 0; i < m.edges.length; i += step) { const e = m.edges[i], ax = X(e[0]) + e[4] * off, ay = Y(e[1]) + e[5] * off, A = isoProj(ax, ay, -sh); if (out(A, 120)) continue;
+      const B = isoProj(X(e[2]) + e[4] * off, Y(e[3]) + e[5] * off, -sh); c.moveTo(A[0], A[1]); c.lineTo(B[0], B[1]); }
+    c.stroke();
+  }
+  c.lineCap = 'butt';
+}
+// the wind as a 3D arrow floating over the sea in front of the island, pointing the way the wind blows, with its speed
+function dioArrow(c, m, X, Y, mn, a, T) {
+  const to = rad((ISO.wdir || 60) + 180), dx = Math.sin(to), dy = -Math.cos(to), px = -dy, py = dx, Lh = mn * (DIOC().arrow_size || .085);
+  const cx = (X(m.bb[0]) + X(m.bb[2])) / 2, cy = Y(m.bb[3]) + Lh * .95, bob = reduce() ? 0 : Math.sin(T * 1.6) * mn * .006, H = mn * .055 + bob, th = mn * .012;
+  const O = [[-1, -.14], [.25, -.14], [.25, -.36], [1, 0], [.25, .36], [.25, .14], [-1, .14]].map(([u, v]) => [cx + (dx * u + px * v) * Lh, cy + (dy * u + py * v) * Lh]);
+  const sea = Math.max(mn * .004, (DIOC().shore_m || 7) * (DIOC().height_x || 2.4) * (2 ** TOUR.cam.z) / m.mpp0) * a;
+  const S = O.map(p => isoProj(p[0], p[1], -sea)), B = O.map(p => isoProj(p[0], p[1], H)), Tp = O.map(p => isoProj(p[0], p[1], H + th));
+  if (S.some(p => p[0] < -40 || p[1] < -40 || p[0] > innerWidth + 40 || p[1] > innerHeight + 40)) return;
+  c.globalAlpha = a; c.fillStyle = 'rgba(0,10,25,.28)'; c.beginPath(); S.forEach((p, i) => i ? c.lineTo(p[0], p[1]) : c.moveTo(p[0], p[1])); c.fill();   // its shadow on the water
+  const side = O.map((p, i) => [i, (B[i][3] + B[(i + 1) % 7][3]) / 2]).sort((u, v) => u[1] - v[1]);
+  for (const [i] of side) { const j = (i + 1) % 7, ex = O[j][0] - O[i][0], ey = O[j][1] - O[i][1], lam = .45 + .35 * Math.max(0, (ey - ex) / Math.hypot(ex, ey));
+    c.fillStyle = `rgb(${Math.round(190 * lam)},${Math.round(60 * lam)},${Math.round(40 * lam)})`; c.beginPath(); c.moveTo(B[i][0], B[i][1]); c.lineTo(B[j][0], B[j][1]); c.lineTo(Tp[j][0], Tp[j][1]); c.lineTo(Tp[i][0], Tp[i][1]); c.fill(); }
+  const g = c.createLinearGradient(Tp[0][0], Tp[0][1], Tp[3][0], Tp[3][1]); g.addColorStop(0, '#fb923c'); g.addColorStop(1, '#fde047');
+  c.fillStyle = g; c.beginPath(); Tp.forEach((p, i) => i ? c.lineTo(p[0], p[1]) : c.moveTo(p[0], p[1])); c.closePath(); c.fill(); c.strokeStyle = 'rgba(255,255,255,.7)'; c.lineWidth = 1.2; c.stroke();
+  const fs = Math.round(mn * .026), L0 = isoProj(cx, cy, H + th + mn * .03), txt = `${compass(ISO.wdir)} ${Math.round(ISO.wkt)} kt`;
+  c.font = `800 ${fs}px "JetBrains Mono",ui-monospace,monospace`; c.textAlign = 'center'; c.textBaseline = 'middle';
+  const tw = c.measureText(txt).width + fs * .9; c.fillStyle = 'rgba(8,14,28,.6)'; c.beginPath(); c.roundRect ? c.roundRect(L0[0] - tw / 2, L0[1] - fs * .75, tw, fs * 1.5, fs * .4) : c.rect(L0[0] - tw / 2, L0[1] - fs * .75, tw, fs * 1.5); c.fill();
+  c.fillStyle = '#fff'; c.fillText(txt, L0[0], L0[1]); c.fillStyle = 'rgba(203,213,225,.8)'; c.font = `700 ${Math.round(fs * .62)}px "JetBrains Mono",ui-monospace,monospace`; c.fillText('WIND', L0[0], L0[1] - fs * 1.2);
+  c.textAlign = 'start'; c.globalAlpha = 1;
 }
 function dioPin(c, k, vw, vh, hz) {   // the capital's pin, standing above the island and its weather, so its name stays readable
   const m = ISO.dio, a = k * ease(Math.min(1, ISO.dk)); if (!m || a < .02) return;
   const cam = TOUR.cam, Z = 2 ** cam.z, mn = Math.min(vw, vh), X = wx => (wx - cam.x) * Z + vw / 2, Y = wy => (wy - cam.y) * Z + vh / 2, out = (p, e = 60) => p[0] < -e || p[0] > vw + e || p[1] < hz - 10 || p[1] > vh + e;
   c.globalAlpha = 1;
-  const s = STOPS[TOUR.i]; if (s) { const q = W0(s.lon, s.lat), g0 = isoProj(X(q.x), Y(q.y), 0), g1 = isoProj(X(q.x), Y(q.y), mn * .07 * a); if (!out(g0)) {
+  const s = STOPS[TOUR.i]; if (s) { const q = m.pin ? { x: m.pin[0], y: m.pin[1] } : W0(s.lon, s.lat), g0 = isoProj(X(q.x), Y(q.y), 0), g1 = isoProj(X(q.x), Y(q.y), mn * .09 * a); if (!out(g0)) {
     c.strokeStyle = 'rgba(255,255,255,.9)'; c.lineWidth = 2; c.beginPath(); c.moveTo(g0[0], g0[1]); c.lineTo(g1[0], g1[1]); c.stroke();
-    const rr = mn * .011; c.beginPath(); c.arc(g1[0], g1[1], rr, 0, 7); c.fillStyle = '#f43f5e'; c.fill(); c.lineWidth = 2.5; c.strokeStyle = '#fff'; c.stroke();
-    c.font = `800 ${Math.round(mn * .024)}px "Plus Jakarta Sans",system-ui,sans-serif`; c.textBaseline = 'middle';
-    c.fillStyle = 'rgba(0,0,0,.6)'; c.fillText(s.name, g1[0] + rr * 1.9 + 1, g1[1] + 1.5); c.fillStyle = '#fff'; c.fillText(s.name, g1[0] + rr * 1.9, g1[1]); } }
+    c.fillStyle = 'rgba(255,255,255,.55)'; c.beginPath(); c.ellipse(g0[0], g0[1], mn * .006, mn * .0025, 0, 0, 7); c.fill();
+    const rr = mn * .013, fs = Math.round(mn * (DIOC().name_size || .038)), fa = Math.round(fs * .46), tx = g1[0] + rr * 2;
+    c.beginPath(); c.arc(g1[0], g1[1], rr, 0, 7); c.fillStyle = '#f43f5e'; c.fill(); c.lineWidth = 2.5; c.strokeStyle = '#fff'; c.stroke();
+    c.textBaseline = 'alphabetic'; c.font = `800 ${fs}px "Plus Jakarta Sans",system-ui,sans-serif`; const nw = c.measureText(s.name).width;
+    c.font = `700 ${fa}px "JetBrains Mono",ui-monospace,monospace`; const at = (s.atoll || '').toUpperCase() + ' ATOLL', aw = c.measureText(at).width;
+    const bx = tx - fs * .3, by = g1[1] - fs * .82, bw = Math.max(nw, aw) + fs * .6, bh = fs * 1.02 + fa * 1.45;   // a dark glass plate behind the name, so it reads over any sky
+    c.fillStyle = 'rgba(8,14,28,.55)'; c.beginPath(); c.roundRect ? c.roundRect(bx, by, bw, bh, fs * .22) : c.rect(bx, by, bw, bh); c.fill();
+    c.fillStyle = '#fff'; c.font = `800 ${fs}px "Plus Jakarta Sans",system-ui,sans-serif`; c.fillText(s.name, tx, g1[1] + fs * .06);
+    c.fillStyle = '#fcd34d'; c.font = `700 ${fa}px "JetBrains Mono",ui-monospace,monospace`; c.fillText(at, tx, g1[1] + fs * .06 + fa * 1.3); } }
 }
 function isoStop() { ISO.on = false; ISO.k = 0; ISO.th = 0; ISO.dio = null; ISO.dk = 0; const cv = $('tourCv'); if (cv) cv.style.transform = ''; const o = $('isoCv'); if (o) { o.classList.remove('on'); o.getContext('2d').clearRect(0, 0, o.width, o.height); } }
 // the tilt at this moment of the stop: up over the first part, held, and back down before the next flight
@@ -921,12 +1008,14 @@ function isoFrame(dt) {   // called by the tour every frame while it holds at an
     if (!ISO.day) { c.fillStyle = '#0b1430'; c.beginPath(); c.arc(sx + R * .45, sy - R * .25, R * .9, 0, 7); c.fill(); }
   }
   const spr = (n, dk) => (dk ? ISO.dark[n] : ISO.img[n]) || ISO.img[n];
-  if (!ISO.ok) dioDraw(c, P, k, r, vw, vh, hz, T);
   if (ISO.ok) {
     // far clouds in front of the sun: on a fair day they drift apart and let it out
     ISO.far.forEach(f => { const im = spr(f.n, dark || (grey && !ISO.day)); if (!im) return; const op = f.open ? reveal : 0, x = sx + f.dx + f.dir * op * vw * .2 + Math.sin(T * .2 + f.dx) * 6, y = sy + f.dy + vh * .01, W = f.s, H = W * im.height / im.width;
-    dioDraw(c, P, k, r, vw, vh, hz, T); c.globalAlpha = 1;
       c.globalAlpha = k * (f.open ? 1 - op * .35 : .95); c.drawImage(im, x - W / 2, y - H * .62, W, H); });
+    c.globalAlpha = 1;
+  }
+  dioDraw(c, P, k, r, vw, vh, hz, T); c.globalAlpha = 1;   // the island, its waves and the wind arrow: once a frame, whatever the weather
+  if (ISO.ok) {
     // clouds in 3D, far ones first, each with its shadow on the sea and the island
     const to = rad(ISO.wdir + 180), drift = Math.min(28, 6 + ISO.wkt) * T, list = ISO.cl.map(q => { const x = q.x + Math.sin(to) * drift * q.vx, y = q.y - Math.cos(to) * drift * q.vx * .6; return { q, x, y, g: isoProj(x, y, 0), p: isoProj(x, y, q.h + Math.sin(T * .6 + q.ph) * 4) }; }).sort((a, b) => a.p[3] - b.p[3]);
     list.forEach(({ q, g }) => { if (g[1] < hz) return; const W = q.s * g[2] * .7; c.globalAlpha = k * (dark ? .38 : .26); c.fillStyle = '#020814'; c.beginPath(); c.ellipse(g[0], g[1], W * .5, W * .5 * Math.cos(P.phi) * .8 + 2, 0, 0, 7); c.fill(); });
@@ -1165,25 +1254,82 @@ function swellNow(i) {
   if (h) { const k = hourIdx(h); return { h: h.swell_wave_height[k], p: h.swell_wave_period[k], d: h.swell_wave_direction[k], h2: (h.secondary_swell_wave_height || [])[k], p2: (h.secondary_swell_wave_period || [])[k], d2: (h.secondary_swell_wave_direction || [])[k], ww: (h.wind_wave_height || [])[k], wd: (h.wind_wave_direction || [])[k] }; }
   const s = D.sea && D.sea[i] && D.sea[i].current; return s ? { h: s.swell_wave_height, p: s.swell_wave_period, d: s.swell_wave_direction } : null;
 }
+/* The swell scene's picture: a cut-away of a reef island's shore, rendered in Blender (scripts/blender/shore.py), with the
+   sea drawn over it here. The swell rolls in from the open sea on the left, rises over the reef edge and breaks there in
+   white water, then runs on across the lagoon as small broken waves to the beach. Heights follow the swell now (shown a
+   little taller than true so they read); the distance between waves is shortened to fit, and the island is stylised. */
+const SHO = { st: 0 };
+function shoreLoad() {
+  if (SHO.st) return; SHO.st = 1; const base = TV.shore_path || 'img/shore/';
+  Promise.all([fetch(base + 'shore.json?v=__BUILD__').then(r => r.ok ? r.json() : null).catch(() => null), img(base + 'shore.webp?v=__BUILD__'), img(base + 'shore_front.webp?v=__BUILD__')])
+    .then(([j, b, f]) => { if (j && b) { SHO.j = j; SHO.b = b; SHO.f = f; SHO.zb = j.prof; SHO.st = 2; } else SHO.st = 3; });
+}
+const shoreZ = x => { const P = SHO.zb; if (x <= P[0][0]) return P[0][1]; for (let i = 1; i < P.length; i++) if (x <= P[i][0]) { const [a, b] = [P[i - 1], P[i]], f = (x - a[0]) / (b[0] - a[0]); return a[1] + (b[1] - a[1]) * f; } return P[P.length - 1][1]; };
 function swellFrame(t) {
   const cv = $('swellCv'); if (!cv) return; fitCanvas(cv);
-  const W = cv.width, H = cv.height, c = cv.getContext('2d'), s = swellNow(HSEA) || {}, T = (t || 0) / 1000;
-  c.clearRect(0, 0, W, H);
-  const L = [[s.h, s.p, '#38bdf8', 0.62], [s.h2, s.p2, '#a78bfa', 0.74], [s.ww, 4, '#5eead4', 0.86]];
-  L.forEach(([hgt, per, col, base]) => {
-    if (num(hgt) == null || !(hgt > 0.02)) return;
-    const amp = Math.min(H * 0.2, H * 0.07 * Math.sqrt(hgt) + H * 0.01), lam = W * Math.min(0.9, 0.06 + (per || 6) * (per || 6) * 0.0035), v = lam / Math.max(3, per || 6);
-    c.beginPath(); c.moveTo(0, H);
-    for (let x = 0; x <= W; x += 4) c.lineTo(x, H * base - Math.sin((x - v * T) / lam * 2 * Math.PI) * amp);
-    c.lineTo(W, H); c.closePath();
-    const g = c.createLinearGradient(0, H * base - amp, 0, H); g.addColorStop(0, col + 'aa'); g.addColorStop(1, col + '10'); c.fillStyle = g; c.fill();
-  });
+  const W = cv.width, H = cv.height, c = cv.getContext('2d'), s = swellNow(HSEA) || {}, T = reduce() ? 0 : (t || 0) / 1000;
+  c.clearRect(0, 0, W, H); shoreLoad();
+  if (SHO.st === 2 && TV.swell_cutaway !== false) shoreDraw(c, W, H, s, T);
   if (num(s.d) != null) {   // where the main swell comes from
-    const R = Math.min(W, H) * 0.11, x = W - R * 1.5, y = R * 1.5, fs = Math.max(11, R * 0.32);
+    const R = Math.min(W, H) * 0.1, x = W - R * 1.5, y = R * 1.5, fs = Math.max(11, R * 0.32);
+    c.fillStyle = 'rgba(4,16,40,.45)'; c.beginPath(); c.arc(x, y, R * 1.15, 0, 7); c.fill();
     c.strokeStyle = 'rgba(191,219,254,.35)'; c.lineWidth = 2; c.beginPath(); c.arc(x, y, R, 0, 7); c.stroke();
     c.save(); c.translate(x, y); c.rotate(rad(s.d + 180)); c.fillStyle = '#38bdf8'; c.beginPath(); c.moveTo(0, -R * 0.85); c.lineTo(R * 0.3, -R * 0.2); c.lineTo(-R * 0.3, -R * 0.2); c.closePath(); c.fill(); c.fillRect(-R * 0.08, -R * 0.25, R * 0.16, R * 0.95); c.restore();
     c.fillStyle = '#e2e8f0'; c.font = `700 ${fs}px ${getComputedStyle(document.body).fontFamily}`; c.textAlign = 'center'; c.fillText('N', x, y - R - fs * 0.4); c.textAlign = 'start';
   }
+}
+function shoreDraw(c, W, H, s, T) {
+  const J = SHO.j, iw = J.w, ih = J.h, X0 = J.x0, X1 = J.x1, DP = J.depth;
+  const Pi = (x, y, z) => [(J.o[0] + J.ex[0] * x + J.ey[0] * y + J.ez[0] * z) * iw, (J.o[1] + J.ex[1] * x + J.ey[1] * y + J.ez[1] * z) * ih];
+  // fit the block (and the palms above it) inside the canvas
+  const cn = [[X0, 0, J.bot], [X1, 0, J.bot], [X0, DP, 3], [X1, DP, 9], [X1, 0, 9], [X0, 0, 3]].map(p => Pi(...p));
+  const bx0 = Math.min(...cn.map(p => p[0])), bx1 = Math.max(...cn.map(p => p[0])), by0 = Math.min(...cn.map(p => p[1])), by1 = Math.max(...cn.map(p => p[1]));
+  const fs = Math.max(9, Math.round(Math.min(W * .018, H * .034))), sc = Math.min(W * .96 / (bx1 - bx0), (H - fs * 3.2) * .96 / (by1 - by0)), ox = (W - (bx1 - bx0) * sc) / 2 - bx0 * sc, oy = (H - fs * 3.2 - (by1 - by0) * sc) * .5 - by0 * sc;
+  const P = (x, y, z) => { const p = Pi(x, y, z); return [ox + p[0] * sc, oy + p[1] * sc]; };
+  c.drawImage(SHO.b, ox, oy, iw * sc, ih * sc);
+  // the swell: height from the forecast (shown x1.4 so a small swell still reads), a shortened wavelength, and its period
+  const hs = num(s.h) != null ? Math.max(.15, s.h) : .8, per = num(s.p) != null ? Math.max(4, s.p) : 9, ex = TV.swell_height_x || 1.4;
+  const A0 = hs / 2 * ex, lam = Math.max(9, Math.min(26, .2 * 1.56 * per * per)), Tv = per / (TV.swell_speed || 1.4), k = 2 * Math.PI / lam, crest = J.crest, SH = J.shore;
+  const ww = num(s.ww) != null ? s.ww : .2, chop = (x) => Math.min(.25, ww * .18) * Math.sin(x * 1.9 - T * 3.1) + Math.min(.15, ww * .1) * Math.sin(x * 3.3 + T * 2.3);
+  const sm = (a, b, x) => { const u = Math.max(0, Math.min(1, (x - a) / (b - a))); return u * u * (3 - 2 * u); };
+  const eta = x => {   // the water surface height at x (metres above still water)
+    const ph = k * x - 2 * Math.PI * T / Tv, d = Math.max(.2, -shoreZ(x));
+    if (x < crest) { const sh = 1 + .9 * sm(-16, crest, x), st = .55 * sm(-12, crest, x), th = ph - st * Math.sin(ph);   // shoaling: taller and steeper toward the reef edge
+      return A0 * sh * (Math.cos(th) + .22 * st * Math.cos(2 * th)) + chop(x); }
+    const fade = Math.exp(-(x - crest) / 7), bore = Math.max(0, Math.cos(ph)) ** 3;   // after breaking: small broken waves (bores) across the lagoon
+    return Math.min(d * .7, A0 * (.15 + .55 * fade) * bore) + .1 * A0 * fade + chop(x) * .5;
+  };
+  const dx = W < 700 ? .6 : .4, xs = []; for (let x = X0; x <= SH + .6; x += dx) xs.push(x);
+  const E = xs.map(x => { const z = shoreZ(x), e = eta(x); return [x, Math.max(e, z), e > z + .02]; });
+  // the top of the water, strip by strip from the open sea in, lit by its slope
+  for (let i = 0; i < E.length - 1; i++) {
+    const [x, e, wet] = E[i], [x2, e2, wet2] = E[i + 1]; if (!wet && !wet2) continue;
+    const dep = e - shoreZ(x), sl = (e2 - e) / dx, lt = Math.max(-1, Math.min(1, -sl * 1.6));
+    const a = Math.min(.82, .32 + dep * .045), r = Math.round(30 + 40 * Math.max(0, lt) + 30 * Math.min(1, 3 / (dep + 1))), g = Math.round(120 + 60 * Math.max(0, lt) + 50 * Math.min(1, 3 / (dep + 1))), b = Math.round(170 + 45 * Math.max(0, lt));
+    const p1 = P(x, 0, e), p2 = P(x2 + .05, 0, e2), p3 = P(x2 + .05, DP, e2), p4 = P(x, DP, e);
+    c.fillStyle = `rgba(${r},${g},${b},${a})`; c.beginPath(); c.moveTo(p1[0], p1[1]); c.lineTo(p2[0], p2[1]); c.lineTo(p3[0], p3[1]); c.lineTo(p4[0], p4[1]); c.fill();
+    const foam = x > crest - 5 && x < crest + 3 ? Math.max(0, (e - A0 * .55) / (A0 * 1.2)) * (1 - Math.abs(x - crest + 1) / 5) : x >= crest + 3 && x < SH ? Math.max(0, (e - shoreZ(x) * 0 - A0 * .12) / (A0 * .5)) * .5 : 0;
+    if (foam > .03) { c.fillStyle = `rgba(250,252,255,${Math.min(.92, foam)})`; c.fill(); }
+  }
+  // the near face of the water, cut through like the land: from the surface down to the sea floor
+  c.beginPath(); let first = true;
+  for (const [x, e, wet] of E) { if (!wet) continue; const p = P(x, 0, e); first ? c.moveTo(p[0], p[1]) : c.lineTo(p[0], p[1]); first = false; }
+  for (let i = E.length - 1; i >= 0; i--) { if (!E[i][2]) continue; const p = P(E[i][0], 0, shoreZ(E[i][0])); c.lineTo(p[0], p[1]); }
+  const gt = P(0, 0, 0), gb = P(0, 0, J.bot), gr = c.createLinearGradient(gt[0], gt[1], gb[0], gb[1]);
+  gr.addColorStop(0, 'rgba(56,189,248,.55)'); gr.addColorStop(.35, 'rgba(14,116,144,.62)'); gr.addColorStop(1, 'rgba(8,47,73,.78)'); c.fillStyle = gr; c.fill();
+  c.strokeStyle = 'rgba(224,242,254,.85)'; c.lineWidth = Math.max(1.2, W * .0016); c.beginPath(); first = true;   // the surface line on the cut
+  for (const [x, e, wet] of E) { if (!wet) { first = true; continue; } const p = P(x, 0, e); first ? c.moveTo(p[0], p[1]) : c.lineTo(p[0], p[1]); first = false; } c.stroke();
+  if (SHO.f) c.drawImage(SHO.f, ox, oy, iw * sc, ih * sc);   // the island in front of the water
+  // labels under the block: where the swell is, where it breaks, the lagoon and the beach, and its height to scale
+  c.font = `700 ${fs}px "JetBrains Mono",ui-monospace,monospace`; c.textAlign = 'center'; c.textBaseline = 'top'; let last = -1e9;
+  [[-27, 'OPEN SEA'], [crest, 'REEF EDGE'], [11, 'LAGOON'], [SH + 5, 'BEACH']].forEach(([x, t2]) => { const q = P(x, 0, J.bot), tw = c.measureText(t2).width + fs * .8;
+    if (q[0] - tw / 2 < last + fs * .4) return; last = q[0] + tw / 2;   // a label that would touch the one before it is left out
+    const tk = P(x, 0, shoreZ(Math.min(x, X1))); c.strokeStyle = 'rgba(224,242,254,.35)'; c.lineWidth = 1; c.beginPath(); c.moveTo(q[0], q[1]); c.lineTo(q[0], q[1] + fs * .4); c.stroke();
+    c.fillStyle = 'rgba(2,8,20,.6)'; c.fillRect(q[0] - tw / 2, q[1] + fs * .4, tw, fs * 1.5); c.fillStyle = '#e0f2fe'; c.fillText(t2, q[0], q[1] + fs * .62); });
+  const mx = -33, mt = P(mx, 0, A0 * 1), mb = P(mx, 0, -A0 * 1);   // a height marker beside the swell, crest to trough as drawn
+  c.strokeStyle = '#fde68a'; c.lineWidth = 2; c.beginPath(); c.moveTo(mt[0], mt[1]); c.lineTo(mb[0], mb[1]); c.moveTo(mt[0] - 5, mt[1]); c.lineTo(mt[0] + 5, mt[1]); c.moveTo(mb[0] - 5, mb[1]); c.lineTo(mb[0] + 5, mb[1]); c.stroke();
+  c.textAlign = 'left'; c.textBaseline = 'bottom'; c.fillStyle = 'rgba(2,8,20,.6)'; const lab = `${r1(hs)} m · ${r0(per)} s`, lw = c.measureText(lab).width + fs * .8; c.fillRect(mt[0] - lw / 2, mt[1] - fs * 2.2, lw, fs * 1.5);
+  c.fillStyle = '#fde68a'; c.textAlign = 'center'; c.fillText(lab, mt[0], mt[1] - fs * .8); c.textAlign = 'start'; c.textBaseline = 'alphabetic';
 }
 function swellChart() {
   const svg = $('swellChart'); if (!svg) return; const [W, H] = fitSvg(svg), cols = ['#38bdf8', '#a78bfa', '#5eead4', '#fbbf24'];
