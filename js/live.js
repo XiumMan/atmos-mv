@@ -1112,7 +1112,7 @@ const reduce = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 function playViz(k) {
   cancelAnimationFrame(VIZ.raf); VIZ.k = k;
   const f = { swell: swellFrame }[k]; if (!f) return;
-  const loop = t => { if (VIZ.k !== k) return; f(t); if (!reduce()) VIZ.raf = requestAnimationFrame(loop); };
+  const loop = t => { if (VIZ.k !== k) return; f(t); if (!reduce() || (k === 'swell' && (TV.swell_reduced_speed ?? .5) > 0)) VIZ.raf = requestAnimationFrame(loop); };   // with Reduce Motion on, the sea still moves, at half speed
   VIZ.raf = requestAnimationFrame(loop);
 }
 
@@ -1276,16 +1276,30 @@ function shoreLoad() {
 const shoreZ = x => { const P = SHO.zb; if (x <= P[0][0]) return P[0][1]; for (let i = 1; i < P.length; i++) if (x <= P[i][0]) { const [a, b] = [P[i - 1], P[i]], f = (x - a[0]) / (b[0] - a[0]); return a[1] + (b[1] - a[1]) * f; } return P[P.length - 1][1]; };
 function swellFrame(t) {
   const cv = $('swellCv'); if (!cv) return; fitCanvas(cv);
-  const W = cv.width, H = cv.height, c = cv.getContext('2d'), s = swellNow(HSEA) || {}, T = reduce() ? 0 : (t || 0) / 1000;
+  const W = cv.width, H = cv.height, c = cv.getContext('2d'), s = swellNow(HSEA) || {}, T = (t || 0) / 1000 * (reduce() ? (TV.swell_reduced_speed ?? .5) : 1);
   c.clearRect(0, 0, W, H); shoreLoad();
   if (SHO.st === 2 && TV.swell_cutaway !== false) shoreDraw(c, W, H, s, T);
-  if (num(s.d) != null) {   // where the main swell comes from
-    const R = Math.min(W, H) * 0.1, x = W - R * 1.5, y = R * 1.5, fs = Math.max(11, R * 0.32);
-    c.fillStyle = 'rgba(4,16,40,.45)'; c.beginPath(); c.arc(x, y, R * 1.15, 0, 7); c.fill();
-    c.strokeStyle = 'rgba(191,219,254,.35)'; c.lineWidth = 2; c.beginPath(); c.arc(x, y, R, 0, 7); c.stroke();
-    c.save(); c.translate(x, y); c.rotate(rad(s.d + 180)); c.fillStyle = '#38bdf8'; c.beginPath(); c.moveTo(0, -R * 0.85); c.lineTo(R * 0.3, -R * 0.2); c.lineTo(-R * 0.3, -R * 0.2); c.closePath(); c.fill(); c.fillRect(-R * 0.08, -R * 0.25, R * 0.16, R * 0.95); c.restore();
-    c.fillStyle = '#e2e8f0'; c.font = `700 ${fs}px ${getComputedStyle(document.body).fontFamily}`; c.textAlign = 'center'; c.fillText('N', x, y - R - fs * 0.4); c.textAlign = 'start';
-  }
+  if (num(s.d) != null) swellRose(c, W, H, s.d);
+}
+// a small compass rose in the corner: the arrow runs through the middle and points the way the swell travels
+function swellRose(c, W, H, d) {
+  const dp = Math.min(2, devicePixelRatio || 1), R = Math.max(30 * dp, Math.min(W, H) * (W < 900 ? .12 : .085)), fs = Math.max(9 * dp, R * .26), mono = '"JetBrains Mono",ui-monospace,monospace';
+  c.font = `700 ${fs * .9}px ${mono}`; const lab = `SWELL FROM ${compass(d)}`, lw = c.measureText(lab).width + fs, x = R * 1.25 + 6 * dp, y = R * 1.25;   // top left, over the open sea; its label sits to the right
+  c.save(); c.translate(x, y);
+  c.fillStyle = 'rgba(4,16,40,.62)'; c.beginPath(); c.arc(0, 0, R * 1.18, 0, 7); c.fill();
+  c.strokeStyle = 'rgba(191,219,254,.55)'; c.lineWidth = Math.max(1.2, R * .025); c.beginPath(); c.arc(0, 0, R, 0, 7); c.stroke();
+  for (let a = 0; a < 360; a += 30) { const m = a % 90 === 0, r0 = R * (m ? .8 : .88); c.save(); c.rotate(rad(a)); c.beginPath(); c.moveTo(0, -R); c.lineTo(0, -r0); c.lineWidth = m ? 2 : 1.2; c.stroke(); c.restore(); }
+  c.fillStyle = '#e2e8f0'; c.font = `700 ${fs}px ${mono}`; c.textAlign = 'center'; c.textBaseline = 'middle';
+  [['N', 0], ['E', 90], ['S', 180], ['W', 270]].forEach(([t, a]) => c.fillText(t, Math.sin(rad(a)) * R * .62, -Math.cos(rad(a)) * R * .62));
+  c.rotate(rad(d + 180));   // travelling direction: the swell comes from d
+  c.fillStyle = '#38bdf8'; c.strokeStyle = '#38bdf8'; c.lineCap = 'round'; c.lineWidth = R * .11;
+  c.beginPath(); c.moveTo(0, R * .7); c.lineTo(0, -R * .42); c.stroke();
+  c.beginPath(); c.moveTo(0, -R * .9); c.lineTo(R * .24, -R * .38); c.lineTo(-R * .24, -R * .38); c.closePath(); c.fill();
+  c.lineWidth = R * .06; c.beginPath(); c.moveTo(0, R * .7); c.lineTo(-R * .16, R * .86); c.moveTo(0, R * .7); c.lineTo(R * .16, R * .86); c.moveTo(0, R * .5); c.lineTo(-R * .16, R * .66); c.moveTo(0, R * .5); c.lineTo(R * .16, R * .66); c.stroke();
+  c.rotate(-rad(d + 180)); c.fillStyle = '#0b1430'; c.strokeStyle = '#e2e8f0'; c.lineWidth = 1.5; c.beginPath(); c.arc(0, 0, R * .07, 0, 7); c.fill(); c.stroke();
+  c.font = `700 ${fs * .9}px ${mono}`;
+  c.fillStyle = 'rgba(2,8,20,.7)'; c.fillRect(R * 1.28, -fs * .75, lw, fs * 1.5); c.fillStyle = '#bae6fd'; c.textAlign = 'left'; c.fillText(lab, R * 1.28 + fs * .5, 0);
+  c.restore(); c.textAlign = 'start'; c.textBaseline = 'alphabetic';
 }
 function shoreDraw(c, W, H, s, T) {
   const J = SHO.j, iw = J.w, ih = J.h, X0 = J.x0, X1 = J.x1, DP = J.depth;
@@ -1296,9 +1310,9 @@ function shoreDraw(c, W, H, s, T) {
   const fs = Math.max(9, Math.round(Math.min(W * .018, H * .034))), sc = Math.min(W * .96 / (bx1 - bx0), (H - fs * 3.2) * .96 / (by1 - by0)), ox = (W - (bx1 - bx0) * sc) / 2 - bx0 * sc, oy = (H - fs * 3.2 - (by1 - by0) * sc) * .5 - by0 * sc;
   const P = (x, y, z) => { const p = Pi(x, y, z); return [ox + p[0] * sc, oy + p[1] * sc]; };
   c.drawImage(SHO.b, ox, oy, iw * sc, ih * sc);
-  // the swell: height from the forecast (shown x1.4 so a small swell still reads), a shortened wavelength, and its period
+  // the swell: height from the forecast (shown x1.4, and never drawn under about 0.9 m a side, so a small swell still reads on a phone), a shortened wavelength, and its period
   const hs = num(s.h) != null ? Math.max(.15, s.h) : .8, per = num(s.p) != null ? Math.max(4, s.p) : 9, ex = TV.swell_height_x || 1.4;
-  const A0 = hs / 2 * ex, lam = Math.max(9, Math.min(26, .2 * 1.56 * per * per)), Tv = per / (TV.swell_speed || 1.4), k = 2 * Math.PI / lam, crest = J.crest, SH = J.shore;
+  const A0 = Math.max(hs / 2 * ex, TV.swell_min_drawn_m ?? .9), lam = Math.max(9, Math.min(26, .2 * 1.56 * per * per)), Tv = per / (TV.swell_speed || 1.4), k = 2 * Math.PI / lam, crest = J.crest, SH = J.shore;
   const ww = num(s.ww) != null ? s.ww : .2, chop = (x) => Math.min(.25, ww * .18) * Math.sin(x * 1.9 - T * 3.1) + Math.min(.15, ww * .1) * Math.sin(x * 3.3 + T * 2.3);
   const sm = (a, b, x) => { const u = Math.max(0, Math.min(1, (x - a) / (b - a))); return u * u * (3 - 2 * u); };
   const eta = x => {   // the water surface height at x (metres above still water)
