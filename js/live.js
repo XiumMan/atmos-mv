@@ -310,8 +310,8 @@ function render24() {   // three bands on one shared time axis: temperature, cha
   const at = (k, i) => (h[k] || [])[s0 + i], T = [...Array(n)].map((_, i) => at('temperature_2m', i));
   const L = fs * 1.4, R = fs * 1.4, cw = (W - L - R) / (n - 1), X = i => L + i * cw;
   const every = cw * 3 >= fs * 4.6 ? 3 : 6, lab = i => i % every === 0;
-  const icS = Math.min(fs * 3, cw * every * .7), timeH = fs * 2.1, icH = icS + fs * .3, bt = fs * 1.6, aS = fs * 1.05, windH = bt + aS * 2 + fs * 3.1;
-  const rest = H - timeH - icH - windH, b1 = [icH, icH + rest * (W > H * 1.6 ? .5 : .58)], b2 = [b1[1], icH + rest], b3 = [b2[1], H - timeH];
+  const icS = Math.min(fs * 3, cw * every * .7), timeH = fs * 2.1, icH = icS + fs * .3, bt = fs * 1.6, aS = fs * 1.05, windH = bt + aS * 2 + fs * 2.8;
+  const rest = H - timeH - icH - windH, b1 = [icH, icH + rest * (W > H * 1.6 ? .45 : .54)], b2 = [b1[1], icH + rest], b3 = [b2[1], H - timeH];
   // temperature: a smooth line that never overshoots between hours (monotone cubic)
   const ok = T.filter(num), lo = Math.min(...ok) - .6, hi = Math.max(...ok) + .6, ty0 = b1[0] + bt + fs * 1.8, ty1 = b1[1] - fs * .8;
   const Y = t => ty1 - (t - lo) / Math.max(1, hi - lo) * (ty1 - ty0), P = T.map((t, i) => [X(i), Y(num(t) == null ? (lo + hi) / 2 : t)]);
@@ -334,7 +334,7 @@ function render24() {   // three bands on one shared time axis: temperature, cha
     o += `<circle class="h-dot" cx="${P[i][0]}" cy="${P[i][1]}" r="${fs * .32}"/><text class="h-t${cls}" x="${P[i][0]}" y="${P[i][1] - fs * .9}">${r0(t)}°</text>`;
   }
   // chance of rain: a bar for every hour, the number on the labelled hours
-  const ry0 = b2[0] + bt + fs * 1.3, ry1 = b2[1] - fs * 1.5, bw = Math.max(2, cw * .56);
+  const ry0 = b2[0] + bt + fs * 1.1, ry1 = b2[1] - fs * 1.4, bw = Math.max(2, cw * .56);
   for (let i = 0; i < n; i++) {
     const p = Math.max(0, at('precipitation_probability', i) || 0), mm = at('precipitation', i) || 0, bh = Math.max(1, p / 100 * (ry1 - ry0));
     o += `<rect class="h-bar" x="${(X(i) - bw / 2).toFixed(1)}" y="${(ry1 - bh).toFixed(1)}" width="${bw.toFixed(1)}" height="${bh.toFixed(1)}" rx="${Math.min(4, bw / 2)}" style="--d:${i * 22}ms;opacity:${(.35 + p / 160).toFixed(2)}"/>`;
