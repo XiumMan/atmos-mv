@@ -106,6 +106,18 @@ body.flash #bg{background:rgba(255,255,255,.18)}
 .sv small{font-size:.45em;color:#a5f3fc;margin-left:.4em;font-weight:700}
 .sc.warn .sv small{color:#fde68a}
 .ss{font-size:calc(var(--u)*1.2);color:var(--mut)}
+/* landscape: the four sea cards sit two by two so the last one never slips under the title bar */
+@media (orientation:landscape){
+  .sea-wrap{max-height:100%;max-width:calc(var(--u)*150)}
+  .sea-dial{width:min(calc(var(--u)*30),calc(100vh - var(--sy) - var(--top) - var(--sb) - var(--bot) - var(--u)*1));height:auto;aspect-ratio:1}
+  .sea-cards{grid-template-columns:1fr 1fr;align-content:center}
+  .sea-cards .sc{padding:calc(var(--u)*1.1) calc(var(--u)*1.5)}
+}
+@media (orientation:landscape) and (max-height:600px){
+  .sea-cards .sc{padding:calc(var(--u)*.8) calc(var(--u)*1.1)}
+  .sea-cards .sv{font-size:calc(var(--u)*2.5)}
+  .sea-cards .ss{font-size:calc(var(--u)*1.05)}
+}
 
 /* 5. next 24 h */
 .h24-wrap{width:100%;max-width:calc(var(--u)*150);display:flex;flex-direction:column;gap:calc(var(--u)*1)}
@@ -573,6 +585,13 @@ body[data-scene=wind] .wir-x.on{opacity:1}
 .wc-use span{font:700 calc(var(--u)*1.2) var(--sans);padding:.3em .75em;border-radius:999px;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.22)}
 .wc-use span.no{opacity:.55;text-decoration:line-through}
 .wc-use span.warn{background:rgba(245,158,11,.25);border-color:rgba(245,158,11,.6)}
+/* short landscape screens (phones turned sideways): the card fits between the camera readout and the title bar */
+@media (orientation:landscape) and (max-height:600px){
+  .wir-card{top:calc(var(--u)*4.6);bottom:calc(var(--u)*1.2);width:calc(var(--u)*44);padding:calc(var(--u)*1.1) calc(var(--u)*1.5);display:flex;flex-direction:column;justify-content:center;overflow:hidden;transform:translateX(calc(var(--u)*-2))}
+  .wir-card.in{transform:none}
+  .wc-k{font-size:calc(var(--u)*1.05)}.wc-n{font-size:calc(var(--u)*2.7)}.wc-v{font-size:calc(var(--u)*4.2)}.wc-d{font-size:calc(var(--u)*1.5)}.wc-s{font-size:calc(var(--u)*1.2)}
+  .wc-use{margin-top:calc(var(--u)*.6);gap:.35em}.wc-use span{font-size:calc(var(--u)*1)}
+}
 
 /* SATELLITE, full screen */
 .sat-ui{position:absolute;inset:0;pointer-events:none}

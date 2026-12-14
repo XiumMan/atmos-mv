@@ -1241,7 +1241,7 @@ function wirFrame(ts) {
     if (!me) { c.fillStyle = 'rgba(0,0,0,.6)'; c.fillText(`${s.name.toUpperCase()} ${Math.round(s.kt)}KT`, x + 9 * r + 1, y + 1); c.fillStyle = '#fef3c7'; c.fillText(`${s.name.toUpperCase()} ${Math.round(s.kt)}KT`, x + 9 * r, y); }
   });
   const T = WIR.list[WIR.i], X = $('wirX');
-  if (T && WIR.phase === 'hold') { const [x, y] = P(T.lon, T.lat); X.style.transform = `translate(${x / r}px,${y / r}px)`;   // a compass on the station: the arrow points the way the wind blows
+  if (T && (WIR.phase === 'hold' || WIR.phase === 'end')) { const [x, y] = P(T.lon, T.lat); X.style.transform = `translate(${x / r}px,${y / r}px)`;   // a compass on the station: the arrow points the way the wind blows
     if (X.dataset.k !== T.name) { X.dataset.k = T.name; const a = $('wirArrow'), prev = parseFloat(X.dataset.a || '0'), want = (T.dir + 180) % 360; let to = prev + ((want - prev % 360 + 540) % 360 - 180);
       X.dataset.a = to; a.style.setProperty('--wd', to + 'deg'); $('wirXl').textContent = `FROM ${compass(T.dir)} · ${Math.round(T.kt)} KT`; }
     X.classList.add('on'); }
