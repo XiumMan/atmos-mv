@@ -152,7 +152,7 @@ Schedules (pg_cron, calling `atmos_fishing_run(part)`): `atmos-fishing-sync` onc
 | `kinds` | Label and colour for each kind of spot (`fad_tuna`, `fad_sport` …) |
 | `seasons`, `moon_note`, `note` | Season text by month, the moon line, and the note shown under the list |
 | `sync_every_h`, `conditions_every_h`, `chl_every_h` | Least time between runs |
-| `tv` | The TV scene: `list` (rows shown), `map_image` (satellite picture address) |
+| `tv` | The TV scene: `list` (rows shown), `map_image` (satellite picture address), `tour` (the flight to each best area: `overview_s`, `fly_s`, `stop_s` seconds, `zoom_deg` height of the close view in degrees, `stops`; `false` keeps the whole-country view). Keep the scene's `seconds` in `atmos_tv_scenes` at least `overview_s + stops × (fly_s + stop_s) + fly_s` (30 now) |
 
 The TV scene is the row `fish` in `atmos_tv_scenes`.
 

@@ -745,3 +745,5 @@ html.rot-host body>*:not(#rotHost){display:none!important}
 .fs-leg i{display:inline-block;width:calc(var(--v)*.95);height:calc(var(--v)*.95);border-radius:50%;margin:0 calc(var(--v)*.4) 0 calc(var(--v)*.9);vertical-align:-1px}
 .fs-leg i:first-child{margin-left:0}
 .fs-leg i.sq{border-radius:2px}
+#fishInfo .ir{transition:border-color .4s,background .4s}
+#fishInfo .ir.fs-on{border-color:#fde68a;background:rgba(253,230,138,.12)}
