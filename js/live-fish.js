@@ -152,7 +152,7 @@
       c.fillStyle = '#f8fafc'; c.beginPath(); c.arc(hx, hy, 4 * g.r, 0, 7); c.fill();
       if (h.name) pill(c, g, hx, hy - 8 * g.r, h.name, 'rgba(255,255,255,.5)');
       boat(c, bx, by, ang, 13 * g.r, now / 300);
-      pill(c, g, ax, Y(a.lat + STEP / 2) - 6 * g.r, `${cam.i + 1} · ${a.near ? `${a.near.km} km ${a.near.dir} of ${a.near.name}` : a.id}`, '#fde68a');
+      pill(c, g, ax, hy < ay ? Y(a.lat - STEP / 2) + 28 * g.r : Y(a.lat + STEP / 2) - 6 * g.r, `${cam.i + 1} · ${a.near ? `${a.near.km} km ${a.near.dir} of ${a.near.name}` : a.id}`, '#fde68a');
     }
     // rank numbers, small, in the middle of each best square
     list.forEach((a, i) => {
