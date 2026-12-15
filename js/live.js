@@ -669,7 +669,7 @@ function playSat(on) {
    Flights use van Wijk & Nuij's smooth zoom-and-pan path (the same idea as a map's flyTo). */
 const TOUR = { on: false, raf: 0, phase: 'idle', i: -1, t: 0, dur: 0, plan: null, cam: null, from: null, last: 0, dirty: true, loops: 0 };
 const PHONE = () => EMB || innerWidth < 760 || matchMedia('(orientation: portrait)').matches;   // phones get the lighter effects
-const T_HOLD = 4600, T_INTRO = cfg('tv.tour_intro_ms', 2600), ESRI = SRC.esri_imagery;
+const T_HOLD = 4600, T_INTRO = cfg('tv.overview_hold_ms', 4500), ESRI = SRC.esri_imagery;
 const TC = new Map();
 const DARK = CARTO;   // the national overview: the same Esri dark grey map
 function tileGet(z, x, y, req, src = ESRI) {
@@ -777,15 +777,19 @@ function drawTour(moving) {
   // name on a line to its pin); they fade out as the camera goes down to an island, where only its own name stays
   if (la > 0 && TV.overview_regions !== false) drawRegions(c, P, W, H, r, la);
   else if (la > 0 && TV.leader_labels !== false) drawLeaders(c, P, W, H, r, la);
-  STOPS.forEach((s, i) => {
+  // pins only once the camera is going down to an island: the whole-country view is the clean map and its region names
+  // (tv.overview_pins true brings the dots back there)
+  const pa = TV.overview_pins ? 1 : 1 - la;
+  if (pa > .02) STOPS.forEach((s, i) => {
     const [x, y] = P(s); if (x < -60 || y < -60 || x > W + 60 || y > H + 60) return;
     if (i === TOUR.i && ISO.dio && ISO.k > .05) return;   // the 3D view stands its own pin
     const me = i === TOUR.i, rr = (me ? 9 : 5) * r;
-    c.beginPath(); c.arc(x, y, rr, 0, 7); c.fillStyle = me ? '#f43f5e' : '#5b9dff'; c.fill(); c.lineWidth = 2.5 * r; c.strokeStyle = '#fff'; c.stroke();
+    c.globalAlpha = pa; c.beginPath(); c.arc(x, y, rr, 0, 7); c.fillStyle = me ? '#f43f5e' : '#5b9dff'; c.fill(); c.lineWidth = 2.5 * r; c.strokeStyle = '#fff'; c.stroke();
     if (me && la < 1) {
       c.globalAlpha = 1 - la; c.font = `800 ${Math.round(17 * r)}px "Plus Jakarta Sans",system-ui,sans-serif`;
-      c.fillStyle = 'rgba(0,0,0,.65)'; c.fillText(s.name, x + rr + 7 * r, y + 1.5 * r); c.fillStyle = '#fff'; c.fillText(s.name, x + rr + 6 * r, y); c.globalAlpha = 1;
+      c.fillStyle = 'rgba(0,0,0,.65)'; c.fillText(s.name, x + rr + 7 * r, y + 1.5 * r); c.fillStyle = '#fff'; c.fillText(s.name, x + rr + 6 * r, y);
     }
+    c.globalAlpha = 1;
   });
   c.restore(); TOUR.dirty = false;
 }
@@ -895,6 +899,7 @@ function tourFrame(ts) {
     }
   } else {
     if (TOUR.phase === 'hold') isoFrame(dt);
+    if (TOUR.phase === 'intro' && TOUR.from && TOUR.to) { const e = ease(f); TOUR.cam = { x: TOUR.from.x + (TOUR.to.x - TOUR.from.x) * e, y: TOUR.from.y + (TOUR.to.y - TOUR.from.y) * e, z: TOUR.from.z + (TOUR.to.z - TOUR.from.z) * e }; TOUR.dirty = true; }
     if (TOUR.dirty) drawTour(false);
     if (f >= 1) {
       if (TOUR.phase === 'end') { if (pin) { TOUR.i = -1; TOUR.loops++; tourNext(); } else { TOUR.on = false; show(si + 1); return; } }
@@ -906,7 +911,8 @@ function tourFrame(ts) {
 function playTour(on) {
   cancelAnimationFrame(TOUR.raf); TOUR.on = on; isoStop(); if (!on) return; isoLoad();
   const { w, h } = tourSize();
-  TOUR.cam = overviewCam(w, h); TOUR.i = -1; TOUR.phase = 'intro'; TOUR.t = 0; TOUR.dur = T_INTRO; TOUR.last = 0; TOUR.dirty = true;
+  const oc = overviewCam(w, h); TOUR.to = oc; TOUR.from = { ...oc, z: oc.z - cfg('tv.overview_push', .14) };   // the opening map drifts slowly in
+  TOUR.cam = TOUR.from; TOUR.i = -1; TOUR.phase = 'intro'; TOUR.t = 0; TOUR.dur = T_INTRO; TOUR.last = 0; TOUR.dirty = true;
   const go = Q.get('stop'), gi = go ? STOPS.findIndex(s => s.code === go || s.name.toLowerCase() === go.toLowerCase()) : -1; if (gi > 0) TOUR.i = gi - 1;   // ?stop=male starts the trip at that island
   $('tourCard').classList.remove('in'); $('tourN').textContent = `${STOPS.length} islands`; $('tourGo').textContent = TOUR_GO;
   preload(STOPS[TOUR.i + 1] || STOPS[0]);

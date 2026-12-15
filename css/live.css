@@ -29,7 +29,7 @@ body.flash #bg{background:rgba(255,255,255,.18)}
 .tv-top{position:fixed;top:var(--sy);left:var(--sx);right:var(--sx);z-index:5;display:flex;justify-content:space-between;align-items:center;gap:calc(var(--u)*1.5)}
 .tv-brand{display:flex;align-items:center;gap:calc(var(--u)*1)}
 .tv-logo{width:calc(var(--u)*4.4);height:calc(var(--u)*4.4);border-radius:calc(var(--u)*1.2);display:grid;place-items:center;background:rgba(91,157,255,.16);border:1px solid rgba(91,157,255,.35)}
-.tv-logo svg{width:58%;height:58%;color:var(--sky);animation:spin 4.5s linear infinite}
+.tv-logo svg{width:72%;height:72%;color:var(--sky);animation:spin 4.5s linear infinite}
 .tv-name{font-weight:800;font-size:calc(var(--u)*2.4);letter-spacing:.04em}
 .tv-name b{color:var(--sky);margin-left:.25em}
 .onair{display:inline-flex;align-items:center;gap:.45em;padding:.25em .7em;border-radius:.4em;background:var(--rose);font:800 calc(var(--u)*1.3) var(--mono);letter-spacing:.12em;box-shadow:0 0 calc(var(--u)*2) rgba(244,63,94,.55)}

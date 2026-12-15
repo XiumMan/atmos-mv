@@ -23,7 +23,7 @@ a{color:inherit}
 .top>*{pointer-events:auto}
 .brand{display:flex;align-items:center;gap:10px;padding:6px 12px 6px 7px;border-radius:15px}
 .logo{width:34px;height:34px;border-radius:11px;display:grid;place-items:center;background:rgba(91,157,255,.14);border:1px solid rgba(91,157,255,.3);flex:none;position:relative}
-.logo svg{width:18px;height:18px;color:var(--sky);animation:spin 4.5s linear infinite}
+.logo svg{width:24px;height:24px;color:var(--sky);animation:spin 4.5s linear infinite}
 .logo i{position:absolute;top:-2px;right:-2px;width:9px;height:9px;border-radius:50%;background:var(--emr);border:2px solid #050811}
 .bt{font-weight:800;font-size:13px;letter-spacing:.02em;white-space:nowrap}
 .bs{font:10px var(--mono);color:var(--mut);white-space:nowrap}
@@ -118,11 +118,26 @@ body.ui-nopartleg #legPart{display:none}body.ui-nopartleg .legend:has(#wxLeg.hid
 #rdHud .pseg button.on{background:rgba(74,222,128,.25);color:#fff}
 #rdHud .rdt{min-height:30px;padding:0 10px;border-radius:9px;border:1px solid var(--line);font:700 10.5px var(--mono);color:#94a3b8}
 #rdHud .rdt.on{color:#bbf7d0;border-color:rgba(74,222,128,.5);background:rgba(74,222,128,.12)}
-#rdRead{margin-top:8px;font-size:10.5px;line-height:1.5;color:#d1fae5;min-height:30px}
+#rdHint{margin-top:8px;font-size:10.5px;line-height:1.5;color:#a7f3d0}
+#rdHud .rdh b[role=button]{cursor:pointer;user-select:none}
+#rdHud .rdh #rdFold svg{transition:transform .2s}
+#rdHud.fold .rdh #rdFold svg{transform:rotate(180deg)}
+#rdHud.fold .rdbody{display:none}
+#rdHud.fold{width:auto;max-width:calc(100vw - 20px);padding:6px 8px 6px 12px}
+#rdInfo{position:fixed;z-index:22;left:368px;top:calc(var(--y2) + 6px + env(safe-area-inset-top,0px));width:310px;padding:10px 38px 10px 12px;border-radius:14px;border-color:rgba(74,222,128,.4);box-shadow:0 10px 30px rgba(0,0,0,.45)}
+#rdInfo #rdRead{font-size:11px;line-height:1.55;color:#d1fae5}
+#rdInfo #rdRead b{color:#fff}
+#rdInfoX{position:absolute;top:6px;right:6px;width:26px;height:26px;border-radius:8px;border:1px solid var(--line);color:#cbd5e1;font-size:12px}
+.rdpt-mk{width:14px;height:14px;border-radius:50%;border:2px solid #fff;background:rgba(74,222,128,.35);box-shadow:0 0 0 2px rgba(5,46,22,.8),0 0 12px #4ade80;pointer-events:none;animation:rdpt 1.6s ease-out infinite}
+@keyframes rdpt{0%{box-shadow:0 0 0 2px rgba(5,46,22,.8),0 0 0 0 rgba(74,222,128,.6)}100%{box-shadow:0 0 0 2px rgba(5,46,22,.8),0 0 0 16px rgba(74,222,128,0)}}
+body.replay #rdInfo{display:none!important}
 #rdHud .rdn{margin-top:6px;font-size:10px;color:var(--mut);line-height:1.4}
-#rdHud.nodata #rdRead::after{content:' · weather data still loading';color:#fcd34d}
+#rdHud.nodata #rdHint::after{content:' · weather data still loading';color:#fcd34d}
 body.radar #rail,body.radar .cam{display:none!important}
-@media (max-width:899px){#rdHud{left:8px;right:8px;width:auto;padding:8px 10px}#rdHud .rdn{display:none}body.radar #etaBar{display:none}#rdHud{top:72px}}
+@media (max-width:899px){#rdHud{left:8px;right:8px;width:auto;padding:8px 10px}#rdHud .rdn{display:none}body.radar #etaBar{display:none}#rdHud{top:calc(72px + env(safe-area-inset-top,0px))}#rdHud.fold{right:auto;padding:4px 6px 4px 12px}
+  #rdInfo{left:8px;right:62px;width:auto;top:auto;bottom:calc(var(--sheet-vis) + 72px)}}
+@media (max-width:899px) and (max-height:560px){#rdHud{top:calc(64px + env(safe-area-inset-top,0px));right:auto;width:min(430px,calc(100vw - 80px))}#rdHud.fold{width:auto}
+  #rdInfo{left:auto;right:62px;width:min(340px,calc(100vw - 80px));top:calc(64px + env(safe-area-inset-top,0px));bottom:auto}}
 #fx{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:3;mix-blend-mode:screen}
 /* mobile quick buttons: one tap opens a panel, the map stays clear otherwise */
 #fab{display:none}
@@ -402,3 +417,22 @@ body.rd-picking .maplibregl-canvas-container canvas{cursor:crosshair!important}
 body.calm .calm-card{display:block}
 body.calm .storm-only,body.calm #pane-storm .card.hero,body.calm #etaBar,body.calm #btnStorm,body.calm #camStorm{display:none!important}
 .calm-h{font-size:17px;font-weight:800;margin:10px 0 4px;color:#d1fae5}
+/* ---------- the app: install banner, iPhone how-to, offline pill, installed (standalone) layout ---------- */
+#appBanner{position:fixed;z-index:70;left:10px;right:10px;top:calc(70px + env(safe-area-inset-top,0px));display:flex;align-items:center;gap:10px;padding:9px 10px 9px 9px;border-radius:16px;border-color:rgba(91,157,255,.45);box-shadow:0 12px 34px rgba(0,0,0,.5);max-width:480px;margin:0 auto}
+#appBanner.hide,#appIos.hide,#appOffline.hide{display:none}
+#appBanner img{width:40px;height:40px;border-radius:10px;flex:none}
+#appBanner .ab-t{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px;font-size:13px}
+#appBanner .ab-t small{color:var(--mut);font-size:11px;line-height:1.3}
+#appBanner .go{min-height:34px}
+#appBannerX{width:30px;height:30px;border-radius:9px;border:1px solid var(--line);color:#cbd5e1;flex:none}
+#appIos{position:fixed;inset:0;z-index:95;background:rgba(2,6,23,.6);backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px);display:flex;align-items:flex-end;justify-content:center;padding:16px 12px calc(16px + env(safe-area-inset-bottom,0px))}
+#appIos .ai-box{position:relative;width:100%;max-width:420px;padding:18px 18px 16px;border-radius:20px;text-align:center}
+#appIos img{width:64px;height:64px;border-radius:15px;box-shadow:0 6px 18px rgba(0,0,0,.4)}
+#appIos h3{margin:10px 0 8px;font-size:16px}
+#appIos ol{margin:0 0 10px;padding-left:22px;text-align:left;font-size:13.5px;line-height:1.6}
+#appIos small{color:var(--mut);font-size:11px}
+#appIosX{position:absolute;top:10px;right:10px;width:30px;height:30px;border-radius:9px;border:1px solid var(--line);color:#cbd5e1}
+#appOffline{position:fixed;z-index:65;left:50%;transform:translateX(-50%);top:calc(64px + env(safe-area-inset-top,0px));padding:7px 14px;border-radius:999px;border-color:rgba(245,158,11,.55);color:#fde68a;font:700 11.5px var(--sans);white-space:nowrap;max-width:calc(100vw - 20px);overflow:hidden;text-overflow:ellipsis}
+#appInstallRow.hide,#appInstalled.hide{display:none}
+/* installed: no browser bars, so keep clear of the notch and the home bar on every side */
+body.standalone .top{left:calc(10px + env(safe-area-inset-left,0px));right:calc(10px + env(safe-area-inset-right,0px))}

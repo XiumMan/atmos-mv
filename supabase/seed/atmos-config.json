@@ -2292,7 +2292,7 @@
   "default_seconds": 12,
   "tour_hold_ms_phone": 10000,
   "tour_hold_ms_tv": 8000,
-  "tour_intro_ms": 2600,
+  "overview_hold_ms": 4500,
   "data_fresh_minutes": 60,
   "stale_after_minutes": 75,
   "welcome_title": "ATMOS MV LIVE",

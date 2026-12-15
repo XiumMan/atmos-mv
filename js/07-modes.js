@@ -180,7 +180,7 @@ function cam3d(k) {
    simulated reflectivity (or wind / gust) heat map, range rings, bearings,
    peak labels, storm and forecast labels, live readout under your finger
    ===================================================================== */
-const RD = Object.assign({ v: 'dbz', sweep: true, labels: true }, store.get('atmos_rd', {}));
+const RD = Object.assign({ v: 'dbz', sweep: true, labels: true, fold: false }, store.get('atmos_rd', {}));
 const RD_VARS = { dbz: { wx: 'dbz', lbl: 'Reflectivity' }, wind: { wx: 'wind', lbl: 'Wind' }, gust: { wx: 'gust', lbl: 'Gust' }, rain: { wx: 'rain', lbl: 'Rain' } };
 const RD_RINGS = [50, 100, 200, 300, 400, 500];
 const dbzOf = mmh => !(mmh > .04) ? NaN : 10 * Math.log10(200 * Math.pow(mmh, 1.6));   // Marshall–Palmer Z = 200 R^1.6
@@ -220,10 +220,10 @@ function rdSiteSet(p, { quiet = false, cam = true } = {}) {
   Object.assign(RDC, { atoll: null, island: null, pick: false, short: '' }, p); RDC.short = RDC.short || RDC.name;
   $('rdTitle').textContent = `RADAR · ${RDC.short.toUpperCase()}`;
   if (mapOK && map.getSource('rd-lines')) { const g = rdScopeGeo(); map.getSource('rd-lines').setData(g.lines); map.getSource('rd-lbl').setData(g.lbl); }
-  $('rdRead').textContent = `Tap the map for range, bearing and values from ${RDC.short}.`;
+  $('rdHint').textContent = `Tap the map for range, bearing and values from ${RDC.short}.`;
   rdMarker(); radarUpdate(); rdSiteUI();
   if (cam) rdCam(RDC.atoll && !RDC.island ? 6.2 : 5.6);
-  if (!quiet) toast(`Radar moved to ${RDC.name}`);
+  if (!quiet) { toast(`Radar moved to ${RDC.name}`); rdShowInfo(RDC.lon, RDC.lat, true); if (isMobile()) rdFold(true); }
 }
 function rdMarker() {   // the radar site itself, so it is clear where the rings start
   if (!mapOK) return;
@@ -245,7 +245,7 @@ async function rdSiteUI() {
 }
 function rdPicking(on) {
   rdPicking.on = !!on; $('rdPick').classList.toggle('on', rdPicking.on); document.body.classList.toggle('rd-picking', rdPicking.on);
-  if (rdPicking.on) toast('Tap anywhere on the map to put the radar there · Esc to cancel');
+  if (rdPicking.on) { toast('Tap anywhere on the map to put the radar there · Esc to cancel'); if (isMobile()) rdFold(true); }
 }
 function rdPickAt(lon, lat) {
   rdPicking(false);
@@ -337,6 +337,23 @@ function rdStormLabels() {
   CYC.filter(c => !/kaani/i.test(c.name)).forEach(c => F.push({ type: 'Feature', properties: { s: 11, c: '#fdba74', t: `${c.name.toUpperCase()}\n${c.wtxt || ''}` }, geometry: { type: 'Point', coordinates: [c.lon, c.lat] } }));
   return FC(F);
 }
+/* the radar menu folds down to its title bar (on phones it covers much of the map), and what you pick or tap is read out
+   in a small card on the map itself, with a ring where the reading is, instead of inside the menu */
+function rdFold(on, keep = true) {
+  if (keep) { RD.fold = !!on; store.set('atmos_rd', RD); }
+  const h = $('rdHud'), b = $('rdFold'); h.classList.toggle('fold', !!on);
+  b.setAttribute('aria-expanded', String(!on)); b.title = on ? 'Show the radar menu' : 'Hide the radar menu'; b.setAttribute('aria-label', b.title);
+  document.body.classList.toggle('rd-fold', !!on);
+}
+const RDP = { on: false, lon: 0, lat: 0, site: false };   // the reading shown in the card
+function rdShowInfo(lon, lat, site = false) {
+  Object.assign(RDP, { on: true, lon, lat, site });
+  $('rdRead').innerHTML = radarRead(lon, lat, site); $('rdInfo').classList.remove('hide');
+  if (!mapOK) return;
+  if (!rdShowInfo.m) { const el = document.createElement('div'); el.className = 'rdpt-mk'; rdShowInfo.m = new maplibregl.Marker({ element: el }); }
+  if (site) rdShowInfo.m.remove(); else rdShowInfo.m.setLngLat([lon, lat]).addTo(map);
+}
+function rdHideInfo() { RDP.on = false; $('rdInfo').classList.add('hide'); if (rdShowInfo.m) rdShowInfo.m.remove(); }
 function radarUpdate() {
   if (!st.radar || !mapOK) return;
   rdEnsureLayers();
@@ -346,13 +363,15 @@ function radarUpdate() {
   $('rdSweep').classList.toggle('on', RD.sweep); $('rdLabels').classList.toggle('on', RD.labels);
   $('rdTime').textContent = OV.dh ? `forecast +${OV.dh} h · ${fmtMVT(selT() * 1000)} ${TZ_LABEL}` : `now · model ${fmtMVT(selT() * 1000, false)} ${TZ_LABEL}`;
   $('rdHud').classList.toggle('nodata', !(FG || FW));
+  if (RDP.on) $('rdRead').innerHTML = radarRead(RDP.lon, RDP.lat, RDP.site);   // the timeline moved: read the same place again
 }
-function radarRead(lon, lat) {
+function radarRead(lon, lat, site = false) {
   const r = Math.round(hav(RDC.lat, RDC.lon, lat, lon)), br = Math.round(brg(RDC.lat, RDC.lon, lat, lon));
   const rain = rdSampler('precipitation'), wind = rdSampler('wind_speed_10m'), gust = rdSampler('wind_gusts_10m'), pres = rdSampler('pressure_msl');
   const f = (fn, d = 0) => { if (!fn) return '--'; const v = fn(lon, lat); return isNaN(v) ? '--' : v.toFixed(d); };
   const mm = rain ? rain(lon, lat) : NaN, z = dbzOf(mm);
-  return `<b>${r} km · ${String(br).padStart(3, '0')}°</b> from ${RDC.short} · ${Math.abs(lat).toFixed(2)}°${lat < 0 ? 'S' : 'N'} ${lon.toFixed(2)}°E<br>${isNaN(z) ? 'no echo' : Math.round(z) + ' dBZ'} · rain ${isNaN(mm) ? '--' : mm.toFixed(1)} mm/h · wind ${f(wind)} kt g ${f(gust)} · ${f(pres)} hPa`;
+  const where = site || r < 1 ? `<b>${esc(RDC.name)}</b> · radar site` : `<b>${r} km · ${String(br).padStart(3, '0')}°</b> from ${esc(RDC.short)}`;
+  return `${where} · ${Math.abs(lat).toFixed(2)}°${lat < 0 ? 'S' : 'N'} ${lon.toFixed(2)}°E<br>${isNaN(z) ? 'no echo' : Math.round(z) + ' dBZ'} · rain ${isNaN(mm) ? '--' : mm.toFixed(1)} mm/h · wind ${f(wind)} kt g ${f(gust)} · ${f(pres)} hPa`;
 }
 function setRadar(on) {
   st.radar = !!on; $('btnRadar').classList.toggle('on', st.radar); $('rdHud').classList.toggle('hide', !st.radar);
@@ -371,9 +390,10 @@ function setRadar(on) {
       rdCam(5.6);
     }
     if (isMobile()) { setSheet('peek'); document.body.classList.add('m-leg'); }
+    rdFold(RD.fold || (isMobile() && innerHeight < 560), false); rdHideInfo();   // a phone on its side starts with the menu folded
     radarUpdate(); rdSiteUI(); toast('Radar scope · Malé · move it with Atoll, Island or Pick on map');
   } else {
-    rdVis(false); drawCams(); rdPicking(false); rdMarker();
+    rdVis(false); drawCams(); rdPicking(false); rdMarker(); rdHideInfo(); document.body.classList.remove('rd-fold');
     if (mapOK) safe(() => { map.setPaintProperty('s2', 'raster-saturation', 0); map.setPaintProperty('s2', 'raster-contrast', 0); }, 'radar base');
     if (RDS) { P.on = RDS.part; $('lyPart').checked = RDS.part; OV.op = RDS.op; setBasemap(RDS.bm); setWx(RDS.wx); RDS = null; }
     document.body.classList.remove('m-leg');
@@ -385,11 +405,17 @@ function wireRadar() {
   $('rdSweep').onclick = () => { RD.sweep = !RD.sweep; store.set('atmos_rd', RD); radarUpdate(); };
   $('rdLabels').onclick = () => { RD.labels = !RD.labels; store.set('atmos_rd', RD); rdVis(true); radarUpdate(); };
   $('rdExit').onclick = () => setRadar(false);
+  const flip = () => rdFold(!$('rdHud').classList.contains('fold'));
+  $('rdFold').onclick = flip; $('rdTitle').onclick = flip;
+  $('rdTitle').onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); flip(); } };
+  $('rdInfoX').onclick = rdHideInfo;
   wireRadarSite();
 }
 function rdMapHooks() {
   let tm = 0;
-  map.on('mousemove', e => { if (!st.radar || isMobile()) return; clearTimeout(tm); tm = setTimeout(() => { $('rdRead').innerHTML = radarRead(e.lngLat.lng, e.lngLat.lat); }, 40); });
+  // with a mouse, the card follows the pointer until a click pins a place
+  map.on('mousemove', e => { if (!st.radar || isMobile() || (RDP.on && !RDP.hover)) return; clearTimeout(tm); tm = setTimeout(() => { if (!st.radar || (RDP.on && !RDP.hover)) return; rdShowInfo(e.lngLat.lng, e.lngLat.lat); RDP.hover = true; if (rdShowInfo.m) rdShowInfo.m.remove(); }, 40); });
+  map.getCanvas().addEventListener('mouseleave', () => { if (st.radar && RDP.hover) { RDP.hover = false; rdHideInfo(); } });
   map.on('moveend', () => { if (st.radar) safe(() => map.getSource('rd-peaks') && map.getSource('rd-peaks').setData(RD.labels ? rdPeaks() : FC()), 'radar peaks'); });
 }
 function rdSweepDraw(ctx, now) {

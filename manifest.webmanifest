@@ -1,18 +1,27 @@
 {
-  "name": "ATMOS // MV — Cyclone & weather dashboard for the Maldives",
+  "id": "./",
+  "name": "ATMOS MV — Maldives weather",
   "short_name": "ATMOS MV",
-  "description": "Unofficial OSINT dashboard: Cyclone Kaani official bulletin history, track and ETA to Malé, weather layers, storm cameras and news.",
-  "start_url": "./",
+  "description": "Unofficial Maldives weather app: live conditions for every atoll, forecasts, radar scope, tropical storm tracking, fishing, and the ATMOS MV TV channel. Not a warning service.",
+  "lang": "en",
+  "dir": "ltr",
+  "start_url": "./?app=1",
   "scope": "./",
   "display": "standalone",
+  "display_override": ["standalone", "minimal-ui"],
   "orientation": "any",
-  "background_color": "#040a1a",
+  "background_color": "#071a3a",
   "theme_color": "#040a1a",
-  "shortcuts": [{ "name": "ATMOS MV LIVE", "short_name": "Live", "url": "live.html", "description": "The live Maldives weather channel" }],
+  "categories": ["weather", "travel", "utilities"],
+  "prefer_related_applications": false,
+  "shortcuts": [
+    { "name": "ATMOS MV TV", "short_name": "TV", "url": "live.html", "description": "The live Maldives weather channel", "icons": [{ "src": "icon-192.png", "sizes": "192x192", "type": "image/png" }] }
+  ],
   "icons": [
-    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml" },
-    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png" },
-    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png" },
-    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" },
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icon-maskable-192.png", "sizes": "192x192", "type": "image/png", "purpose": "maskable" },
+    { "src": "icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
   ]
 }

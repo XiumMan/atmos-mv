@@ -10,10 +10,10 @@ const BUILD = process.env.ATMOS_BUILD || Date.now().toString(36);
 const VERCEL_HOST = process.env.VERCEL_PROJECT_PRODUCTION_URL || process.env.VERCEL_URL || '';
 const SITE = (process.env.SITE_URL || (VERCEL_HOST ? 'https://' + VERCEL_HOST : '')).replace(/\/?$/, '/');
 const LEGACY: Record<string, string[]> = {
-  dashboard: ['imd-parse', '01-core', '02-map', '03-weather', '04-panels', 'clouds', 'city3d', '05-loop-feed', '06-history', '07-modes', '08-ui', '09-replay', '10-fishing'],
+  dashboard: ['imd-parse', '01-core', '02-map', '03-weather', '04-panels', 'clouds', 'city3d', '05-loop-feed', '06-history', '07-modes', '08-ui', '09-replay', '10-fishing', '11-app'],
   live: ['suncalc', 'live-src', 'live-music', 'live-song', 'live-fish', 'city3d', 'live']
 };
-const STATIC = ['manifest.webmanifest', 'live.webmanifest', 'icon.svg', 'icon-192.png', 'icon-512.png', 'og.png', 'sw.js', 'robots.txt', 'sitemap.xml',
+const STATIC = ['manifest.webmanifest', 'live.webmanifest', 'icon.svg', 'icon-192.png', 'icon-512.png', 'icon-maskable-192.png', 'icon-maskable-512.png', 'apple-touch-icon.png', 'favicon.ico', 'og.png', 'sw.js', 'robots.txt', 'sitemap.xml',
   'audio/envaguvee_loop.mp3',   // the live channel's song, loaded by path from js/live-song.js
   // cloud sprites rendered in Blender (scripts/blender/clouds.py), loaded by the TV's 3D island stops
   ...['cu1', 'cu2', 'cu3', 'cu4', 'cb1', 'cb2', 'cb3', 'fw1', 'fw2', 'fw3', 'fw4'].map(n => `img/clouds/${n}.webp`),
@@ -47,7 +47,7 @@ function atmos(): Plugin {
       handler: html => sub(html
         .replace(/<!--vite:remove-->[\s\S]*?<!--\/vite:remove-->\n?/g, '')
         .replace(/<!--vite:entry (\S+)-->/g, '<script type="module" src="$1"></script>')
-        .replace(/href="(manifest\.webmanifest|live\.webmanifest|icon\.svg|icon-192\.png)"/g, 'href="' + KEEP + '$1"'))
+        .replace(/(href|src)="(manifest\.webmanifest|live\.webmanifest|icon\.svg|icon-192\.png|apple-touch-icon\.png|favicon\.ico)"/g, '$1="' + KEEP + '$2"'))
     }
   };
 }

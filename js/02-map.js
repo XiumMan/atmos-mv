@@ -84,7 +84,7 @@ function initMap() {
   map.once('style.load', start);
   if (map.style && map.style._loaded) start();
   map.on('click', e => {
-    if (st.radar) { const h = radarRead(e.lngLat.lng, e.lngLat.lat); $('rdRead').innerHTML = h; if (isMobile()) return; new maplibregl.Popup({ offset: 8, closeButton: false, maxWidth: '290px' }).setLngLat(e.lngLat).setHTML(`<div class="mono" style="font-size:10.5px;line-height:1.5">${h}</div>`).addTo(map); return; }
+    if (st.radar) { rdShowInfo(e.lngLat.lng, e.lngLat.lat); RDP.hover = false; if (isMobile()) rdFold(true); return; }
     if (map.getLayer('trk-pts') && map.queryRenderedFeatures(e.point, { layers: ['trk-pts'] }).length) return;
     const lat = +e.lngLat.lat.toFixed(4), lon = +e.lngLat.lng.toFixed(4);
     loadPoint({ id: 'tap', name: `Tapped point ${lat.toFixed(2)}°N ${lon.toFixed(2)}°E`, lat, lon });
